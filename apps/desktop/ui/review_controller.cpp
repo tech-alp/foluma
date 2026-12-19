@@ -1,0 +1,419 @@
+#include "review_controller.hpp"
+#include "agent_bridge.hpp"
+#include <QUuid>
+#include <algorithm>
+
+namespace foluma::desktop
+{
+namespace
+{
+class ExampleReviewProvider final : public ReviewProvider
+{
+public:
+    std::string proposeDescription(const ReviewRequest &request) const override
+    {
+        // Deliberately independent of the free-text comment: this is a fixed demonstration.
+        const auto eol = request.beforeDescription.find("\r\n") == std::string::npos ? "\n" : "\r\n";
+        return request.beforeDescription + eol +
+               "Örnek kabul ölçütü (PoC): Sonuç yerel olarak doğrulanır ve kanıtı görev notuna eklenir." + eol + eol;
+    }
+};
+QString statusName(ReviewStatus status)
+{
+    switch (status) {
+    case ReviewStatus::Pending:
+        return QStringLiteral("pending");
+    case ReviewStatus::Accepted:
+        return QStringLiteral("accepted");
+    case ReviewStatus::Rejected:
+        return QStringLiteral("rejected");
+    case ReviewStatus::Stale:
+        return QStringLiteral("stale");
+    }
+    return {};
+}
+} // namespace
+ReviewController::ReviewController(QObject *parent) : QObject(parent) {}
+ReviewController::~ReviewController() = default;
+bool ReviewController::hasDrafts() const
+{
+    return !drafts_.empty() || !conversationDraft_.isEmpty() || std::ranges::any_of(messages_, &Message::queued);
+}
+
+QString ReviewController::agentEndpoint() const
+{
+    return bridge_ ? bridge_->endpoint() : QString{};
+}
+bool ReviewController::startAgentBridge()
+{
+    if (bridge_) {
+        return true;
+    }
+    auto bridge = std::make_unique<agent::AgentBridge>(
+        [this](const QJsonObject &reply, QString &why) { return receiveAgentReply(reply, why); });
+    if (!bridge->listen()) {
+        return false;
+    }
+    bridge_ = std::move(bridge);
+    notify();
+    return true;
+}
+void ReviewController::invalidateAgentRequests()
+{
+    if (agentRequests_.empty()) {
+        return;
+    }
+    for (auto &message : messages_) {
+        if (agentRequests_.contains(message.agentRequestId)) {
+            message.stale = true;
+        }
+    }
+    agentRequests_.clear();
+    bridge_->reset();
+}
+bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
+{
+    const auto id = reply.value("requestId").toString();
+    const auto request = agentRequests_.find(id);
+    if (request == agentRequests_.end()) {
+        why = tr("Unknown or expired review request");
+        return false;
+    }
+    if (!reply.value("replacement").isString()) {
+        why = tr("Reply requires a replacement string");
+        return false;
+    }
+    const auto after = reply.value("replacement").toString();
+    if (!after.isValidUtf16() || after.contains(QChar::Null)) {
+        why = tr("Invalid replacement text");
+        return false;
+    }
+    const auto result = queue_->submit(request->second, after.toUtf8().toStdString());
+    if (!result) {
+        why = QString::fromUtf8(result.error);
+        return false;
+    }
+    for (auto &message : messages_) {
+        if (message.agentRequestId == id) {
+            message.proposalIndex = queue_->entries().size() - 1;
+            break;
+        }
+    }
+    agentRequests_.erase(request);
+    notify();
+    return true;
+}
+void ReviewController::reset(quick::PlanListModel *model)
+{
+    disconnect(modelConnection_);
+    model_ = model;
+    drafts_.clear();
+    conversationDraft_.clear();
+    conversationError_.clear();
+    anchor_.clear();
+    if (bridge_) {
+        bridge_->reset();
+    }
+    agentRequests_.clear();
+    messages_.clear();
+    queue_ = std::make_unique<ReviewQueue>(model->session(), std::make_shared<ExampleReviewProvider>());
+    modelConnection_ =
+        connect(model, &quick::PlanListModel::sessionChanged, this, [this, revision = model->revision()]() mutable {
+            const auto currentRevision = model_->revision();
+            if (currentRevision != revision) {
+                revision = currentRevision;
+                invalidateAgentRequests();
+            }
+            notify();
+        });
+    emit draftsChanged();
+    notify();
+}
+void ReviewController::notify()
+{
+    ++version_;
+    emit changed();
+}
+bool ReviewController::report(const Result &result)
+{
+    if (!result) {
+        emit errorOccurred(QString::fromUtf8(result.error));
+    }
+    notify();
+    return static_cast<bool>(result);
+}
+bool ReviewController::failConversation(const QString &message)
+{
+    conversationError_ = message;
+    emit draftsChanged();
+    return false;
+}
+void ReviewController::setConversationDraft(const QString &comment)
+{
+    if (conversationDraft_ == comment) {
+        return;
+    }
+    conversationDraft_ = comment;
+    conversationError_.clear();
+    emit draftsChanged();
+}
+bool ReviewController::validAnchor(const QVariantMap &anchor)
+{
+    if (!model_) {
+        return false;
+    }
+    const auto taskId = anchor.value("taskId").toString();
+    const auto quote = anchor.value("quote").toString();
+    bool validStart = false, validEnd = false;
+    const auto start = anchor.value("start").toInt(&validStart);
+    const auto end = anchor.value("end").toInt(&validEnd);
+    if (anchor.value("revision").toString() != QString::number(model_->revision()) ||
+        (!taskId.isEmpty() && model_->indexOfTask(taskId) < 0) || !validStart || !validEnd || start < 0 ||
+        end <= start || end - start != quote.size() || quote.trimmed().isEmpty() || !quote.isValidUtf16() ||
+        quote.contains(QChar::Null)) {
+        return failConversation(tr("Select a current passage in the document."));
+    }
+    if (quote.toUtf8().size() > 65536) {
+        return failConversation(tr("Select a shorter quote (up to 64 KiB)."));
+    }
+    return true;
+}
+bool ReviewController::addNote(const QVariantMap &anchor)
+{
+    if (!validAnchor(anchor)) {
+        return false;
+    }
+    if (!conversationDraft_.isEmpty() && !anchor_.isEmpty() && anchor_ != anchor) {
+        return failConversation(tr("Send your draft or remove its quote before selecting another passage."));
+    }
+    anchor_ = anchor;
+    conversationError_.clear();
+    emit draftsChanged();
+    return true;
+}
+void ReviewController::removeQuote()
+{
+    anchor_.clear();
+    conversationError_.clear();
+    emit draftsChanged();
+}
+bool ReviewController::validComment(const QString &comment)
+{
+    if (comment.trimmed().isEmpty() || !comment.isValidUtf16() || comment.contains(QChar::Null) ||
+        comment.toUtf8().size() > 4096) {
+        return failConversation(tr("Enter a message of 1–4096 UTF-8 bytes."));
+    }
+    return true;
+}
+bool ReviewController::deliver(Message &message)
+{
+    if (!queue_ || !validComment(message.comment) || (!message.anchor.isEmpty() && !validAnchor(message.anchor))) {
+        return false;
+    }
+    const auto taskId = message.anchor.value("taskId").toString();
+    if (bridge_) {
+        if (taskId.isEmpty()) {
+            return failConversation(tr("Select text in a task to send a review request."));
+        }
+        ReviewRequest request;
+        const auto result = queue_->prepare(taskId.toStdString(), message.comment.toStdString(),
+                                            message.anchor.value("quote").toString().toStdString(), request);
+        if (!result) {
+            return failConversation(QString::fromUtf8(result.error));
+        }
+        message.agentRequestId = QUuid::createUuid().toString(QUuid::Id128);
+        agentRequests_.emplace(message.agentRequestId, request);
+        bridge_->enqueue({{"requestId", message.agentRequestId},
+                          {"taskId", taskId},
+                          {"revision", QString::number(request.revision)},
+                          {"comment", message.comment},
+                          {"quote", QString::fromUtf8(request.quote)},
+                          {"before", QString::fromUtf8(request.beforeDescription)}});
+    }
+    else if (!taskId.isEmpty()) {
+        const auto result = queue_->request(taskId.toStdString(), message.comment.toStdString(),
+                                            message.anchor.value("quote").toString().toStdString());
+        if (!result) {
+            return failConversation(QString::fromUtf8(result.error));
+        }
+        // The queue is append-only for the lifetime of this document session.
+        message.proposalIndex = queue_->entries().size() - 1;
+    }
+    message.queued = false;
+    return true;
+}
+bool ReviewController::queueNote(const QVariantMap &anchor, const QString &comment)
+{
+    if (messages_.size() >= 100) {
+        return failConversation(tr("This conversation has reached its limit of 100 messages."));
+    }
+    if (!validAnchor(anchor) || !validComment(comment)) {
+        return false;
+    }
+    messages_.push_back({comment, anchor, std::nullopt, true});
+    conversationError_.clear();
+    emit draftsChanged();
+    notify();
+    return true;
+}
+bool ReviewController::sendQueuedNote(int index)
+{
+    if (index < 0 || static_cast<std::size_t>(index) >= messages_.size() || !messages_[index].queued ||
+        !deliver(messages_[index])) {
+        return false;
+    }
+    conversationError_.clear();
+    emit draftsChanged();
+    notify();
+    return true;
+}
+bool ReviewController::editQueuedNote(int index, const QString &comment)
+{
+    if (index < 0 || static_cast<std::size_t>(index) >= messages_.size() || !messages_[index].queued ||
+        !validComment(comment)) {
+        return false;
+    }
+    messages_[index].comment = comment;
+    conversationError_.clear();
+    emit draftsChanged();
+    notify();
+    return true;
+}
+void ReviewController::removeQueuedNote(int index)
+{
+    if (index < 0 || static_cast<std::size_t>(index) >= messages_.size() || !messages_[index].queued) {
+        return;
+    }
+    messages_.erase(messages_.begin() + index);
+    conversationError_.clear();
+    emit draftsChanged();
+    notify();
+}
+bool ReviewController::sendMessage()
+{
+    if (messages_.size() >= 100) {
+        return failConversation(tr("This conversation has reached its limit of 100 messages."));
+    }
+    Message message{conversationDraft_, anchor_, std::nullopt};
+    if (!deliver(message)) {
+        return false;
+    }
+    messages_.push_back(std::move(message));
+    conversationDraft_.clear();
+    conversationError_.clear();
+    anchor_.clear();
+    emit draftsChanged();
+    notify();
+    return true;
+}
+QVariantList ReviewController::messages() const
+{
+    QVariantList result;
+    for (const auto &message : messages_) {
+        QString id, status = message.queued ? QStringLiteral("queued") : QStringLiteral("local");
+        if (!message.agentRequestId.isEmpty()) {
+            status = message.stale ? QStringLiteral("stale") : QStringLiteral("waiting");
+        }
+        if (message.proposalIndex) {
+            const auto &proposal = queue_->entries().at(*message.proposalIndex);
+            id = QString::number(proposal.request.id);
+            status = statusName(queue_->status(proposal));
+        }
+        result.push_back(
+            QVariantMap{{"id", id}, {"comment", message.comment}, {"anchor", message.anchor}, {"status", status}});
+    }
+    return result;
+}
+QString ReviewController::draft(const QString &id) const
+{
+    const auto found = drafts_.find(id);
+    return found == drafts_.end() ? QString{} : found->second;
+}
+void ReviewController::setDraft(const QString &id, const QString &comment)
+{
+    if (!model_ || model_->task(id).isEmpty() || comment == draft(id)) {
+        return;
+    }
+    if (comment.isEmpty()) {
+        drafts_.erase(id);
+    }
+    else {
+        drafts_[id] = comment;
+    }
+    emit draftsChanged();
+}
+bool ReviewController::propose(const QString &id)
+{
+    if (!queue_) {
+        return false;
+    }
+    const auto result = queue_->request(id.toStdString(), draft(id).toUtf8().toStdString());
+    if (result) {
+        drafts_.erase(id);
+        emit draftsChanged();
+    }
+    return report(result);
+}
+QVariantList ReviewController::requests() const
+{
+    QVariantList result;
+    if (queue_) {
+        for (const auto &p : queue_->entries()) {
+            result.push_back(QVariantMap{{"id", QString::number(p.request.id)},
+                                         {"taskId", QString::fromUtf8(p.request.taskId)},
+                                         {"comment", QString::fromUtf8(p.request.comment)},
+                                         {"status", statusName(queue_->status(p))}});
+        }
+    }
+    return result;
+}
+QVariantMap ReviewController::proposal(const QString &id) const
+{
+    if (!queue_) {
+        return {};
+    }
+    bool valid = false;
+    const auto number = id.toULongLong(&valid);
+    if (!valid) {
+        return {};
+    }
+    for (const auto &p : queue_->entries()) {
+        if (p.request.id == number) {
+            return {{"id", id},
+                    {"taskId", QString::fromUtf8(p.request.taskId)},
+                    {"documentId", QString::fromUtf8(p.request.documentId)},
+                    {"revision", QString::number(p.request.revision)},
+                    {"comment", QString::fromUtf8(p.request.comment)},
+                    {"quote", QString::fromUtf8(p.request.quote)},
+                    {"before", QString::fromUtf8(p.request.beforeDescription)},
+                    {"after", QString::fromUtf8(p.afterDescription)},
+                    {"status", statusName(queue_->status(p))}};
+        }
+    }
+    return {};
+}
+bool ReviewController::accept(const QString &id, const QString &expectedTaskId)
+{
+    if (!queue_ || !model_ || expectedTaskId.isEmpty() || proposal(id).value("taskId").toString() != expectedTaskId ||
+        model_->task(expectedTaskId).isEmpty()) {
+        emit errorOccurred(tr("Öneri seçili göreve ait değil; hedefi yeniden seçin."));
+        return false;
+    }
+    if (model_->hasDrafts()) {
+        emit errorOccurred(tr("Önce görev notu taslaklarını uygulayın."));
+        return false;
+    }
+    bool valid = false;
+    const auto number = id.toULongLong(&valid);
+    return valid && report(queue_->accept(number));
+}
+bool ReviewController::reject(const QString &id)
+{
+    if (!queue_) {
+        return false;
+    }
+    bool valid = false;
+    const auto number = id.toULongLong(&valid);
+    return valid && report(queue_->reject(number));
+}
+} // namespace foluma::desktop

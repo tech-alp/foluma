@@ -1,0 +1,225 @@
+{
+  "version": 9,
+  "include": [
+    "$penv{HOME}/.cforgo/current/share/Cforgo/presets/Linux/Base/CMakePresets.json",
+    "$penv{HOME}/.cforgo/current/share/Cforgo/presets/Mac/Base/CMakePresets.json"
+  ],
+  "configurePresets": [
+    {
+      "name": "project",
+      "hidden": true,
+      "cacheVariables": {
+        "BUILD_TESTING": false,
+        "BUILD_SHARED_LIBS": false,
+        "VCPKG_OVERLAY_PORTS": "${sourceDir}/ports"
+      }
+    },
+    {
+      "name": "desktop-options",
+      "hidden": true,
+      "cacheVariables": {
+        "FOLUMA_BUILD_QUICK": true,
+        "FOLUMA_BUILD_DESKTOP": true
+      }
+    },
+    {
+      "name": "linux-dev",
+      "inherits": [
+        "cforgo-linux",
+        "project",
+        "desktop-options",
+        "cforgo-qtcreator"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": true
+      }
+    },
+    {
+      "name": "linux-release",
+      "inherits": [
+        "cforgo-linux",
+        "project",
+        "desktop-options",
+        "cforgo-qtcreator"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "mac-dev",
+      "inherits": [
+        "cforgo-mac",
+        "project",
+        "desktop-options",
+        "cforgo-qtcreator"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": true
+      }
+    },
+    {
+      "name": "mac-release",
+      "inherits": [
+        "cforgo-mac",
+        "project",
+        "desktop-options",
+        "cforgo-qtcreator"
+      ],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "core",
+      "displayName": "Qt-free core and tests",
+      "inherits": [
+        "cforgo-base",
+        "project"
+      ],
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "BUILD_TESTING": true
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-dev",
+      "configurePreset": "linux-dev"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release"
+    },
+    {
+      "name": "mac-dev",
+      "configurePreset": "mac-dev"
+    },
+    {
+      "name": "mac-release",
+      "configurePreset": "mac-release"
+    },
+    {
+      "name": "core",
+      "configurePreset": "core"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "linux-dev",
+      "configurePreset": "linux-dev",
+      "inherits": "cforgo-test"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release",
+      "inherits": "cforgo-test"
+    },
+    {
+      "name": "mac-dev",
+      "configurePreset": "mac-dev",
+      "inherits": "cforgo-test"
+    },
+    {
+      "name": "mac-release",
+      "configurePreset": "mac-release",
+      "inherits": "cforgo-test"
+    },
+    {
+      "name": "core",
+      "configurePreset": "core",
+      "inherits": "cforgo-test"
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "linux-dev",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-dev"
+        },
+        {
+          "type": "build",
+          "name": "linux-dev"
+        },
+        {
+          "type": "test",
+          "name": "linux-dev"
+        }
+      ]
+    },
+    {
+      "name": "linux-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-release"
+        },
+        {
+          "type": "build",
+          "name": "linux-release"
+        },
+        {
+          "type": "test",
+          "name": "linux-release"
+        }
+      ]
+    },
+    {
+      "name": "mac-dev",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "mac-dev"
+        },
+        {
+          "type": "build",
+          "name": "mac-dev"
+        },
+        {
+          "type": "test",
+          "name": "mac-dev"
+        }
+      ]
+    },
+    {
+      "name": "mac-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "mac-release"
+        },
+        {
+          "type": "build",
+          "name": "mac-release"
+        },
+        {
+          "type": "test",
+          "name": "mac-release"
+        }
+      ]
+    },
+    {
+      "name": "core",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "core"
+        },
+        {
+          "type": "build",
+          "name": "core"
+        },
+        {
+          "type": "test",
+          "name": "core"
+        }
+      ]
+    }
+  ]
+}

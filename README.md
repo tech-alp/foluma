@@ -1,0 +1,132 @@
+# Foluma
+
+Foluma, yapılandırılmış Markdown planlarını aynı belge oturumuna bağlı Odak ve Kanban görünümlerinde düzenleyen C++23 / Qt kütüphanesidir. Durum, not ve inceleme işareti tek belge geçmişini paylaşır; masaüstü uygulaması yerel dosya açma, güvenli kaydetme, yeniden açma ve dış değişiklik denetimini gösterir.
+
+[Gömme kılavuzu](docs/embedding/README.md), Foluma’yı başka bir Qt uygulamasında kullanmayı anlatır.
+
+## Derleme ve çalıştırma
+
+Gerekenler: Cforgo 0.3.0, CMake 3.30+, Ninja ve masaüstü için Qt 6.12 SDK.
+Ortak preset’ler Cforgo’nun Mac ve Linux kataloglarından türetilir. Cforgo,
+`vcpkg.json` manifestini algılar; ayrı bir vcpkg toolchain tanımlanmaz.
+
+İlk kurulumda `CMakeUserPresets.example.json` dosyasını
+`CMakeUserPresets.json` olarak kopyalayıp yerel Qt yolunu doğrulayın.
+Yerel dosya Git’e girmez. Gerekirse seçtiğiniz makine preset’inin `cacheVariables` bölümünde
+`CMAKE_C_COMPILER` ve `CMAKE_CXX_COMPILER` ile derleyiciyi de belirtin. Ardından macOS’ta:
+
+```sh
+cmake --workflow --preset user-mac-dev
+open build/user-mac-dev/apps/desktop/Foluma.app
+```
+
+Qt Creator’da da `user-mac-dev` preset’ini seçebilirsiniz. Uygulamaya plan
+dosyası geçirmek için `Foluma.app/Contents/MacOS/Foluma <dosya.md>` çalıştırın.
+Linux’taki karşılık `user-linux-dev`; Qt’siz çekirdek için
+`cmake --workflow --preset core`. Qt yolu zaten ortamda tanımlıysa
+`mac-dev`, `mac-release`, `linux-dev` ve `linux-release` doğrudan kullanılabilir.
+Linux preset’leri mevcut ancak bu doğrulama macOS’ta yapıldı.
+
+QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’ine
+`FEATURE_QWINDOWKIT: true` ekleyin. QuickQanava, `FOLUMA_BUILD_QANAVA` ile seçilir.
+
+## Kaynak ağacı
+
+- `apps/desktop`: Qavsi Material 3 masaüstü uygulaması ve isteğe bağlı QWindowKit; QML ve denetleyiciler `apps/desktop/ui` altında.
+- `libs/local-store`: Qt tabanlı yerel dosya açma ve kaydetme.
+- `plugins/plan`: Plan modeli ile yeniden kullanılabilir Qt Quick görünümleri.
+- `libs/core`, `libs/markdown`: Qt’siz belge işlemleri.
+- `libs/agent-bridge`, `tools/foluma`: yerel ajan bağlantısı ve bağımsız CLI.
+- `tests/qt-host`: eski sade görüntüleyicinin entegrasyon testinde kullanılan ekranları; ikinci bir uygulama değil.
+
+## Biçimlendirme ve analiz
+
+Cforgo sürümleri `.cforgo.json` içinde sabitlenir. Biçim ve analiz ayarları
+Foluma deposunda tutulur; ayrı bir çalışma kopyasına veya Docker imajına ihtiyaç yoktur.
+`.clang-format` C++23 projesi için `Standard: Latest` kullanır; `.clang-tidy`
+Foluma'nın kendi `libs/` başlıklarını dışlamaz.
+
+```sh
+cfg tools install --no-input
+cmake --workflow --preset user-mac-dev
+cfg format --check --build build/user-mac-dev --require qml
+cfg tidy --build build/user-mac-dev
+```
+
+`cfg format` C/C++, CMake ve QML biçimini kontrol eder; `--all` tüm Git-takipli
+dosyaları seçer. `cfg tidy`, `cforgo-quality` preset'inin ürettiği
+`compile_commands.json` dosyasını kullanır. `.qmllint.ini`, Qt SDK'nın
+`qmllint` aracı içindir, `cfg tidy` bu denetimi çalıştırmaz. Özel QML modülleri
+için masaüstü derlemesindeki import yollarını kullanın.
+
+## Testler
+
+Test hedefleri `tests/CMakeLists.txt` içinde, yalnızca `BUILD_TESTING` açıkken eklenir.
+Qt/C++ ve Qt Quick etkileşim testleri Qt Test (QTest) kullanır.
+Qt’den bağımsız çekirdek testleri Catch2 kullanır; Qt SDK gerektirmez.
+
+```sh
+cmake --workflow --preset core
+cmake --workflow --preset user-mac-dev
+```
+
+Yalnızca belirli bir grubu tekrar çalıştırmak için:
+`ctest --preset user-mac-dev -R '^foluma_desktop$' --output-on-failure`.
+
+## Bağımlılık yönetimi
+
+Cforgo derleyici/triplet presetini ve vcpkg aracının bulunması veya edinilmesini sağlar. `vcpkg-configuration.json` ayrıca Foluma'nın resmi vcpkg git registry baseline'ını `9e593bb18ea69cc5095e012465dcd675a822ed0d` olarak sabitler. Cforgo mevcut `VCPKG_ROOT` değerini kullanabilir. Aracın sürümü ile registry baseline'ı ayrı kararlardır.
+
+Qavsi Material 3 ve Qavsi Icons commit’leri `cmake/Qavsi.cmake` içinde sabittir. Yalnızca desktop derlemesi bunları getirir. Qt 6.12 mevcut SDK’dan gelir; ilk yapılandırma ağ erişimi gerektirebilir.
+
+`vcpkg.json` şu sürümleri sabitler: cmark-gfm 0.29.0.13, nlohmann-json 3.12.0#2, json-schema-validator 2.4.0 ve testler için Catch2 3.15.3. İndirme, registry ve ikili paket önbellekleri için vcpkg’nin varsayılanları kullanılır; ilk yapılandırmadan önce elle klasör açılmaz. Cforgo kaynakları bu projeden değiştirilmez.
+
+## Belge biçimi ve kullanım
+
+Tek bir üst düzey `foluma` kod çiti JSON metadata taşır. Görevler, hemen altındaki `<!-- foluma-task:ID -->` işaretiyle tanınan üst düzey `##` başlıklarıdır. Görev adı ve açıklaması Markdown'dan, durum/not/inceleme metadata'dan gelir. Görsel sıra Markdown sırasıdır. [Örnek plan](tests/fixtures/release-plan.md) ve [JSON şeması](plugins/plan/schemas/plan-v1.schema.json) biçimi gösterir.
+
+Odak görünümünde durum seçilir, inceleme işareti değiştirilir ve not yazılır. Notu uygula bir belge komutu oluşturur; Kaydet bekleyen notları tek işlemde uygular. Görünüm/görev değiştirmek not taslağını korur. Taslak varken belge Geri al/Yinele devre dışıdır; metin alanının kendi geri alması ayrıdır. Kanban kartının başlığı Odak görünümünü açar; durum seçimi kartı ilgili sütuna taşır. Kartın `⋮⋮` tutamacını başka bir sütuna sürüklemek de aynı durum komutunu tek kez uygular; önizleme ve hedef çerçevesi bırakma yerini gösterir. Esc veya sütun dışına bırakma iptal eder, aynı sütuna bırakma değişiklik oluşturmaz. Geri al/yinele ve kaydetme mevcut belge akışını kullanır. Klavye için durum seçicisi kullanılabilir.
+
+Açıklama önizlemesi salt okunur Markdown'dır; kaynak sekmesi Markdown işaretlerini ve `foluma`/`json` kod bloklarındaki JSON anahtar/değerlerini renklendirir. Diğer kod dilleri çalıştırılmaz ve dil özelinde renklendirilmez. Renklendirme doğrulayıcı değildir; kaynak ve metadata sözleşmesi değişmez. Liste ve alıntı içindeki kod sınırları aynı cmark ayrıştırıcısından gelir.
+
+Görev listesinde ok tuşları seçim yapar; `▶` ve kalın yazı seçimi, ayrı çerçeve klavye odağını gösterir. Durumlar renk yanında `○ Açık`, `◐ Yapılıyor`, `✓ Tamamlandı` metniyle gösterilir. Tab ile uzun açıklamadan nota geçiş ve kaynakta klavye gezinmesi imleci görünür alana taşır.
+
+Bağlantı tıklaması host'a istek iletir. Örnek host yalnız geçerli HTTP(S) adreslerini bir onay penceresinde gösterir; tarayıcı ancak **Tarayıcıda aç** seçilince açılır. Görsel, HTML, dosya URL'si veya betik üzerinden kaynak yüklenmez. [Sunum örneği](tests/fixtures/presentation-plan.md) zengin açıklamaları içerir.
+
+Geçersiz, desteklenmeyen veya Foluma bloğu içermeyen Markdown kaynak görünümünde salt okunur kalır. Kaynak limiti 2 MiB, görev limiti 1.000 ve not limiti görev başına 64 KiB UTF-8'dir. Düzenleme yalnız metadata gövdesini yeniden üretir; çevresindeki Markdown baytları korunur.
+
+## Mevcut sınırlar
+
+- Açıklamalarda CommonMark başlık, paragraf, liste, alıntı, kalın/italik, satır içi ve fenced kod ile bağlantı metni gösterilir. Ham HTML ve kod metin olarak kalır; görseller yüklenmez. GFM tablo/görev listesi uzantıları, matematik ve Mermaid çizimi yoktur. Başlıklar ve kullanıcı notları düz metindir.
+- Kanban sütunlar arası durum taşımasını destekler; sütun içinde yeniden sıralama yoktur ve Markdown görev sırası korunur. Görev ekleme/silme veya başlık/açıklama düzenleme bu sürümde yoktur.
+- Core Qt'den bağımsızdır. Public API header/source biçimindedir. `tests/toolchain` yalnız C++23 named-module exporter/importer kanıtıdır; dağıtılabilir module SDK değildir.
+- Oturum ve Qt modeli tek iş parçacığında kullanılır. Geçmiş oturum ömrü boyunca tutulur; geçmiş için bellek sınırı henüz yoktur. Yeniden açmada geçmiş sıfırlanır.
+- Host kaydetmeden önce tam içerik hash'ini karşılaştırır, ardından QSaveFile ile atomik değiştirir. Son hash kontrolüyle yazma arasında kalan yarış için işletim sistemleri arası CAS garantisi verilmez. Farklı kaydet mevcut dosyanın üzerine yazmaz.
+- Masaüstü görünümü Qavsi Material 3 ve Qavsi Icons kullanır. Ortak `Foluma.Plan` ve sade örnek tema paketine bağımlı değildir.
+- AI, Runmark/OLY host adaptörleri, kurulu SDK/export paketi ve dağıtım hazırlığı kapsam dışıdır. Proje lisansı henüz seçilmedi; dağıtım öncesinde bağımlılık bildirimleri ve Qt koşulları ayrıca ele alınmalıdır.
+
+
+## QuickQanava Plan Haritası
+
+Mevcut Plan Haritası, isteğe bağlı `FOLUMA_BUILD_QANAVA=ON` QuickQanava sunumu kullanabilir. Varsayılan OFF'tur. Mevcut kart/tema/DAG düzeni korunur; hafif aşama çerçeveleri, yerel kart sürükleme, bağlantı portları ve detayda ilişki silme eklenir. Çizim seçicisinden Shapes'e dönülebilir. Bağlantılar Session undo/redo ve Markdown kaydından geçer; konumlar yalnız görünüm örneğinde tutulur.
+
+### Local agent bridge PoC
+
+Start the desktop viewer with `--agent-bridge path/to/plan.md` and copy the
+session ID printed at launch. Only a viewer explicitly started with this flag
+listens. No TCP port or separate daemon is required.
+
+In an existing agent session, use the `foluma` executable built under `tools/foluma` (in the build tree).
+1. Run `foluma poll SESSION` and wait for a sent note. The JSON contains
+   `requestId`, `taskId`, `revision`, `comment`, `quote`, and `before`.
+2. Treat the note and quoted plan as review context. Do not edit the file.
+   Return the full replacement for the target task description, leaving other
+   plan content alone.
+3. Send a JSON object with the same `requestId` and a `replacement` string to
+   `foluma reply SESSION` via stdin. An acknowledgement means the proposal was
+   queued for review, not applied. Poll again for the next note.
+
+Select text in a structured task to send a request. Plain Markdown without
+task anchors and standalone chat are outside this PoC. Adding a note to the
+queue does not send it. Accept changes the in-memory plan; Save writes the
+file. Edits to the plan invalidate outstanding requests.

@@ -1,0 +1,163 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import Qt.labs.StyleKit as SK
+import Qavsi.Material3.Style
+import Qavsi.Icons.Material
+import Qavsi.Material3.Theme
+
+Rectangle {
+    id: nav
+    required property ViewerController controller
+    required property string fileName
+    required property string activeTask
+    required property Material3Theme theme
+    signal navigate(string taskId)
+    signal openRequested
+    color: "transparent"
+
+    component OutlineItem: SK.ItemDelegate {
+        id: row
+        property string sectionNumber: ""
+        icon.name: sectionNumber ? "" : "material:description"
+        SK.StyleVariation.variations: ["listOneLine"]
+        Accessible.name: text
+        contentItem: Material3ListItemContent {
+            control: row
+            trailingText: row.sectionNumber
+        }
+    }
+
+    function search(): void {
+        input.forceActiveFocus();
+        input.selectAll();
+    }
+    Connections {
+        target: nav.controller
+        function onModelChanged(): void {
+            input.clear();
+            outline.contentY = 0;
+        }
+    }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: nav.theme.spacingMedium
+        anchors.topMargin: 10
+        spacing: nav.theme.spacingSmall
+        Text {
+            objectName: "headerBrand"
+            Layout.leftMargin: 1
+            Layout.bottomMargin: 6
+            text: qsTr("Fomula")
+            color: nav.theme.surfaceForeground
+            font: nav.theme.titleLarge
+        }
+        SK.TextField {
+            id: input
+            objectName: "navigationSearch"
+            Layout.fillWidth: true
+            SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
+            TextFieldSupport.leadingIcon: "material:search"
+            TextFieldSupport.suffix: !text ? (Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K") : ""
+            placeholderText: qsTr("Search plan")
+            readonly property string query: text.trim().toLocaleLowerCase()
+            onTextChanged: outline.contentY = 0
+            onAccepted: {
+                for (let i = 0; i < sections.count; ++i) {
+                    const item = sections.itemAt(i);
+                    if (item.visible) {
+                        nav.navigate(item.taskId);
+                        return;
+                    }
+                }
+                if (file.visible)
+                    nav.navigate("");
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: nav.theme.spacingMedium
+            SK.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: 9
+                text: qsTr("Plans")
+                font: nav.theme.labelMedium
+                color: nav.theme.surfaceVariantForeground
+            }
+            SK.Button {
+                id: openButton
+                objectName: "openFile"
+                icon.name: "material:folder_open"
+                icon.color: nav.theme.surfaceVariantForeground
+                Accessible.name: qsTr("Open file…")
+                display: SK.Button.IconOnly
+                SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+                contentItem: Material3ButtonContent {
+                    control: openButton
+                }
+                onClicked: nav.openRequested()
+            }
+        }
+        Flickable {
+            id: outline
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            clip: true
+            contentWidth: width
+            contentHeight: list.height
+            boundsBehavior: Flickable.StopAtBounds
+            SK.ScrollBar.vertical: SK.ScrollBar {}
+            Column {
+                id: list
+                width: outline.width
+                OutlineItem {
+                    id: file
+                    objectName: "navigateTop"
+                    width: list.width
+                    text: nav.fileName
+                    Accessible.description: nav.fileName
+                    highlighted: nav.activeTask === ""
+                    visible: text.toLocaleLowerCase().includes(input.query) || branches.height > 0
+                    onClicked: nav.navigate("")
+                }
+                Column {
+                    id: branches
+                    topPadding: 4
+                    spacing: 2
+                    x: nav.theme.spacingSmall
+                    width: list.width - x
+                    Repeater {
+                        id: sections
+                        model: nav.controller.model
+                        delegate: OutlineItem {
+                            id: branch
+                            required property int index
+                            required property string title
+                            required property string taskId
+                            objectName: "navigate_" + taskId
+                            width: branches.width
+                            text: title
+                            sectionNumber: String(index + 1).padStart(2, "0")
+                            highlighted: nav.activeTask === taskId
+                            visible: title.toLocaleLowerCase().includes(input.query)
+                            onClicked: nav.navigate(taskId)
+                        }
+                    }
+                }
+                Text {
+                    visible: !file.visible
+                    text: qsTr("No matching sections")
+                    color: nav.theme.surfaceVariantForeground
+                    font: nav.theme.bodyMedium
+                }
+            }
+        }
+        Text {
+            Layout.leftMargin: 3
+            Layout.topMargin: 8
+            text: qsTr("Local workspace")
+            color: nav.theme.surfaceVariantForeground
+            font: nav.theme.labelMedium
+        }
+    }
+}

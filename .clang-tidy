@@ -1,0 +1,122 @@
+# Foluma C++ static analysis rules.
+# The list follows the broad check set of Jason Turner's cmake_template: nearly
+# every general check is on, so new code starts strict.
+#
+# To turn off one check inside a group, add a line such as
+# "- -bugprone-narrowing-conversions" after the group. Later entries win.
+# Keep the list form below: a comment inside a "Checks: >-" text block becomes
+# part of the value and silently breaks the checks around it.
+#
+# "cfg tidy --base <ref>" and "cfg tidy --ci" report changed lines only. Plain
+# "cfg tidy" reports every line.
+
+# Exclude generated and vendored folders without excluding Foluma's libs/.
+HeaderFilterRegex: '.*'
+ExcludeHeaderFilterRegex: '.*/(build(-[^/]*)?|cmake-build-[^/]+|_deps|vcpkg_installed|3rdparty)/.*'
+
+Checks:
+  # Turn everything off first, so that only the groups listed here run.
+  - -*
+
+  # Bug-prone code: unsafe conversions, misused standard APIs, suspicious logic.
+  - bugprone-*
+
+  # Clang Static Analyzer: follows code paths to find null dereferences, leaks
+  # and use after free.
+  - clang-analyzer-*
+
+  # Compiler warnings reported through clang-tidy.
+  - clang-diagnostic-*
+
+  # Avoidable runtime cost: needless copies and inefficient container use.
+  - performance-*
+
+  # Threads: calls that are unsafe in multithreaded code.
+  - concurrency-*
+
+  # Portability: code that depends on one compiler or CPU architecture.
+  - portability-*
+
+  # CERT secure coding rules. Most are aliases of bugprone checks.
+  - cert-*
+
+  # Modern C++: suggests nullptr, override, auto and range-based for.
+  - modernize-*
+  # Off: a style preference that rewrites every function as "auto f() -> int".
+  - -modernize-use-trailing-return-type
+
+  # Readability: naming, complexity and clearer expressions.
+  - readability-*
+  # Off: an early return is not always clearer than an else branch.
+  - -readability-else-after-return
+  # Off: calling a static member through an object is common in generic code.
+  - -readability-static-accessed-through-instance
+  # Off: const on a by-value parameter in a declaration is harmless.
+  - -readability-avoid-const-params-in-decls
+  # Off: Qt Test slots and Q_INVOKABLE methods cannot be static, so every test
+  # slot that touches no member would need a NOLINT.
+  - -readability-convert-member-functions-to-static
+
+  # Miscellaneous: checks that fit no other group, such as unused code.
+  - misc-*
+  # Off: public data members are fine in simple structs.
+  - -misc-non-private-member-variables-in-classes
+  # Off: recursion is a valid design choice.
+  - -misc-no-recursion
+  # Off: these two ask to move file-local code into an anonymous namespace.
+  - -misc-use-anonymous-namespace
+  - -misc-use-internal-linkage
+  # Off for now: Qt umbrella headers make it flag most files; revisit once the rest is clean.
+  - -misc-include-cleaner
+
+  # C++ Core Guidelines: strict rules on ownership, casts and initialization.
+  - cppcoreguidelines-*
+  # Off: public data members are fine in simple structs.
+  - -cppcoreguidelines-non-private-member-variables-in-classes
+  # Off: Qt objects are owned by their QObject parent, not by smart pointers.
+  - -cppcoreguidelines-owning-memory
+  # Off: Theme and layout values are design tokens; naming each one adds noise.
+  - -cppcoreguidelines-avoid-magic-numbers
+  - -readability-magic-numbers
+  # Off: the project uses #pragma once, which all supported compilers handle.
+  - -portability-avoid-pragma-once
+  # Off: short names such as id, x and y are clear in context.
+  - -readability-identifier-length
+  # Off: Qt property getters would all need [[nodiscard]]; it adds noise without catching bugs here.
+  - -modernize-use-nodiscard
+
+  # Technology rules: they stay silent unless the code uses that technology.
+  - boost-*        # Boost library usage.
+  # Off: it suggests Boost.Range for plain std algorithms; the project does not use Boost.
+  - -boost-use-ranges
+  - darwin-*       # Apple platform APIs.
+  - linuxkernel-*  # Linux kernel code.
+  - mpi-*          # MPI programs.
+  - objc-*         # Objective-C code.
+  - openmp-*       # OpenMP programs.
+
+  # Off: rules of other projects. They conflict with general C++ style, so enable
+  # one only when your code follows that project.
+  # - abseil-*    # Projects that use Google's Abseil library.
+  # - altera-*    # FPGA code for Intel OpenCL.
+  # - android-*   # Android NDK code.
+  # - fuchsia-*   # Rules of the Fuchsia operating system.
+  # - google-*    # Google's C++ style.
+  # - llvm-*      # LLVM project style.
+  # - llvmlibc-*  # LLVM C library project rules.
+  # - zircon-*    # Zircon kernel rules.
+
+CheckOptions:
+  # `if (!ptr)` stays: C++ Core Guidelines ES.87 advises against redundant == / != nullptr.
+  readability-implicit-bool-conversion.AllowPointerConditions: true
+  # Shift amounts such as `<< 24` are positive literals, not signed-bitwise hazards.
+  bugprone-signed-bitwise.IgnorePositiveIntegerLiterals: true
+  # Model roles stay int-based: Qt passes the role as int, and a narrower base would truncate it.
+  performance-enum-size.EnumIgnoreList: '.*::Role'
+  # Keyed containers: operator[] looks up or inserts a key, it cannot run past an end.
+  cppcoreguidelines-pro-bounds-avoid-unchecked-container-access.ExcludeClasses: '::std::map;::std::unordered_map;::std::flat_map;::QMap;::QHash;::QJsonObject'
+  # QVERIFY/QCOMPARE and friends expand to branches the author never wrote.
+  readability-function-cognitive-complexity.IgnoreMacros: true
+
+# >>> project overrides
+# <<< project overrides

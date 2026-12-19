@@ -1,0 +1,79 @@
+find_package(Catch2 3.15.3 EXACT CONFIG REQUIRED)
+add_executable(foluma_tests document_tests.cpp session_tests.cpp render_tests.cpp plan_map_tests.cpp review_tests.cpp)
+target_link_libraries(foluma_tests PRIVATE foluma_plan Catch2::Catch2WithMain)
+target_compile_definitions(foluma_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_test(NAME foluma_headless COMMAND foluma_tests)
+
+if(NOT FOLUMA_BUILD_QUICK)
+    return()
+endif()
+
+find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
+add_subdirectory(qt-host)
+
+qt_add_executable(foluma_text_tests text_tests.cpp)
+target_link_libraries(foluma_text_tests PRIVATE foluma_text_quick foluma_text_quickplugin Qt6::Test)
+add_test(NAME foluma_text COMMAND foluma_text_tests)
+set_tests_properties(foluma_text PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
+qt_add_executable(foluma_quick_tests quick_tests.cpp)
+target_link_libraries(foluma_quick_tests PRIVATE foluma_plan_quick foluma_plan_quickplugin Qt6::Test Qt6::QuickControls2)
+target_compile_definitions(foluma_quick_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_test(NAME foluma_quick COMMAND foluma_quick_tests)
+set_tests_properties(foluma_quick PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
+qt_add_executable(foluma_kanban_tests kanban_tests.cpp)
+target_link_libraries(
+    foluma_kanban_tests
+    PRIVATE
+        foluma_plan_quick
+        foluma_plan_quickplugin
+        foluma_local_store
+        Qt6::Test
+        Qt6::QuickControls2)
+target_compile_definitions(foluma_kanban_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_test(NAME foluma_kanban COMMAND foluma_kanban_tests)
+set_tests_properties(foluma_kanban PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
+qt_add_executable(foluma_map_tests plan_map_ui_tests.cpp)
+target_link_libraries(foluma_map_tests PRIVATE foluma_plan_quick foluma_plan_quickplugin foluma_local_store Qt6::Test Qt6::QuickControls2)
+target_compile_definitions(foluma_map_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_test(NAME foluma_map_tests COMMAND foluma_map_tests)
+set_tests_properties(foluma_map_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
+
+qt_add_executable(foluma_storage_tests storage_tests.cpp)
+target_link_libraries(foluma_storage_tests PRIVATE foluma_local_store foluma_plan Qt6::Test)
+target_compile_definitions(foluma_storage_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_test(NAME foluma_storage COMMAND foluma_storage_tests)
+
+qt_add_executable(foluma_host_tests host_tests.cpp)
+target_link_libraries(foluma_host_tests PRIVATE foluma_test_host foluma_test_hostplugin Qt6::Test)
+target_compile_definitions(foluma_host_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+qt_add_executable(foluma_map_app_tests plan_map_app_tests.cpp)
+target_link_libraries(foluma_map_app_tests PRIVATE foluma_test_host foluma_test_hostplugin Qt6::Test)
+target_compile_definitions(foluma_map_app_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_test(NAME foluma_map_app COMMAND foluma_map_app_tests)
+set_tests_properties(foluma_map_app PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
+add_test(NAME foluma_host COMMAND foluma_host_tests)
+set_tests_properties(foluma_host PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+
+qt_add_executable(foluma_review_ui_tests review_ui_tests.cpp)
+target_link_libraries(foluma_review_ui_tests PRIVATE foluma_test_host foluma_test_hostplugin Qt6::Test)
+target_compile_definitions(foluma_review_ui_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_test(NAME foluma_review_ui COMMAND foluma_review_ui_tests)
+set_tests_properties(foluma_review_ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
+
+if(TARGET foluma_desktop)
+    qt_add_executable(foluma_desktop_tests desktop_tests.cpp)
+    target_link_libraries(foluma_desktop_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::Test)
+    target_compile_definitions(
+        foluma_desktop_tests
+        PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures" FOLUMA_CLI="$<TARGET_FILE:foluma_cli>")
+    add_dependencies(foluma_desktop_tests foluma_cli)
+    qavsi_icons_add_material_fonts(foluma_desktop_tests ALL)
+    add_test(NAME foluma_desktop COMMAND foluma_desktop_tests)
+    add_test(NAME foluma_desktop_smoke COMMAND foluma_desktop --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/release-plan.md")
+    set_tests_properties(
+        foluma_desktop foluma_desktop_smoke
+        PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
+endif()

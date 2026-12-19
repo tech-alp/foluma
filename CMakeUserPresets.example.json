@@ -1,0 +1,161 @@
+{
+  "version": 9,
+  "configurePresets": [
+    {
+      "name": "user-linux-machine",
+      "hidden": true,
+      "environment": {
+        "Qt6_ROOT": "$penv{HOME}/Qt/6.12.0/gcc_64"
+      }
+    },
+    {
+      "name": "user-linux-dev",
+      "inherits": [
+        "linux-dev",
+        "user-linux-machine"
+      ]
+    },
+    {
+      "name": "user-linux-release",
+      "inherits": [
+        "linux-release",
+        "user-linux-machine"
+      ]
+    },
+    {
+      "name": "user-mac-machine",
+      "hidden": true,
+      "environment": {
+        "Qt6_ROOT": "$penv{HOME}/Qt/6.12.0/macos"
+      }
+    },
+    {
+      "name": "user-mac-dev",
+      "inherits": [
+        "mac-dev",
+        "user-mac-machine"
+      ]
+    },
+    {
+      "name": "user-mac-release",
+      "inherits": [
+        "mac-release",
+        "user-mac-machine"
+      ]
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "user-linux-dev",
+      "inherits": "linux-dev",
+      "configurePreset": "user-linux-dev"
+    },
+    {
+      "name": "user-linux-release",
+      "inherits": "linux-release",
+      "configurePreset": "user-linux-release"
+    },
+    {
+      "name": "user-mac-dev",
+      "inherits": "mac-dev",
+      "configurePreset": "user-mac-dev"
+    },
+    {
+      "name": "user-mac-release",
+      "inherits": "mac-release",
+      "configurePreset": "user-mac-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "user-linux-dev",
+      "inherits": "linux-dev",
+      "configurePreset": "user-linux-dev"
+    },
+    {
+      "name": "user-linux-release",
+      "inherits": "linux-release",
+      "configurePreset": "user-linux-release"
+    },
+    {
+      "name": "user-mac-dev",
+      "inherits": "mac-dev",
+      "configurePreset": "user-mac-dev"
+    },
+    {
+      "name": "user-mac-release",
+      "inherits": "mac-release",
+      "configurePreset": "user-mac-release"
+    }
+  ],
+  "workflowPresets": [
+    {
+      "name": "user-linux-dev",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "user-linux-dev"
+        },
+        {
+          "type": "build",
+          "name": "user-linux-dev"
+        },
+        {
+          "type": "test",
+          "name": "user-linux-dev"
+        }
+      ]
+    },
+    {
+      "name": "user-linux-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "user-linux-release"
+        },
+        {
+          "type": "build",
+          "name": "user-linux-release"
+        },
+        {
+          "type": "test",
+          "name": "user-linux-release"
+        }
+      ]
+    },
+    {
+      "name": "user-mac-dev",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "user-mac-dev"
+        },
+        {
+          "type": "build",
+          "name": "user-mac-dev"
+        },
+        {
+          "type": "test",
+          "name": "user-mac-dev"
+        }
+      ]
+    },
+    {
+      "name": "user-mac-release",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "user-mac-release"
+        },
+        {
+          "type": "build",
+          "name": "user-mac-release"
+        },
+        {
+          "type": "test",
+          "name": "user-mac-release"
+        }
+      ]
+    }
+  ]
+}

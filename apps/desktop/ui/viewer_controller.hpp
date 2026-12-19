@@ -1,0 +1,55 @@
+#pragma once
+
+#include "local_store.hpp"
+#include "review_controller.hpp"
+#include <QUrl>
+#include <plan_model.hpp>
+
+namespace foluma::desktop
+{
+class ViewerController final : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("The desktop host owns file storage")
+    Q_PROPERTY(foluma::quick::PlanListModel *model READ model NOTIFY modelChanged)
+    Q_PROPERTY(ReviewController *review READ review CONSTANT)
+    Q_PROPERTY(QString path READ path NOTIFY modelChanged)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(QUrl pendingLink READ pendingLink NOTIFY pendingLinkChanged)
+    Q_PROPERTY(bool pendingChanges READ pendingChanges NOTIFY stateChanged)
+public:
+    explicit ViewerController(QObject *parent = nullptr);
+    foluma::quick::PlanListModel *model() const { return model_.get(); }
+    QUrl pendingLink() const { return pendingLink_; }
+    Q_INVOKABLE QString imageMarkdown(const QUrl &selected);
+    Q_INVOKABLE QList<QUrl> localTaskImages(const QString &markdown, const QString &documentPath) const;
+    Q_INVOKABLE bool requestLink(const QUrl &);
+    Q_INVOKABLE bool confirmLink();
+    Q_INVOKABLE void cancelLink();
+    ReviewController *review() { return &review_; }
+    QString path() const { return path_; }
+    QString error() const { return error_; }
+    bool pendingChanges() const { return model_->dirty() || model_->hasDrafts() || review_.hasDrafts(); }
+    bool openPath(const QString &, bool discard = false);
+    Q_INVOKABLE bool openUrl(const QUrl &, bool discard = false);
+    Q_INVOKABLE bool reload(bool discard = false);
+    Q_INVOKABLE bool save();
+    Q_INVOKABLE bool saveAs(const QUrl &);
+    Q_INVOKABLE void clearError();
+signals:
+    void modelChanged();
+    void pendingLinkChanged();
+    void stateChanged();
+    void errorChanged();
+
+private:
+    void report(const QString &);
+    void bindModel();
+    std::unique_ptr<foluma::quick::PlanListModel> model_;
+    ReviewController review_;
+    QUrl pendingLink_;
+    QString path_, error_;
+    QByteArray token_;
+};
+} // namespace foluma::desktop

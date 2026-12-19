@@ -1,0 +1,2 @@
+#pragma once
+inline constexpr auto planSchema = R"schema(@PLAN_SCHEMA@)schema";

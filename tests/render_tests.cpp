@@ -1,0 +1,51 @@
+#include <catch2/catch_test_macros.hpp>
+#include <foluma/render.hpp>
+
+using namespace foluma;
+TEST_CASE("Markdown projection preserves readable structure and code literals")
+{
+    auto result = renderMarkdown("### Heading\n\nA **bold** and *soft* word with `a < b`.\n\n- first\n- second\n\n1. "
+                                 "ordered\n2. next\n\n> quoted\n\n```cpp\nif (a < b) { run(); }\n```\n");
+    CHECK(result.html.find("<h3>Heading</h3>") != std::string::npos);
+    CHECK(result.html.find("<strong>bold</strong>") != std::string::npos);
+    CHECK(result.html.find("<em>soft</em>") != std::string::npos);
+    CHECK(result.html.find("<code>a &lt; b</code>") != std::string::npos);
+    CHECK(result.html.find("<ul>") != std::string::npos);
+    CHECK(result.html.find("<ol start=\"1\">") != std::string::npos);
+    CHECK(result.html.find("<blockquote>") != std::string::npos);
+    CHECK(result.html.find("<pre><code>if (a &lt; b) { run(); }\n</code></pre>") != std::string::npos);
+}
+TEST_CASE("Document HTML and images never become markup or resource references")
+{
+    auto result = renderMarkdown(
+        "<script>alert('no')</script>\n\nRaw <b>literal</b>.\n\n![alt "
+        "**image**](https://example.invalid/image.png)\n\n<img src=\"file:///tmp/foluma-secret.png\">\n");
+    CHECK(result.html.find("<script>") == std::string::npos);
+    CHECK(result.html.find("<img") == std::string::npos);
+    CHECK(result.html.find("&lt;script&gt;") != std::string::npos);
+    CHECK(result.html.find("&lt;b&gt;literal&lt;/b&gt;") != std::string::npos);
+    CHECK(result.html.find("alt <strong>image</strong>") != std::string::npos);
+    CHECK(result.omittedImages);
+    CHECK(result.linkTargets.empty());
+}
+TEST_CASE("Links use generated internal tokens instead of external hrefs")
+{
+    auto result = renderMarkdown("[Qt](https://doc.qt.io/qt-6/) and [unsafe](javascript:alert%281%29) and "
+                                 "[quoted](https://example.com/?a=%22x%22&b=2)\n");
+    REQUIRE(result.linkTargets.size() == 3);
+    CHECK(result.html.find("href=\"foluma-link:0\"") != std::string::npos);
+    CHECK(result.html.find("href=\"https:") == std::string::npos);
+    CHECK(result.html.find("javascript:") == std::string::npos);
+    CHECK(result.linkTargets[0] == "https://doc.qt.io/qt-6/");
+    CHECK(result.linkTargets[1] == "javascript:alert%281%29");
+    CHECK(result.linkTargets[2] == "https://example.com/?a=%22x%22&b=2");
+}
+TEST_CASE("Unicode CRLF nested lists and hostile code remain literal")
+{
+    auto result = renderMarkdown(
+        "### Türkçe 🧪\r\n\r\n- outer\r\n  - inner\r\n\r\n~~~html\r\n<img src=x onerror=run()>\r\n~~~\r\n");
+    CHECK(result.html.find("Türkçe 🧪") != std::string::npos);
+    CHECK(result.html.find("&lt;img src=x onerror=run()&gt;") != std::string::npos);
+    CHECK(result.html.find("<img") == std::string::npos);
+    CHECK_FALSE(result.omittedImages);
+}

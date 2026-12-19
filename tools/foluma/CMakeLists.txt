@@ -1,0 +1,3 @@
+add_executable(foluma_cli main.cpp)
+set_target_properties(foluma_cli PROPERTIES OUTPUT_NAME foluma)
+target_link_libraries(foluma_cli PRIVATE foluma_agent_bridge)

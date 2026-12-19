@@ -1,0 +1,100 @@
+# Foluma'yı host uygulamaya gömme
+
+Foluma v0.1 kaynak hedefleriyle tüketilir. Host aynı Cforgo/vcpkg manifest çözümlemesini ve uyumlu Qt kitini sağlar. Hazır `find_package(Foluma)` kurulum paketi veya kararlı binary ABI henüz yoktur.
+
+## Hedefler
+
+| CMake hedefi | Sorumluluk | Qt |
+|---|---|---|
+| `Foluma::Core` / `foluma_core` | Session, revision, transaction, undo/redo | Gerektirmez |
+| `Foluma::Markdown` / `foluma_markdown` | AST ve kaynak aralıkları, plugin registry | Gerektirmez |
+| `Foluma::MarkdownRender` / `foluma_markdown_render` | Güvenli Markdown sunum izdüşümü, link hedefleri | Gerektirmez |
+| `foluma_text_quick` / `foluma_text_quickplugin` | Bağımsız `Foluma.Text` önizleme ve kaynak renklendirme modülü | Qml/Quick |
+| `Foluma::Plan` / `foluma_plan` | v1 şema/domain doğrulaması, Plan komutları | Gerektirmez |
+| `foluma_plan_quick` | PlanListModel, `Foluma.Plan` QML modülü | Qml/Quick |
+| `foluma_plan_quickplugin` | Statik QML plugin kaydı | Qml/Quick |
+| `foluma_local_store` | Örnek host'un yerel dosya adaptörü | Core |
+
+Host CMake dosyasında C++23 seçin, gerekirse `BUILD_TESTING=OFF` ve `FOLUMA_BUILD_QUICK=ON` değerlerini `add_subdirectory(path/to/fomula)` öncesinde ayarlayın. Headless kullanımda Quick kapalı kalır. Qt Quick tüketicisi `foluma_plan_quick` ve statik plugin hedefini linklemelidir. Kaynak içi `add_subdirectory` kullanımında örnek host da oluşturulur; örneği ayrı kapatan bir seçenek henüz yoktur. Host'un manifesti Foluma'nın bağımlılıklarını da içermelidir; alt projenin manifesti host manifestini otomatik birleştirmez.
+
+## Oturum
+
+```cpp
+#include <foluma/plan.hpp>
+#include <foluma/session.hpp>
+
+auto session = std::make_shared<foluma::Session>(foluma::planCodec(), sourceUtf8);
+if (!session->editable()) {
+    // session->state().source ve diagnostic() host'un kaynak görünümünde gösterilir.
+}
+const auto revision = session->revision();
+const auto documentId = session->state().documentId;
+auto result = session->execute({
+    {documentId, "task-a", "status", std::string("doing")},
+    {documentId, "task-a", "note", std::string("Kontrol edildi")}
+}, revision);
+if (!result) {
+    // result.error; tüm işlem reddedilir, kaynak/history/revision değişmez.
+}
+```
+
+Aynı çağrının edit dizisi tek transaction ve tek undo adımıdır. Operasyonlar `status`/`note` için UTF-8 string, `reviewed` için bool kabul eder. Belge ve görev ID'leri kaynaktan alınmalıdır. Her komut güncel beklenen revision ister; stale revision, hatalı ID/değer/operasyon reddedilir. Aynı değeri yazmak no-op'tur. Başarılı edit, undo ve redo revision'ı artırır. `undo(session->revision())` ve `redo(session->revision())` aynı oturum geçmişini kullanır.
+
+Core dosya, ağ, Qt veya AI sağlayıcısı bilmez. `Codec` soyutlaması parse/apply sınırıdır; `Model` değişmez domain payload'ıdır. `planCodec()` Markdown registry'ye PlanPlugin kaydeder. Özel bir plugin, `foluma::Plugin` API sürüm 1 sözleşmesini uygular; `Registry::add()` yinelenen tür veya desteklenmeyen API sürümünü reddeder. Binary plugin yükleme protokolü sunulmaz.
+
+## Qt Quick
+
+```cpp
+#include <plan_model.hpp>
+#include <QQmlApplicationEngine>
+
+auto model = std::make_unique<foluma::quick::PlanListModel>(session);
+QQmlApplicationEngine engine;
+engine.setInitialProperties({{"sourceModel", QVariant::fromValue(model.get())}});
+engine.loadFromModule("Foluma.Plan", "PlanView");
+```
+
+`PlanView` bir Item/ColumnLayout'tur; host onu kendi penceresine/layout'una yerleştirir. Örnek C++ yalnız modül oluşturma sınırını gösterir. Model, engine ve bağlı QML nesneleri var olduğu sürece yaşamalıdır; yukarıdaki değişken sırası engine'in modelden önce yok edilmesini sağlar. QML içinde `import Foluma.Plan` ve `PlanView { sourceModel: host.planModel }` kullanılabilir.
+
+Aynı `shared_ptr<Session>` ile birden fazla model/view oluşturulabilir. Rollerin adları `taskId`, `title`, `description`, `status`, `note`, `reviewed`'dır. `todo`, `doing`, `done` proxy'leri kaynak sırasını korur. Model `errorOccurred` sinyalini host'a iletin. `source`, `diagnostic`, `dirty`, `revision`, `canUndo`, `canRedo` ve `hasDrafts` UI durumunu taşır.
+
+Kanban tutamacı her iki sunumda aynı `KanbanMove` denetleyicisini kullanır. Başlangıçta model kimliği, görev ID ve tam `qulonglong` revision yakalanır. Geçerli sütunlar arası bırakma, pointer/drop bildirimi tamamlandıktan sonra mevcut `setStatus(id, status, expectedRevision)` çağrısını tek kez kuyruğa alır. Kalıcı kart konumu yalnız modelden gelir; Markdown sırası ve şema değişmez. Salt okunur/geçersiz belge, yabancı kaynak, sütun dışı hedef, Esc, eski revision veya değişmiş/yok edilmiş model komut üretmez. Aynı sütuna bırakma no-op'tur. Tutma sırasında görünümü gizlemek iptal eder; kabul edilmiş bırakma, aynı model/revision geçerliyse sekme değişiminden sonra uygulanır. Görünümün yok edilmesi bekleyen komutu da iptal eder. Durum ComboBox'ı klavye alternatifi olarak kalır.
+
+Not taslakları Qt modeline aittir. Aynı Session'ı kullanan **ayrı modellerin taslakları paylaşılmaz**; iki görünümün aynı taslağı görmesi için aynı PlanListModel'i verin. `applyNote(id, revision)` tek notu, `applyAllNotes()` modeldeki tüm notları tek transaction ile uygular. Host kaydetmeden önce bu çağrının başarısını kontrol eder. `dirty()` yalnız uygulanmış belge değişiklikleridir; kapanış/yeniden yükleme kararında `dirty || hasDrafts` kullanın. Taslaklar varken model belge undo/redo komutunu reddeder.
+
+Session ve modeller tek iş parçacığı içindir. `subscribe()` gözlemcilerinden komut çalıştırmayın; komutu olay döngüsüne kuyruğa alın. Subscription'ı tüketici yok olmadan kaldırın. Callback istisnası commit edilmiş değişikliği geri alamaz ve dışarı taşınmaz. Async kayıtta snapshot'u oturumun iş parçacığında alın, I/O sonucunu aynı iş parçacığına taşıyın.
+
+## Host kaydetme sözleşmesi
+
+1. Açılışta dosya içeriğini ve bir sürüm/hash token'ını okuyun. Okunan baytlarla Session oluşturun.
+2. Kaydetmeden önce not taslaklarını uygulayın; başarısızsa kaydı durdurun.
+3. `const auto snapshot = session->snapshot();` ile source/revision kopyası alın.
+4. Host, açılış/son kayıttaki token ile diskin tamamını karşılaştırır. Eşleşmiyorsa disk ve bellek içeriğini koruyup hata gösterir.
+5. Atomik yazma başarılı olduğunda `session->markSaved(snapshot)` çağırın. Başarısız kayıtta çağırmayın. Kayıt sürerken oluşan daha yeni editler böylece dirty kalır.
+
+`libs/local-store/local_store.*` bunun SHA256 + QSaveFile örneğidir. Direct-write fallback kapalıdır; aynı içerik tekrar yazılmaz. Boş token yeni dosya oluşturma anlamındadır, mevcut dosyayı ezmez. Dış değişiklikte kullanıcı yeniden yükleyerek kendi editlerini bırakmayı veya yeni konuma kaydetmeyi seçer. Kapanış/açılış/yeniden yükleme için Save/Discard/Cancel akışını host yönetir. History ve revision disk formatına yazılmaz.
+
+## Sunum ve tema sınırı
+
+`Foluma.Text`, Plan/Session/depolama bağımlılığı olmayan bir sunum modülüdür; mevcut cmark-gfm ve Qt Quick kullanır. Bağımsız tüketici `foluma_text_quick` ve `foluma_text_quickplugin` hedeflerini linkler. Qt gerektirmeyen tüketici `<foluma/render.hpp>` içindeki `renderMarkdown(std::string_view)` ile `html`, `linkTargets` ve `omittedImages` alır; dosya veya ağ erişimi yapılmaz.
+
+```qml
+import Foluma.Text as FolumaText
+
+FolumaText.MarkdownView {
+    markdown: host.description
+    onLinkRequested: target => host.requestExternalLink(target)
+}
+```
+
+`MarkdownView` salt okunur, seçilebilir zengin metin üretir; `font`, `color`, `codeBackground`, `linkColor`, `monospaceFamily`, `contentHeight` ve `contentWidth` sunar. İçeriği saran viewport genişliği belirlemelidir. `HighlightedSource { source: host.source; dark: host.dark }` aynı şekilde salt okunur düz kaynağı renklendirir. İki bileşenin `ensureVisibleRequested(rect area)` sinyali kendi koordinatlarındaki odak/imleç alanını taşır; viewport bunu kaydırarak görünür kılmalıdır. Her iki Plan görünümü bunu uygular. C++ `SourceHighlighter` doğrudan QTextDocument'e veya QML `textDocument` özelliğiyle QQuickTextDocument'e bağlanabilir.
+
+Önizleme CommonMark başlık/paragraf/liste/alıntı/yatay çizgi, kalın/italik, satır içi/fenced kod ve bağlantı etiketlerini gösterir. Ham HTML kaçırılır ve görünür metin olur; görsel yerine alt metni ve yüklenmediği bilgisi verilir. Kaynaktan HTML, script veya kod çalıştırılmaz; görsel, stil veya dış kaynak indirilmez. GFM tabloları/görev listesi, matematik, Mermaid ve HTML render'ı eklenmedi. Sunum sınırı 2 MiB ve 128 AST derinliğidir; kaynak yine korunur.
+
+Renderer dış adresleri `href` olarak üretmez; yalnız üretilmiş `foluma-link:N` token'ları kullanır. `MarkdownRenderer` token'ı mevcut kaynak hedefiyle çözer ve yalnız credentials içermeyen, host'u bulunan geçerli HTTP(S) için `linkRequested(url)` yayar. Bu bileşen URL açmaz. `PlanView` aynı sinyali host'a iletir. Host ek izin/hedef politikasını uygular; örnek `ViewerController` pending adresi gösterir, yalnız kullanıcı onayında QDesktopServices çağırır. İptal, görünüm/tema değişimi ve link isteği belge komutu oluşturmaz.
+
+Kaynak renklendirme, kod bloğu aralıklarını revision başına cmark AST'den alır; liste/alıntı çitleri normal Markdown durumunu bozmaz. `foluma`/`json` içinde anahtar, string, sayı ve boolean/null ayrılır. JSON renklendirme sözcükseldir; şema doğrulamasının yerine geçmez. Diğer kodlar düz kod rengi taşır. Kaynak baytları, parser/domain/komut/undo/kayıt sözleşmesi sunumdan etkilenmez.
+
+Başlıklar ve kullanıcı notları açık `PlainText` kalır. Temel görünüm başlık düğmelerine yerel Basic stil uygular; viewer global `QQuickStyle::setStyle()` çağırmaz.
+
+Qavsi Material 3 yalnızca isteğe bağlı masaüstü görünümünde kullanılır. Gömülü tüketiciler `FOLUMA_BUILD_DESKTOP=OFF` ile `Foluma.Plan` ve `Foluma.Text` modüllerini Qavsi olmadan kullanabilir. Masaüstü hostu stili pencere kökünde uygular; Core ve Plan sözleşmeleri değişmez.

@@ -1,0 +1,359 @@
+#include <algorithm>
+#include <foluma/plan.hpp>
+#include <map>
+#include <nlohmann/json-schema.hpp>
+#include <nlohmann/json.hpp>
+#include <plan_schema.hpp>
+#include <queue>
+#include <set>
+
+namespace foluma
+{
+State PlanPlugin::decode(const Input &input) const
+{
+    const auto json = nlohmann::json::parse(input.metadata);
+    static const nlohmann::json_schema::json_validator validator(nlohmann::json::parse(planSchema));
+    validator.validate(json);
+    if (!json["schemaVersion"].is_number_integer()) {
+        throw std::runtime_error("schemaVersion must be an integer token");
+    }
+    auto p = std::make_shared<PlanModel>();
+    p->title = json["title"].get<std::string>();
+    p->metadata = input.metadata;
+    p->bodyBegin = input.bodyBegin;
+    p->bodyEnd = input.bodyEnd;
+    std::set<std::string> stageIds;
+    if (json.contains("stages")) {
+        for (const auto &item : json["stages"]) {
+            Stage stage{item["id"], item["title"]};
+            if (!stageIds.insert(stage.id).second) {
+                throw std::runtime_error("Duplicate stage ID: " + stage.id);
+            }
+            p->stages.push_back(std::move(stage));
+        }
+    }
+    std::map<std::string, Task> tasks;
+    for (const auto &item : json["tasks"]) {
+        Task task;
+        task.id = item["id"];
+        task.status = item["status"];
+        task.note = item["note"];
+        task.reviewed = item["reviewed"];
+        if (item.contains("stage")) {
+            task.stage = item["stage"];
+            if (!stageIds.contains(task.stage)) {
+                throw std::runtime_error("Unknown stage: " + task.stage);
+            }
+        }
+        if (item.contains("dependsOn")) {
+            task.dependsOn = item["dependsOn"].get<std::vector<std::string>>();
+        }
+        std::set<std::string> subtaskIds;
+        if (item.contains("subtasks")) {
+            for (const auto &sub : item["subtasks"]) {
+                Subtask value{sub["id"], sub["title"], sub["done"]};
+                if (!subtaskIds.insert(value.id).second) {
+                    throw std::runtime_error("Duplicate subtask ID: " + value.id);
+                }
+                task.subtasks.push_back(std::move(value));
+            }
+        }
+        if (task.note.size() > 65536) {
+            throw std::runtime_error("Note exceeds 64 KiB");
+        }
+        if (!tasks.emplace(task.id, task).second) {
+            throw std::runtime_error("Duplicate task ID: " + task.id);
+        }
+    }
+    if (tasks.size() != input.sections.size()) {
+        throw std::runtime_error("Task metadata and sections do not match");
+    }
+    for (const auto &section : input.sections) {
+        auto it = tasks.find(section.id);
+        if (it == tasks.end()) {
+            throw std::runtime_error("Missing task metadata: " + section.id);
+        }
+        auto task = it->second;
+        task.title = section.title;
+        task.description = section.description;
+        task.headingBegin = section.headingBegin;
+        task.descriptionBegin = section.begin;
+        task.descriptionEnd = section.end;
+        p->tasks.push_back(std::move(task));
+    }
+    layoutPlan(*p);
+    return {input.source, json["documentId"], json["blockId"], type(), p};
+}
+std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
+{
+    const auto &p = plan(state);
+    if (edits.size() == 1 && edits.front().operation == "moveTaskTo") {
+        const auto &edit = edits.front();
+        const auto *target = std::get_if<std::string>(&edit.value);
+        if (!target || edit.documentId != state.documentId) {
+            throw std::runtime_error("Invalid task move");
+        }
+        const auto a = std::ranges::find(p.tasks, edit.taskId, &Task::id);
+        const auto b = std::ranges::find(p.tasks, *target, &Task::id);
+        if (a == p.tasks.end() || b == p.tasks.end() || a == b) {
+            throw std::runtime_error("Invalid task move");
+        }
+        const auto first = std::min(a, b);
+        const auto last = std::max(a, b);
+        for (auto it = first; it != last; ++it) {
+            if (it->descriptionEnd != (it + 1)->headingBegin) {
+                throw std::runtime_error("Tasks separated by other document content cannot be moved");
+            }
+        }
+        auto expected = p.tasks;
+        const auto from = a - p.tasks.begin();
+        const auto to = b - p.tasks.begin();
+        if (from < to) {
+            std::rotate(expected.begin() + from, expected.begin() + from + 1, expected.begin() + to + 1);
+        }
+        else {
+            std::rotate(expected.begin() + to, expected.begin() + from, expected.begin() + from + 1);
+        }
+        std::string reordered;
+        for (auto it = expected.begin() + (first - p.tasks.begin());
+             it != expected.begin() + (last - p.tasks.begin()) + 1; ++it) {
+            reordered += state.source.substr(it->headingBegin, it->descriptionEnd - it->headingBegin);
+            if (!reordered.ends_with('\n')) {
+                reordered += state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+            }
+        }
+        auto source = state.source;
+        source.replace(first->headingBegin, last->descriptionEnd - first->headingBegin, reordered);
+        const auto candidate = planCodec()->parse(source);
+        const auto &updated = plan(candidate);
+        if (updated.tasks.size() != expected.size() ||
+            !std::ranges::equal(updated.tasks, expected, {}, &Task::id, &Task::id)) {
+            throw std::runtime_error("Move would change task structure");
+        }
+        return source;
+    }
+    auto metadata = nlohmann::ordered_json::parse(p.metadata);
+    const auto original = metadata;
+    std::map<std::string, std::string> descriptions;
+    for (const auto &edit : edits) {
+        if (edit.documentId != state.documentId) {
+            throw std::runtime_error("Document ID mismatch");
+        }
+        auto &tasks = metadata["tasks"];
+        auto item = std::find_if(tasks.begin(), tasks.end(), [&](const auto &t) { return t["id"] == edit.taskId; });
+        if (item == tasks.end()) {
+            throw std::runtime_error("Unknown task: " + edit.taskId);
+        }
+        if (edit.operation == "description") {
+            const auto *value = std::get_if<std::string>(&edit.value);
+            if (!value || !validUtf8(*value) || value->size() > 65536 || (!value->empty() && value->back() != '\n')) {
+                throw std::runtime_error("Description requires UTF-8 text ending in newline, within 64 KiB");
+            }
+            descriptions[edit.taskId] = *value;
+        }
+        else if (edit.operation == "reviewed") {
+            const auto *value = std::get_if<bool>(&edit.value);
+            if (!value) {
+                throw std::runtime_error("reviewed requires boolean");
+            }
+            (*item)["reviewed"] = *value;
+        }
+        else if (edit.operation.starts_with("subtask:")) {
+            const auto *value = std::get_if<bool>(&edit.value);
+            if (!value || !item->contains("subtasks")) {
+                throw std::runtime_error("subtask command requires an existing subtask and boolean");
+            }
+            const auto id = edit.operation.substr(8);
+            auto &subtasks = (*item)["subtasks"];
+            auto sub = std::find_if(subtasks.begin(), subtasks.end(), [&](const auto &s) { return s["id"] == id; });
+            if (sub == subtasks.end()) {
+                throw std::runtime_error("Unknown subtask: " + id);
+            }
+            (*sub)["done"] = *value;
+        }
+        else if (edit.operation == "addDependency" || edit.operation == "removeDependency") {
+            const auto *dependency = std::get_if<std::string>(&edit.value);
+            if (!dependency || !validUtf8(*dependency) || dependency->empty()) {
+                throw std::runtime_error("Dependency requires a task ID");
+            }
+            if (*dependency == edit.taskId) {
+                throw std::runtime_error("A task cannot depend on itself");
+            }
+            if (std::none_of(tasks.begin(), tasks.end(), [&](const auto &t) { return t["id"] == *dependency; })) {
+                throw std::runtime_error("Unknown dependency: " + *dependency);
+            }
+            auto dependencies = item->contains("dependsOn") ? (*item)["dependsOn"] : nlohmann::ordered_json::array();
+            auto existing = std::find(dependencies.begin(), dependencies.end(), *dependency);
+            if (edit.operation == "addDependency" && existing == dependencies.end()) {
+                dependencies.push_back(*dependency);
+                (*item)["dependsOn"] = dependencies;
+            }
+            else if (edit.operation == "removeDependency" && existing != dependencies.end()) {
+                dependencies.erase(existing);
+                (*item)["dependsOn"] = dependencies;
+            }
+            // Codec reparses the candidate through layoutPlan's DAG validation before Session commits it.
+        }
+        else if (edit.operation == "status" || edit.operation == "note") {
+            const auto *value = std::get_if<std::string>(&edit.value);
+            if (!value || !validUtf8(*value)) {
+                throw std::runtime_error("Command requires valid UTF-8 text");
+            }
+            (*item)[edit.operation] = *value;
+        }
+        else {
+            throw std::runtime_error("Unknown operation: " + edit.operation);
+        }
+    }
+    if (metadata == original && descriptions.empty()) {
+        return state.source;
+    }
+    nlohmann::ordered_json canonical;
+    for (const char *field : {"schemaVersion", "documentId", "blockId", "type", "title"}) {
+        canonical[field] = metadata[field];
+    }
+    if (metadata.contains("stages")) {
+        canonical["stages"] = metadata["stages"];
+    }
+    canonical["tasks"] = nlohmann::ordered_json::array();
+    for (const auto &item : metadata["tasks"]) {
+        nlohmann::ordered_json task;
+        for (const char *field : {"id", "status", "note", "reviewed"}) {
+            task[field] = item[field];
+        }
+        for (const char *field : {"stage", "dependsOn", "subtasks"}) {
+            if (item.contains(field)) {
+                task[field] = item[field];
+            }
+        }
+        canonical["tasks"].push_back(std::move(task));
+    }
+    struct Patch
+    {
+        std::size_t begin, end;
+        std::string text;
+    };
+    std::vector<Patch> patches;
+    if (metadata != original) {
+        patches.push_back({p.bodyBegin, p.bodyEnd, canonical.dump(2) + "\n"});
+    }
+    for (const auto &task : p.tasks) {
+        if (auto found = descriptions.find(task.id); found != descriptions.end()) {
+            auto text = found->second;
+            // A valid empty EOF section may have an unterminated marker line. Its
+            // separator belongs to the marker, not to the proposed description.
+            if (!text.empty() && task.descriptionBegin == state.source.size() && state.source.back() != '\n') {
+                const auto previousNewline = state.source.rfind('\n');
+                const auto eol = previousNewline != std::string::npos && previousNewline > 0 &&
+                                         state.source[previousNewline - 1] == '\r'
+                                     ? "\r\n"
+                                     : "\n";
+                text.insert(0, eol);
+            }
+            patches.push_back({task.descriptionBegin, task.descriptionEnd, std::move(text)});
+        }
+    }
+    std::sort(patches.begin(), patches.end(), [](const auto &a, const auto &b) { return a.begin > b.begin; });
+    auto source = state.source;
+    for (const auto &patch : patches) {
+        source.replace(patch.begin, patch.end - patch.begin, patch.text);
+    }
+    if (descriptions.empty()) {
+        return source;
+    }
+    // Reparse before returning any replacement; description text must never change task structure.
+    const auto candidate = planCodec()->parse(source);
+    const auto &updated = plan(candidate);
+    if (candidate.documentId != state.documentId || candidate.blockId != state.blockId ||
+        updated.tasks.size() != p.tasks.size()) {
+        throw std::runtime_error("Description cannot change document or task identity");
+    }
+    for (std::size_t i = 0; i < p.tasks.size(); ++i) {
+        const auto &before = p.tasks[i];
+        const auto &after = updated.tasks[i];
+        const auto expected = descriptions.find(before.id);
+        if (after.id != before.id || after.title != before.title ||
+            after.description != (expected == descriptions.end() ? before.description : expected->second)) {
+            throw std::runtime_error("Description cannot change section structure");
+        }
+    }
+    return source;
+}
+PlanLayout layoutPlan(const PlanModel &p)
+{
+    const auto count = p.tasks.size();
+    std::map<std::string, std::size_t> indices;
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!indices.emplace(p.tasks[i].id, i).second) {
+            throw std::runtime_error("Duplicate task ID: " + p.tasks[i].id);
+        }
+    }
+    std::vector<std::vector<std::size_t>> successors(count);
+    std::vector<int> incoming(count), depth(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        for (const auto &id : p.tasks[i].dependsOn) {
+            const auto found = indices.find(id);
+            if (found == indices.end()) {
+                throw std::runtime_error("Unknown dependency: " + id);
+            }
+            if (found->second == i) {
+                throw std::runtime_error("Self dependency: " + id);
+            }
+            successors[found->second].push_back(i);
+            ++incoming[i];
+        }
+    }
+    std::queue<std::size_t> ready;
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!incoming[i]) {
+            ready.push(i);
+        }
+    }
+    std::size_t visited = 0;
+    while (!ready.empty()) {
+        const auto i = ready.front();
+        ready.pop();
+        ++visited;
+        for (const auto next : successors[i]) {
+            depth[next] = std::max(depth[next], depth[i] + 1);
+            if (!--incoming[next]) {
+                ready.push(next);
+            }
+        }
+    }
+    if (visited != count) {
+        throw std::runtime_error("Dependency cycle");
+    }
+    PlanLayout result;
+    if (!count) {
+        return result;
+    }
+    const auto levels = *std::max_element(depth.begin(), depth.end()) + 1;
+    std::vector<int> totals(levels), used(levels);
+    for (const auto d : depth) {
+        ++totals[d];
+    }
+    result.width = 64 + *std::max_element(totals.begin(), totals.end()) * 284 +
+                   (*std::max_element(totals.begin(), totals.end()) - 1) * 56;
+    result.height = 48 + levels * 126 + (levels - 1) * 44;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto d = depth[i];
+        const auto rowWidth = totals[d] * 284 + (totals[d] - 1) * 56;
+        result.nodes.push_back({(result.width - rowWidth) / 2 + used[d]++ * 340, 24.0 + d * 170, d});
+    }
+    return result;
+}
+std::shared_ptr<const Codec> planCodec()
+{
+    Registry r;
+    r.add(std::make_shared<PlanPlugin>());
+    return std::make_shared<MarkdownCodec>(std::move(r));
+}
+const PlanModel &plan(const State &state)
+{
+    if (!state.model) {
+        throw std::runtime_error("No editable plan");
+    }
+    return dynamic_cast<const PlanModel &>(*state.model);
+}
+} // namespace foluma

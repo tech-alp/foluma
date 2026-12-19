@@ -1,0 +1,49 @@
+#pragma once
+
+#include <foluma/document.hpp>
+#include <functional>
+#include <map>
+
+namespace foluma
+{
+struct Snapshot
+{
+    std::string source;
+    std::uint64_t revision;
+};
+class Session
+{
+public:
+    Session(std::shared_ptr<const Codec>, std::string);
+    const State &state() const { return state_; }
+    std::uint64_t revision() const { return revision_; }
+    const std::string &diagnostic() const { return diagnostic_; }
+    bool editable() const { return diagnostic_.empty() && state_.model != nullptr; }
+    bool dirty() const { return state_.source != savedSource_; }
+    bool canUndo() const { return cursor_ > 0; }
+    bool canRedo() const { return cursor_ < history_.size(); }
+    Result execute(const std::vector<Edit> &, std::uint64_t expectedRevision);
+    Result undo(std::uint64_t expectedRevision);
+    Result redo(std::uint64_t expectedRevision);
+    Snapshot snapshot() const { return {state_.source, revision_}; }
+    void markSaved(const Snapshot &);
+    std::size_t subscribe(std::function<void()>);
+    void unsubscribe(std::size_t);
+
+private:
+    void notify() noexcept;
+    Result check(std::uint64_t) const;
+    struct Change
+    {
+        State before, after;
+    };
+    std::shared_ptr<const Codec> codec_;
+    State state_;
+    std::string diagnostic_, savedSource_;
+    std::uint64_t revision_ = 0;
+    bool notifying_ = false;
+    std::vector<Change> history_;
+    std::size_t cursor_ = 0, nextObserver_ = 0;
+    std::map<std::size_t, std::function<void()>> observers_;
+};
+} // namespace foluma

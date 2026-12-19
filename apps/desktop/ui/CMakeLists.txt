@@ -1,0 +1,46 @@
+set(desktop_qml_files ExternalLinkDialog.qml)
+set(desktop_import_path)
+if(FOLUMA_BUILD_DESKTOP)
+    include("${PROJECT_SOURCE_DIR}/cmake/Qavsi.cmake")
+    list(
+        APPEND
+        desktop_qml_files
+        DesktopMain.qml
+        DesktopDocument.qml
+        DesktopNavigation.qml
+        DesktopHeader.qml
+        DesktopTool.qml
+        DesktopGlyph.qml
+        ConversationPanel.qml
+        ConversationMessage.qml
+        AnnotationPopup.qml)
+    list(APPEND desktop_import_path IMPORT_PATH "${QavsiMaterial3_QML_IMPORT_DIR}")
+endif()
+
+qt_add_library(foluma_desktop_ui STATIC)
+qt_add_qml_module(
+    foluma_desktop_ui
+    URI
+    Foluma.Desktop
+    OUTPUT_DIRECTORY
+    ${CMAKE_BINARY_DIR}/qml/Foluma/Desktop
+    IMPORTS
+    TARGET
+    foluma_plan_quick
+    ${desktop_import_path}
+    SOURCES
+    review_controller.hpp
+    review_controller.cpp
+    viewer_controller.hpp
+    viewer_controller.cpp
+    viewer_engine.hpp
+    QML_FILES
+    ${desktop_qml_files})
+target_include_directories(foluma_desktop_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(foluma_desktop_ui PUBLIC foluma_plan_quick foluma_local_store Qt6::QuickControls2 PRIVATE foluma_agent_bridge)
+
+if(FOLUMA_BUILD_DESKTOP)
+    target_link_libraries(foluma_desktop_ui PUBLIC QavsiMaterial3::Style QavsiIcons::Material)
+    target_compile_definitions(foluma_desktop_ui PUBLIC FOLUMA_DESKTOP_IMPORT_PATH="${QavsiMaterial3_QML_IMPORT_DIR}")
+    add_dependencies(foluma_desktop_ui QavsiIconsMaterialPlugin)
+endif()

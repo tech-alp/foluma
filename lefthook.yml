@@ -1,0 +1,4 @@
+pre-commit:
+  commands:
+    cfg-format:
+      run: sh scripts/format-staged.sh

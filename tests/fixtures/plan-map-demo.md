@@ -1,0 +1,144 @@
+# Plan Haritası · Örnek belge
+
+Bu plan yalnızca arayüz ve veri akışı örneğidir; ürünün gerçek ilerlemesini temsil etmez.
+
+```foluma
+{
+  "schemaVersion": 1,
+  "documentId": "plan-map-example",
+  "blockId": "main",
+  "type": "foluma.plan",
+  "title": "Editör geliştirme · Örnek plan",
+  "stages": [
+    {
+      "id": "base",
+      "title": "Temel yapı"
+    },
+    {
+      "id": "interaction",
+      "title": "Etkileşim"
+    },
+    {
+      "id": "validation",
+      "title": "Doğrulama"
+    },
+    {
+      "id": "delivery",
+      "title": "Teslim"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "markdown",
+      "status": "done",
+      "note": "",
+      "reviewed": false,
+      "stage": "base",
+      "dependsOn": []
+    },
+    {
+      "id": "card",
+      "status": "done",
+      "note": "",
+      "reviewed": false,
+      "stage": "base",
+      "dependsOn": [
+        "markdown"
+      ]
+    },
+    {
+      "id": "drag",
+      "status": "doing",
+      "note": "Kenar kaydırma ve bırakma geri bildirimini birlikte doğrula.",
+      "reviewed": false,
+      "stage": "interaction",
+      "dependsOn": [
+        "card"
+      ],
+      "subtasks": [
+        {
+          "id": "threshold",
+          "title": "Sürükleme eşiği",
+          "done": true
+        },
+        {
+          "id": "target",
+          "title": "Hedef sütun vurgusu",
+          "done": true
+        },
+        {
+          "id": "scroll",
+          "title": "Kenar kaydırma",
+          "done": false
+        },
+        {
+          "id": "animation",
+          "title": "Bırakma animasyonu",
+          "done": false
+        }
+      ]
+    },
+    {
+      "id": "keyboard",
+      "status": "todo",
+      "note": "",
+      "reviewed": false,
+      "stage": "interaction",
+      "dependsOn": [
+        "card"
+      ]
+    },
+    {
+      "id": "tests",
+      "status": "todo",
+      "note": "",
+      "reviewed": false,
+      "stage": "validation",
+      "dependsOn": [
+        "drag",
+        "keyboard"
+      ]
+    },
+    {
+      "id": "handoff",
+      "status": "todo",
+      "note": "",
+      "reviewed": false,
+      "stage": "delivery",
+      "dependsOn": [
+        "tests"
+      ]
+    }
+  ]
+}
+```
+
+## Markdown modeli
+<!-- foluma-task:markdown -->
+
+Markdown dosyasını ayrıştır ve iç modeli oluştur.
+
+## Kart bileşeni
+<!-- foluma-task:card -->
+
+Plan kartının görsel bileşenini geliştir.
+
+## Sürükle & bırak
+<!-- foluma-task:drag -->
+
+Kartı sütunlar arasında taşı.
+
+## Klavye erişimi
+<!-- foluma-task:keyboard -->
+
+Klavye ile taşıma, odak yönetimi ve kısayolları ekle.
+
+## Etkileşim testleri
+<!-- foluma-task:tests -->
+
+Sürükle & bırak ve klavye akışlarını test et.
+
+## Handoff hazırla
+<!-- foluma-task:handoff -->
+
+Dokümantasyon ve teslim notlarını hazırla.
