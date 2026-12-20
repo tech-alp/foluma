@@ -32,11 +32,6 @@ Rectangle {
         if (statusControl)
             statusControl.forceActiveFocus(Qt.TabFocusReason);
     }
-    function cancelGesture(): void {
-        if (pointer.token && dragLayer)
-            dragLayer.cancel(pointer.token);
-        pointer.token = 0;
-    }
     Text {
         id: grip
         anchors.centerIn: parent
@@ -49,29 +44,5 @@ Rectangle {
     }
     HoverHandler {
         id: hover
-    }
-    DragHandler {
-        id: pointer
-        target: null
-        cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        property int token: 0
-        onActiveChanged: {
-            if (active) {
-                const point = root.mapToItem(root.dragLayer, centroid.position.x, centroid.position.y);
-                const press = root.mapToItem(root.dragLayer, centroid.pressPosition.x, centroid.pressPosition.y);
-                token = root.dragLayer.beginTask(root.taskId, point, root.sourceItem, root, press);
-            } else {
-                if (token && root.dragLayer)
-                    root.dragLayer.release(token);
-                token = 0;
-            }
-        }
-        onCentroidChanged: {
-            if (active && token) {
-                const point = root.mapToItem(root.dragLayer, centroid.position.x, centroid.position.y);
-                root.dragLayer.movePointer(token, point);
-            }
-        }
-        onCanceled: root.cancelGesture()
     }
 }

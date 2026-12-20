@@ -44,9 +44,12 @@ class PlanPlugin final : public Plugin
 {
 public:
     std::string type() const override { return "foluma.plan"; }
+    std::vector<ViewBlockSpec> viewBlocks() const override;
+    bool acceptsViewSource(std::string_view source, const State &, bool inTask) const override;
     State decode(const Input &) const override;
     std::string rewrite(const State &, const std::vector<Edit> &) const override;
 };
+Registry builtInPlugins();
 std::shared_ptr<const Codec> planCodec();
 const PlanModel &plan(const State &);
 } // namespace foluma

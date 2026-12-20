@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190">
+<rect width="720" height="190" rx="20" fill="#192838"/>
+<text x="36" y="45" fill="#f2f7ff" font-family="sans-serif" font-size="22" font-weight="bold">Editör geliştirme akışı</text>
+<g fill="#dcecf5" font-family="sans-serif" font-size="19">
+<rect x="36" y="79" width="179" height="65" rx="10" fill="#32465a"/><text x="82" y="120">1. Taslak</text>
+<rect x="269" y="79" width="180" height="65" rx="10" fill="#32465a"/><text x="302" y="120">2. Uygulama</text>
+<rect x="503" y="79" width="180" height="65" rx="10" fill="#32465a"/><text x="530" y="120">3. Doğrulama</text>
+</g><path d="M224 111h32m-9-8 9 8-9 8m211-8h32m-9-8 9 8-9 8" fill="none" stroke="#93e4cb" stroke-width="3" stroke-linecap="round"/></svg>

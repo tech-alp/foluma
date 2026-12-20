@@ -1,4 +1,5 @@
 #include "test_helpers.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <foluma/session.hpp>
@@ -132,4 +133,22 @@ TEST_CASE("dependency commands validate atomically and preserve undo redo saved 
     CHECK(s.state().source == saved.source);
     REQUIRE(s.redo(5));
     CHECK(plan(s.state()).tasks[2].dependsOn.size() == 1);
+}
+TEST_CASE("removing a task drops its section, metadata and incoming dependencies", "[plan-map][remove]")
+{
+    const auto original = mapFixture();
+    Session s(planCodec(), original);
+    REQUIRE(s.execute({{"plan-map-example", "card", "removeTask", std::string()}}, 0));
+    const auto &p = plan(s.state());
+    REQUIRE(p.tasks.size() == 5);
+    CHECK(std::ranges::find(p.tasks, std::string("card"), &Task::id) == p.tasks.end());
+    CHECK(s.state().source.find("## Kart bileşeni") == std::string::npos);
+    CHECK(s.state().source.find("foluma-task:card") == std::string::npos);
+    for (const auto &task : p.tasks) {
+        CHECK(std::ranges::find(task.dependsOn, std::string("card")) == task.dependsOn.end());
+    }
+    CHECK(s.state().source.find("## Sürükle & bırak") != std::string::npos);
+    CHECK_FALSE(s.execute({{"plan-map-example", "missing", "removeTask", std::string()}}, 1));
+    REQUIRE(s.undo(1));
+    CHECK(s.state().source == original);
 }

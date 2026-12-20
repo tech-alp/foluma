@@ -13,6 +13,8 @@ namespace foluma::quick
 class PlanListModel final : public QAbstractListModel
 {
     Q_OBJECT
+    Q_PROPERTY(int taskCount READ taskCount NOTIFY sessionChanged)
+    Q_PROPERTY(int completedTaskCount READ completedTaskCount NOTIFY sessionChanged)
     QML_ELEMENT
     QML_UNCREATABLE("The host supplies a shared document Session")
     Q_PROPERTY(bool qanavaAvailable READ qanavaAvailable CONSTANT)
@@ -77,7 +79,12 @@ public:
     Q_INVOKABLE QString idAt(int row) const;
     Q_INVOKABLE int indexOfTask(const QString &id) const;
     Q_INVOKABLE int statusIndexOfTask(const QString &id, const QString &status) const;
+    int taskCount() const { return rowCount(); }
+    int completedTaskCount() const { return done_.rowCount(); }
+    Q_INVOKABLE bool addTask(const QString &title, const QString &status, qulonglong expected);
+    bool placeKanbanTask(const QString &id, const QString &status, const QString &beforeId, qulonglong expected);
     Q_INVOKABLE bool setStatus(const QString &id, const QString &, qulonglong expected);
+    Q_INVOKABLE bool removeTask(const QString &id, qulonglong expected);
     Q_INVOKABLE bool moveTask(const QString &id, const QString &neighbour, qulonglong expected);
     Q_INVOKABLE bool setDescription(const QString &id, QString description, qulonglong expected);
     Q_INVOKABLE bool setReviewed(const QString &id, bool, qulonglong expected);
@@ -96,6 +103,7 @@ private:
     bool submit(const std::vector<Edit> &, qulonglong);
     std::shared_ptr<Session> session_;
     std::size_t observer_ = 0;
+    int taskCount_ = 0;
     std::map<QString, QString> drafts_;
     int draftRevision_ = 0;
     QSortFilterProxyModel todo_, doing_, done_;

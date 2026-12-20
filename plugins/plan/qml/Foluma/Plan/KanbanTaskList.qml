@@ -4,8 +4,55 @@ ListView {
     id: root
     required property KanbanDragLayer dragLayer
     required property string columnStatus
-    readonly property bool showPlaceholder: dragLayer.dragging && dragLayer.hoverStatus === columnStatus && dragLayer.controller.fromStatus !== columnStatus
-    readonly property int placeholderIndex: showPlaceholder ? dragLayer.sourceModel.statusIndexOfTask(dragLayer.controller.taskId, columnStatus) : -1
+    readonly property bool showPlaceholder: dragLayer.dragging && dragLayer.hoverStatus === columnStatus
+    property int placeholderIndex: -1
+    property string placeholderBeforeId: ""
+
+    function insertionAt(position: point): var {
+        const point = mapFromItem(dragLayer, position.x, position.y);
+        const y = contentY + point.y;
+        // Freeze the currently open slot while the pointer is inside its gap. Avoid
+        // chasing an item whose destination changes in response to this very event.
+        if (showPlaceholder && placeholderIndex >= 0 && y >= placeholder.y - spacing / 2 && y < placeholder.y + placeholder.height + spacing / 2)
+            return {
+                index: placeholderIndex,
+                beforeId: placeholderBeforeId
+            };
+        const first = Math.max(0, indexAt(1, Math.max(contentY, originY) + 1));
+        // itemAtIndex only returns loaded delegates; no scan of non-visible task data.
+        for (let i = Math.max(0, first - 2); i < count; ++i) {
+            const item = itemAtIndex(i);
+            if (!item) {
+                if (i > first)
+                    break;
+                continue;
+            }
+            if (item.taskId === dragLayer.controller.taskId)
+                continue;
+            if (y < item.y + item.insertionGap + (item.height - item.insertionGap) / 2)
+                return {
+                    index: i,
+                    beforeId: item.taskId
+                };
+        }
+        return {
+            index: count,
+            beforeId: ""
+        };
+    }
+
+    function updatePlaceholder(): void {
+        if (!showPlaceholder) {
+            placeholderIndex = -1;
+            placeholderBeforeId = "";
+            return;
+        }
+        const target = insertionAt(dragLayer.pointerPosition);
+        placeholderBeforeId = target.beforeId;
+        placeholderIndex = target.index;
+    }
+    onShowPlaceholderChanged: updatePlaceholder()
+    onContentYChanged: updatePlaceholder()
     readonly property real placeholderHeight: dragLayer.previewSize.height
     readonly property int motionDuration: dragLayer.motionEnabled ? 160 : 0
     property real edgeScrollVelocity: 0
@@ -22,8 +69,9 @@ ListView {
         if (row < 0 || row >= count)
             return;
         positionViewAtIndex(row, ListView.Contain);
-        forceLayout();
         Qt.callLater(function () {
+            root.forceLayout();
+            root.positionViewAtIndex(row, ListView.Contain);
             const item = root.itemAtIndex(row);
             if (item && item.taskId === id)
                 item.focusTask();
@@ -45,6 +93,10 @@ ListView {
     }
     Connections {
         target: root.dragLayer
+        function onPointerPositionChanged() {
+            if (root.showPlaceholder)
+                root.updatePlaceholder();
+        }
         function onTaskFocusRequested(id: string, status: string) {
             if (root.visible && status === root.columnStatus)
                 root.focusTask(id);
@@ -58,21 +110,6 @@ ListView {
             root.edgeScrollVelocity = 0;
             root.forceLayout();
             root.contentY = Math.round(root.contentY);
-        }
-    }
-    add: Transition {
-        NumberAnimation {
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: root.motionDuration
-        }
-    }
-    remove: Transition {
-        NumberAnimation {
-            property: "opacity"
-            to: 0
-            duration: root.motionDuration
         }
     }
     displaced: Transition {

@@ -28,6 +28,10 @@
         }
       ]
     },
+    "syntax-highlighting": {
+      "description": "KDE syntax highlighting with the existing Qt SDK",
+      "dependencies": [{ "name": "foluma-syntax-highlighting", "default-features": false }]
+    },
     "qwindowkit": {
       "description": "Optional desktop-only QWindowKit window chrome using the existing Qt SDK",
       "dependencies": [{ "name": "qwindowkit", "default-features": false }]

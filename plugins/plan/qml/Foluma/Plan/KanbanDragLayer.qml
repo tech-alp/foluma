@@ -7,22 +7,20 @@ Item {
     property color foreground: textPalette.text
     property color ghostColor: textPalette.base
     property color accentColor: textPalette.highlight
-    property alias font: ghostTitle.font
     property bool motionEnabled: true
     readonly property alias controller: moveController
     readonly property bool dragging: moveController.active
     readonly property string message: moveController.message
     property string hoverStatus: ""
-    property string droppedStatus: ""
     property point pointerPosition
     property size previewSize: Qt.size(280, 160)
     property point previewOffset: Qt.point(16, 16)
-    property string previewNote: ""
-    property bool previewReviewed: false
+    property string previewStatus: "todo"
+    property var columns: ({})
+    property var cardPalette
     property string announcement: ""
     property string gestureTaskId: ""
     property PlanListModel gestureModel
-    property Item returnFocusItem
     signal taskFocusRequested(string taskId, string status)
     signal announced(string text)
     objectName: "kanbanDrag"
@@ -46,52 +44,57 @@ Item {
         Accessible.announce(text);
         announced(text);
     }
-    function beginTask(id: string, point: point, card: Item, focusItem: Item, press: point): int {
+    function beginTask(id: string, point: point, card: Item, press: point): int {
         const task = sourceModel.task(id);
         if (!task.id || dragging || controller.pending)
             return 0;
         gestureTaskId = id;
         gestureModel = sourceModel;
-        returnFocusItem = focusItem;
         previewSize = card ? Qt.size(card.width, card.height) : Qt.size(280, 160);
         const origin = card ? card.mapToItem(root, 0, 0) : Qt.point(press.x - 16, press.y - 16);
         previewOffset = Qt.point(press.x - origin.x, press.y - origin.y);
-        previewNote = task.note;
-        previewReviewed = task.reviewed;
+        previewStatus = task.status;
         pointerPosition = point;
         hoverStatus = "";
-        droppedStatus = "";
         const token = moveController.begin(id);
         if (token) {
+            hoverStatus = columnAt(point);
             forceActiveFocus(Qt.MouseFocusReason);
             announce(qsTr("%1 taşınıyor. Sütuna bırakın; Esc ile iptal edin.").arg(task.title));
         } else {
             gestureTaskId = "";
             gestureModel = null;
-            returnFocusItem = null;
         }
         return token;
     }
     function movePointer(token: int, point: point): void {
-        if (dragging && token === moveController.token)
+        if (dragging && token === moveController.token) {
             pointerPosition = point;
+            hoverStatus = columnAt(point);
+        }
     }
-    function acceptDrop(status: string): bool {
-        if (!moveController.canDrop(moveController.token, status))
-            return false;
-        droppedStatus = status;
-        return true;
+    function columnAt(position: point): string {
+        for (const status of Object.keys(columns)) {
+            const list = columns[status];
+            if (!list || !list.visible)
+                continue;
+            const target = list.parent.parent;
+            const point = target.mapFromItem(root, position.x, position.y);
+            if (point.x >= 0 && point.y >= 0 && point.x < target.width && point.y < target.height)
+                return status;
+        }
+        return "";
     }
     function release(token: int): void {
         if (!dragging || token !== moveController.token)
             return;
-        droppedStatus = "";
-        const action = ghost.Drag.drop();
-        const status = droppedStatus;
-        if (action === Qt.MoveAction && status.length)
-            moveController.finish(token, status);
-        else
+        const status = columnAt(pointerPosition);
+        if (status.length) {
+            const slot = columns[status].insertionAt(pointerPosition);
+            moveController.finishAt(token, status, slot.beforeId);
+        } else {
             moveController.cancel(token, qsTr("Taşıma iptal edildi."));
+        }
     }
     function cancel(token: int): void {
         moveController.cancel(token, qsTr("Taşıma iptal edildi."));
@@ -107,22 +110,17 @@ Item {
             return;
         const id = gestureTaskId;
         const model = gestureModel;
-        const previousFocus = returnFocusItem;
         const token = controller.token;
         const result = controller.message;
         gestureTaskId = "";
         gestureModel = null;
-        returnFocusItem = null;
         Qt.callLater(function () {
             if (controller.token !== token || !root.visible || !root.sourceModel || root.sourceModel !== model)
                 return;
             const task = root.sourceModel.task(id);
             if (!task.id)
                 return;
-            if (previousFocus && previousFocus.visible && previousFocus.taskId === id && task.status === controller.fromStatus)
-                previousFocus.forceActiveFocus(Qt.OtherFocusReason);
-            else
-                root.taskFocusRequested(id, task.status);
+            root.taskFocusRequested(id, task.status);
             root.announce(result + " " + qsTr("%1: %2.").arg(task.title).arg(root.statusLabel(task.status)));
         });
     }
@@ -151,7 +149,20 @@ Item {
         objectName: "kanbanMove"
         sourceModel: root.sourceModel
     }
-    Rectangle {
+    PointHandler {
+        id: boardPointer
+        acceptedButtons: Qt.LeftButton
+        target: null
+        onPointChanged: {
+            if (root.dragging && active)
+                root.movePointer(moveController.token, point.position);
+        }
+        onActiveChanged: {
+            if (!active && root.dragging)
+                root.release(moveController.token);
+        }
+    }
+    Item {
         id: ghost
         objectName: "dragGhost"
         visible: root.dragging
@@ -159,76 +170,22 @@ Item {
         y: Math.max(0, Math.min(root.pointerPosition.y - root.previewOffset.y, root.height - height))
         width: Math.min(root.previewSize.width, root.width)
         height: Math.min(root.previewSize.height, root.height)
-        radius: 8
-        color: root.ghostColor
-        border.color: root.accentColor
-        border.width: 2
         Accessible.ignored: true
-        scale: visible ? 1.02 : 1
-        Behavior on scale {
-            NumberAnimation {
-                duration: root.motionEnabled ? 120 : 0
-                easing.type: Easing.OutQuad
-            }
-        }
-        Drag.active: moveController.active
-        Drag.dragType: Drag.Internal
-        Drag.source: root
-        Drag.keys: ["foluma-plan-task"]
-        Drag.supportedActions: Qt.MoveAction
-        Drag.proposedAction: Qt.MoveAction
-        Drag.hotSpot: Qt.point((root.pointerPosition.x - x - width / 2) / scale + width / 2, (root.pointerPosition.y - y - height / 2) / scale + height / 2)
-        ColumnLayout {
+
+        KanbanCard {
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 8
-            Text {
-                id: ghostTitle
-                objectName: "dragGhostTitle"
-                Layout.fillWidth: true
-                text: moveController.title
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                font.bold: true
-                color: root.foreground
-                Accessible.ignored: true
-            }
-            Text {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: root.previewNote.length > 0
-                text: root.previewNote
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                maximumLineCount: 3
-                elide: Text.ElideRight
-                color: root.foreground
-                font.family: ghostTitle.font.family
-                font.pixelSize: ghostTitle.font.pixelSize
-                Accessible.ignored: true
-            }
-            Text {
-                Layout.fillWidth: true
-                text: root.previewReviewed ? qsTr("✓ İncelendi") : qsTr("○ İncelenmedi")
-                textFormat: Text.PlainText
-                color: root.foreground
-                font.family: ghostTitle.font.family
-                font.pixelSize: ghostTitle.font.pixelSize
-                Accessible.ignored: true
-            }
-            Text {
-                id: hint
-                Layout.fillWidth: true
-                text: root.hoverStatus === moveController.fromStatus ? qsTr("Durum değişmez · Esc iptal") : root.hoverStatus.length ? qsTr("%1 sütununa taşı · Esc iptal").arg(root.statusLabel(root.hoverStatus)) : qsTr("Sütuna bırakın · Esc iptal")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                color: root.foreground
-                font.family: ghostTitle.font.family
-                font.pixelSize: ghostTitle.font.pixelSize
-                Accessible.ignored: true
-            }
+            taskId: moveController.taskId
+            title: moveController.title
+            status: root.previewStatus
+            dragLayer: root
+            replica: true
+            palette: root.cardPalette
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: 8
+            color: "transparent"
+            border.color: root.accentColor
         }
     }
 }

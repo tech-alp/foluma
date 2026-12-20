@@ -1,131 +1,100 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
+import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
 
-Item {
+Control {
     id: root
     required property PlanListModel sourceModel
+    property color foreground: palette.text
+    property color accent: palette.highlight
+    property bool showColumnBorder: false
+    property bool showProgress: false
     signal selectTask(string id)
+    signal columnBorderChangedByUser(bool value)
+    signal progressChangedByUser(bool value)
+
+    function openTaskDialog(status: string): void {
+        addTaskDialog.targetStatus = status;
+        taskTitle.clear();
+        addTaskDialog.open();
+        taskTitle.forceActiveFocus();
+    }
+
+    SK.Dialog {
+        id: addTaskDialog
+        property string targetStatus: "todo"
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        title: qsTr("Görev ekle")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onOpened: standardButton(Dialog.Ok).enabled = false
+        onAccepted: root.sourceModel.addTask(taskTitle.text, targetStatus, root.sourceModel.revision)
+        SK.TextField {
+            id: taskTitle
+            objectName: "kanbanNewTaskTitle"
+            placeholderText: qsTr("Görev başlığı")
+            Accessible.name: qsTr("Görev başlığı")
+            maximumLength: 160
+            onTextChanged: {
+                if (addTaskDialog.opened)
+                    addTaskDialog.standardButton(Dialog.Ok).enabled = text.trim().length > 0;
+            }
+            onAccepted: if (text.trim().length > 0)
+                addTaskDialog.accept()
+        }
+    }
     ColumnLayout {
         anchors.fill: parent
         spacing: 8
+        KanbanToolbar {
+            Layout.fillWidth: true
+            editable: root.sourceModel.editable && !boardDrag.dragging
+            showColumnBorder: root.showColumnBorder
+            showProgress: root.showProgress
+            onAddRequested: root.openTaskDialog("todo")
+            onColumnBorderRequested: value => root.columnBorderChangedByUser(value)
+            onProgressRequested: value => root.progressChangedByUser(value)
+        }
+        SK.ProgressBar {
+            Layout.fillWidth: true
+            visible: root.showProgress
+            from: 0
+            to: Math.max(1, root.sourceModel.taskCount)
+            value: root.sourceModel.completedTaskCount
+            Accessible.name: qsTr("Pano ilerlemesi")
+        }
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 12
             Repeater {
                 model: [qsTr("Açık"), qsTr("Yapılıyor"), qsTr("Tamamlandı")]
-                Item {
-                    id: column
+                KanbanColumn {
                     required property int index
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    KanbanDropTarget {
-                        anchors.fill: parent
-                        dragLayer: boardDrag
-                        status: ["todo", "doing", "done"][column.index]
-                    }
-                    ColumnLayout {
-                        anchors.fill: parent
-                        Label {
-                            text: column.modelData
-                            font.bold: true
-                            font.pixelSize: 18
-                        }
-                        KanbanTaskList {
-                            id: tasks
-                            dragLayer: boardDrag
-                            columnStatus: ["todo", "doing", "done"][column.index]
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            spacing: 8
-                            model: [root.sourceModel.todo, root.sourceModel.doing, root.sourceModel.done][column.index]
-                            delegate: Item {
-                                id: slot
-                                required property int index
-                                required property string taskId
-                                required property string title
-                                required property string status
-                                required property string note
-                                required property bool reviewed
-                                readonly property real insertionGap: tasks.gapBefore(index)
-                                width: tasks.width
-                                height: card.implicitHeight + insertionGap
-                                function focusTask(): void {
-                                    dragHandle.forceActiveFocus(Qt.OtherFocusReason);
-                                }
-                                ListView.onPooled: dragHandle.cancelGesture()
-                                ListView.onReused: dragHandle.cancelGesture()
-                                Frame {
-                                    id: card
-                                    objectName: "kanban-card-" + slot.taskId
-                                    width: slot.width
-                                    y: slot.insertionGap
-                                    opacity: boardDrag.dragging && boardDrag.controller.taskId === slot.taskId ? 0.35 : 1
-                                    scale: boardDrag.dragging && boardDrag.controller.taskId === slot.taskId ? 0.98 : 1
-                                    Behavior on scale {
-                                        NumberAnimation {
-                                            duration: boardDrag.motionEnabled ? 120 : 0
-                                            easing.type: Easing.OutQuad
-                                        }
-                                    }
-                                    ColumnLayout {
-                                        width: parent.width
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            TaskButton {
-                                                Layout.fillWidth: true
-                                                text: slot.title
-                                                onClicked: root.selectTask(slot.taskId)
-                                                Accessible.name: slot.title
-                                            }
-                                            KanbanDragHandle {
-                                                id: dragHandle
-                                                objectName: "drag-handle-" + slot.taskId
-                                                dragLayer: boardDrag
-                                                taskId: slot.taskId
-                                                title: slot.title
-                                                sourceItem: card
-                                                statusControl: statusCombo
-                                            }
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            visible: slot.note.length > 0
-                                            text: slot.note
-                                            textFormat: Text.PlainText
-                                            wrapMode: Text.Wrap
-                                            maximumLineCount: 3
-                                            elide: Text.ElideRight
-                                        }
-                                        ComboBox {
-                                            id: statusCombo
-                                            Layout.fillWidth: true
-                                            model: [qsTr("Açık"), qsTr("Yapılıyor"), qsTr("Tamamlandı")]
-                                            objectName: "kanban-status-" + slot.taskId
-                                            currentIndex: ["todo", "doing", "done"].indexOf(slot.status)
-                                            onActivated: index => boardDrag.changeStatus(slot.taskId, ["todo", "doing", "done"][index])
-                                            Accessible.name: qsTr("Görev durumu") + ": " + slot.title
-                                        }
-                                        CheckBox {
-                                            text: qsTr("İnceledim")
-                                            checked: slot.reviewed
-                                            onClicked: root.sourceModel.setReviewed(slot.taskId, checked, root.sourceModel.revision)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    title: modelData
+                    showBorder: root.showColumnBorder
+                    status: ["todo", "doing", "done"][index]
+                    tasks: [root.sourceModel.todo, root.sourceModel.doing, root.sourceModel.done][index]
+                    dragLayer: boardDrag
+                    Component.onCompleted: boardDrag.columns[status] = taskList
+                    Component.onDestruction: delete boardDrag.columns[status]
+                    onAddRequested: column => root.openTaskDialog(column)
+                    onTaskSelected: id => root.selectTask(id)
+                    onStatusRequested: (id, status) => boardDrag.changeStatus(id, status)
+                    onDeleteRequested: id => root.sourceModel.removeTask(id, root.sourceModel.revision)
                 }
             }
         }
-        Label {
+        SK.Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: !root.sourceModel.editable ? qsTr("Bu belge salt okunur.") : boardDrag.dragging ? qsTr("Sütuna bırakın · Esc ile iptal") : boardDrag.message || qsTr("⋮⋮ tutamacından sürükleyin. Klavye için durum alanını kullanın.")
+            text: !root.sourceModel.editable ? qsTr("Bu belge salt okunur.") : boardDrag.dragging ? qsTr("Sütuna bırakın · Esc ile iptal") : boardDrag.message || ""
+            visible: text.length > 0
             textFormat: Text.PlainText
         }
     }
@@ -133,5 +102,9 @@ Item {
         id: boardDrag
         anchors.fill: parent
         sourceModel: root.sourceModel
+        foreground: root.foreground
+        accentColor: root.accent
+        ghostColor: root.palette.base
+        cardPalette: root.palette
     }
 }

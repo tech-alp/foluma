@@ -3,11 +3,18 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <cstdio>
+#include <foluma/plan.hpp>
 
 namespace
 {
+int writeJson(const QJsonObject &object)
+{
+    const auto output = QJsonDocument(object).toJson(QJsonDocument::Compact) + '\n';
+    return std::fwrite(output.constData(), 1, output.size(), stdout) == size_t(output.size()) ? 0 : 1;
+}
 int fail(const QString &message, int code)
 {
     std::fputs(qUtf8Printable(message + '\n'), stderr);
@@ -23,12 +30,30 @@ int main(int argc, char **argv)
     QCommandLineParser parser;
     parser.setApplicationDescription("Exchange review messages with a local Foluma session.");
     parser.addHelpOption();
-    parser.addPositionalArgument("command", "poll: wait for feedback; reply: read a JSON response from stdin.");
-    parser.addPositionalArgument("SESSION", "Session identifier provided by Foluma.");
+    const QCommandLineOption jsonOption("json", "Output capabilities as JSON.");
+    parser.addOption(jsonOption);
+    parser.addPositionalArgument(
+        "command",
+        "capabilities: list supported blocks; poll: wait for feedback; reply: read a JSON response from stdin.");
+    parser.addPositionalArgument("SESSION", "Session identifier provided by Foluma.", "[SESSION]");
     parser.process(app); // Handles --help and unknown options, then exits.
 
     const auto args = parser.positionalArguments();
-    if (args.size() != 2 || args[1].isEmpty() || (args[0] != "poll" && args[0] != "reply")) {
+    if (args == QStringList{"capabilities"}) {
+        QJsonArray plugins;
+        for (const auto &plugin : foluma::builtInPlugins().plugins()) {
+            QJsonArray blocks;
+            for (const auto &block : plugin->viewBlocks()) {
+                blocks.append(QJsonObject{{"type", QString::fromStdString(block.type)},
+                                          {"version", int(block.version)},
+                                          {"example", QString::fromStdString(block.example)}});
+            }
+            plugins.append(QJsonObject{{"id", QString::fromStdString(plugin->type())}, {"blocks", blocks}});
+        }
+        return writeJson({{"plugins", plugins}});
+    }
+    if (parser.isSet(jsonOption) || args.size() != 2 || args[1].isEmpty() ||
+        (args[0] != "poll" && args[0] != "reply")) {
         QCommandLineParser::showMessageAndExit(QCommandLineParser::MessageType::Error,
                                                "Expected 'poll SESSION' or 'reply SESSION'. See --help.\n", 2);
     }
@@ -53,6 +78,5 @@ int main(int argc, char **argv)
     if (response.contains("error")) {
         return fail(response.value("error").toString(), 1);
     }
-    const auto output = QJsonDocument(response).toJson(QJsonDocument::Compact) + '\n';
-    return std::fwrite(output.constData(), 1, output.size(), stdout) == size_t(output.size()) ? 0 : 1;
+    return writeJson(response);
 }

@@ -79,19 +79,27 @@ void KanbanMove::cancel(int token, const QString &reason)
 }
 bool KanbanMove::finish(int token, const QString &status)
 {
+    return finishImpl(token, status, {}, false);
+}
+bool KanbanMove::finishAt(int token, const QString &status, const QString &beforeId)
+{
+    return finishImpl(token, status, beforeId, true);
+}
+bool KanbanMove::finishImpl(int token, const QString &status, const QString &beforeId, bool usePlacement)
+{
     if (!canDrop(token, status)) {
         cancel(token, tr("Taşıma iptal edildi."));
         return false;
     }
     active_ = false;
-    if (status == from_) {
+    if (!usePlacement && status == from_) {
         captured_ = nullptr;
         message_ = tr("Durum değişmedi.");
         emit changed();
         return true;
     }
     pending_ = true;
-    QTimer::singleShot(0, this, [this, token, status] {
+    QTimer::singleShot(0, this, [this, token, status, beforeId, usePlacement] {
         if (token != token_ || !pending_) {
             return;
         }
@@ -106,7 +114,8 @@ bool KanbanMove::finish(int token, const QString &status)
         pending_ = false;
         captured_ = nullptr;
         QPointer<KanbanMove> alive(this);
-        const bool applied = model->setStatus(id, status, revision);
+        const bool applied = usePlacement ? model->placeKanbanTask(id, status, beforeId, revision)
+                                          : model->setStatus(id, status, revision);
         if (!alive || token != token_) {
             return;
         }

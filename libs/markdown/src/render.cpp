@@ -1,4 +1,4 @@
-#include <cmark-gfm.h>
+#include "markdown_ast.hpp"
 #include <foluma/render.hpp>
 #include <memory>
 
@@ -33,6 +33,34 @@ std::string literal(cmark_node *node)
 {
     const auto value = cmark_node_get_literal(node);
     return value ? escaped(value) : std::string{};
+}
+void appendPlain(cmark_node *node, std::string &out, unsigned depth = 0)
+{
+    if (depth > 128) {
+        return;
+    }
+    if (const auto value = cmark_node_get_literal(node)) {
+        out += value;
+    }
+    for (auto child = cmark_node_first_child(node); child; child = cmark_node_next(child)) {
+        appendPlain(child, out, depth + 1);
+    }
+}
+MarkdownTable readTable(cmark_node *node)
+{
+    MarkdownTable table;
+    const auto columns = cmark_gfm_extensions_get_table_columns(node);
+    if (const auto align = cmark_gfm_extensions_get_table_alignments(node)) {
+        table.alignments.assign(reinterpret_cast<const char *>(align), columns);
+    }
+    for (auto row = cmark_node_first_child(node); row; row = cmark_node_next(row)) {
+        auto &values = table.rows.emplace_back(columns);
+        std::size_t column = 0;
+        for (auto cell = cmark_node_first_child(row); cell && column < columns; cell = cmark_node_next(cell)) {
+            appendPlain(cell, values[column++]);
+        }
+    }
+    return table;
 }
 void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
 {
@@ -118,9 +146,27 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
         result.omittedImages = true;
         pair("[", "]");
         break;
-    default:
-        children();
+    default: {
+        const std::string_view type(cmark_node_get_type_string(node));
+        if (type == "table") {
+            pair("<table>", "</table>");
+        }
+        else if (type == "table_header" || type == "table_row") {
+            pair("<tr>", "</tr>");
+        }
+        else if (type == "table_cell") {
+            if (cmark_gfm_extensions_get_table_row_is_header(cmark_node_parent(node))) {
+                pair("<th>", "</th>");
+            }
+            else {
+                pair("<td>", "</td>");
+            }
+        }
+        else {
+            children();
+        }
         break;
+    }
     }
 }
 } // namespace
@@ -131,9 +177,18 @@ RenderedMarkdown renderMarkdown(std::string_view source)
         result.html = "<p>Markdown preview exceeds 2 MiB.</p>";
         return result;
     }
-    std::unique_ptr<cmark_node, decltype(&cmark_node_free)> ast(
-        cmark_parse_document(source.data(), source.size(), CMARK_OPT_VALIDATE_UTF8), cmark_node_free);
+    const auto ast = parseMarkdownAst(source);
     if (ast) {
+        if (auto block = cmark_node_first_child(ast.get()); block && !cmark_node_next(block)) {
+            if (std::string_view(cmark_node_get_type_string(block)) == "table") {
+                result.table = readTable(block);
+            }
+            else if (cmark_node_get_type(block) == CMARK_NODE_CODE_BLOCK) {
+                const auto literalText = cmark_node_get_literal(block);
+                const auto info = cmark_node_get_fence_info(block);
+                result.code = MarkdownCode{literalText ? literalText : "", info ? info : ""};
+            }
+        }
         render(ast.get(), result, 0);
     }
     return result;

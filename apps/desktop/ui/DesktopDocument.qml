@@ -18,6 +18,27 @@ Item {
     required property string fileName
     required property bool conversationOpen
     readonly property Plan.DocumentBlocks blocks: controller.model.blocks
+    // KDE keeps the code colour categories; each colour is set to the Material3 tone of a theme role
+    // (40 light, 80 dark) through Qavsi's HCT palette, so it has the contrast of a role colour.
+    // Comments and errors use the matching roles.
+    Rich.MarkdownRenderer {
+        id: kdeSyntax
+        dark: doc.theme.dark
+    }
+    readonly property var syntaxPalette: {
+        const tone = kdeSyntax.dark ? 80 : 40;
+        const scheme = doc.theme.colorScheme;
+        doc.theme.primary; // re-tone when the theme colours change
+        const base = kdeSyntax.themeSyntaxColors();
+        const palette = {};
+        for (const style in base)
+            palette[style] = scheme.paletteTone(base[style], tone);
+        palette.Normal = doc.theme.surfaceForeground;
+        for (const style of ["Comment", "Documentation", "CommentVar"])
+            palette[style] = doc.theme.surfaceVariantForeground;
+        palette.Error = palette.Alert = doc.theme.error;
+        return palette;
+    }
     readonly property bool isPlan: controller.model.editable
     readonly property string activeTask: page.activeBlockId ? (blocks.block(page.activeBlockId).taskId || "") : ""
     readonly property var activeBlock: ({
@@ -326,10 +347,14 @@ Item {
         anchors.fill: parent
         anchors.topMargin: titleRow.height
         topMargin: 29
-        bottomMargin: 47
         sourceModel: doc.controller.model
+        onSelectTask: taskId => doc.navigate(taskId)
+        onLinkRequested: target => doc.controller.requestLink(target)
         contentInset: doc.pad - 64 + 30
         gutterWidth: 64
+        dark: doc.theme.dark
+        codeBackground: doc.theme.surfaceContainerHigh
+        syntaxPalette: doc.syntaxPalette
         foreground: doc.theme.surfaceForeground
         muted: doc.theme.surfaceVariantForeground
         accent: doc.theme.primary
@@ -345,6 +370,27 @@ Item {
         markerFont: doc.theme.labelLarge
         codeFont.family: "Menlo"
         codeFont.pixelSize: doc.bodySize - 2
+        hasImageToPaste: () => doc.controller.hasClipboardImage()
+        pasteImage: after => {
+            const markdown = doc.controller.importClipboardImage();
+            if (markdown)
+                page.insertAfter(after, markdown);
+        }
+        acceptsImage: url => !!doc.controller.path && doc.controller.isImageFile(url)
+        onImagesDropped: (urls, index) => {
+            // Above the first block: insert after it, then move up into its place.
+            let after = index > 0 ? doc.blocks.idAt(index - 1) : doc.blocks.idAt(0);
+            for (const url of urls) {
+                const markdown = doc.controller.importImage(url);
+                const created = markdown ? page.insertAfter(after, markdown) : "";
+                if (!created)
+                    return;
+                if (index === 0 && after && after === doc.blocks.idAt(0))
+                    doc.blocks.move(created, after, doc.controller.model.revision);
+                after = created;
+            }
+        }
+        imageSize: url => doc.controller.imageSize(url)
         resolveImage: markdown => {
             const found = doc.controller.localTaskImages(markdown, doc.controller.path);
             return found.length ? found[0] : "";
@@ -362,6 +408,66 @@ Item {
         onAnnotateRequested: (anchor, scenePoint) => {
             const where = doc.mapFromItem(null, scenePoint.x, scenePoint.y);
             annotation.showAt(anchor, where, where.y + 24);
+        }
+        imageTools: Component {
+            Rectangle {
+                id: imageBar
+                property Plan.DocumentBlock block
+                objectName: "imageToolbar"
+                width: tools.implicitWidth + 8
+                height: tools.implicitHeight + 8
+                radius: doc.theme.radiusMedium
+                color: doc.theme.surfaceContainerHigh
+                border.color: doc.theme.outlineVariant
+                function layout(width: int, align: string): void {
+                    doc.blocks.setImageLayout(block.blockId, width, align, doc.controller.model.revision);
+                }
+                Row {
+                    id: tools
+                    anchors.centerIn: parent
+                    spacing: 2
+                    Repeater {
+                        model: [
+                            {
+                                align: "left",
+                                symbol: "format_align_left",
+                                hint: qsTr("Align left")
+                            },
+                            {
+                                align: "center",
+                                symbol: "format_align_center",
+                                hint: qsTr("Center")
+                            },
+                            {
+                                align: "right",
+                                symbol: "format_align_right",
+                                hint: qsTr("Align right")
+                            }
+                        ]
+                        delegate: EditorTool {
+                            required property var modelData
+                            objectName: "imageAlign_" + modelData.align
+                            symbol: modelData.symbol
+                            hint: modelData.hint
+                            highlighted: !!imageBar.block && imageBar.block.imageAlign === modelData.align
+                            onClicked: imageBar.layout(imageBar.block.imageWidth, modelData.align)
+                        }
+                    }
+                    EditorTool {
+                        objectName: "imageResetSize"
+                        symbol: "fit_screen"
+                        hint: qsTr("Original size")
+                        enabled: !!imageBar.block && imageBar.block.imageWidth > 0
+                        onClicked: imageBar.layout(0, imageBar.block.imageAlign)
+                    }
+                    EditorTool {
+                        objectName: "imageDelete"
+                        symbol: "delete"
+                        hint: qsTr("Remove image")
+                        onClicked: doc.blocks.remove([imageBar.block.blockId], doc.controller.model.revision)
+                    }
+                }
+            }
         }
         checkBox: Component {
             SK.CheckBox {
@@ -403,6 +509,11 @@ Item {
                         color: doc.theme.surfaceVariantForeground
                     }
                     Accessible.name: qsTr("Add block below")
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.NoButton
+                        cursorShape: Qt.PointingHandCursor
+                    }
                     onClicked: {
                         page.activeBlockId = gutterRow.blockId;
                         doc.openInsertMenu(gutterRow.blockId, addButton);
@@ -477,55 +588,33 @@ Item {
                 }
             }
         }
-        // Plan views appear only when the plan has data for them; there are no empty tabs.
         footer: Column {
+            id: documentFooter
             x: doc.pad
             width: page.width - doc.pad * 2
             topPadding: 28
+            bottomPadding: 47
             spacing: 16
-            readonly property bool hasTasks: doc.isPlan && doc.controller.model.graph.total > 0
-            readonly property bool hasMap: hasTasks && doc.controller.model.graph.edges.length > 0
+
+            // The blank end of the document is an insertion target, not the previous editor.
+            TapHandler {
+                enabled: doc.blocks.editable
+                onTapped: point => {
+                    if (documentFooter.childAt(point.position.x, point.position.y))
+                        return;
+                    documentFooter.forceActiveFocus(Qt.MouseFocusReason);
+                    page.clearRange();
+                    page.clearSelection();
+                    page.activeBlockId = page.count > 0 ? doc.blocks.idAt(page.count - 1) : "";
+                }
+            }
+
             DesktopTool {
                 objectName: "appendBlock"
                 visible: doc.blocks.editable
                 symbol: "add"
                 text: qsTr("Add block")
                 onClicked: doc.openInsertMenu("", this)
-            }
-            Text {
-                visible: parent.hasTasks
-                text: qsTr("Kanban")
-                font: doc.theme.titleMedium
-                color: doc.theme.surfaceForeground
-            }
-            Loader {
-                objectName: "documentKanban"
-                active: parent.hasTasks
-                visible: active
-                width: parent.width
-                height: active ? 460 : 0
-                sourceComponent: Plan.KanbanView {
-                    sourceModel: doc.controller.model
-                    onSelectTask: id => doc.navigate(id)
-                }
-            }
-            Text {
-                visible: parent.hasMap
-                text: qsTr("Plan map")
-                font: doc.theme.titleMedium
-                color: doc.theme.surfaceForeground
-            }
-            Loader {
-                objectName: "documentPlanMap"
-                active: parent.hasMap
-                visible: active
-                width: parent.width
-                height: active ? 560 : 0
-                sourceComponent: Plan.PlanMapView {
-                    sourceModel: doc.controller.model
-                    onSelectTask: id => doc.navigate(id)
-                    onLinkRequested: target => doc.controller.requestLink(target)
-                }
             }
             // A document that cannot be parsed stays visible as read-only Markdown.
             Loader {
@@ -550,6 +639,8 @@ Item {
                         color: doc.theme.surfaceForeground
                         linkColor: doc.theme.primary
                         codeBackground: doc.theme.surfaceContainerHigh
+                        dark: doc.theme.dark
+                        syntaxPalette: doc.syntaxPalette
                         onLinkRequested: target => doc.controller.requestLink(target)
                     }
                 }
@@ -567,7 +658,7 @@ Item {
     FileDialog {
         id: imageChooser
         title: qsTr("Choose a local image")
-        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.gif)")]
+        nameFilters: [qsTr("Images (*.png *.jpg *.jpeg *.webp *.gif *.svg)")]
         onAccepted: {
             const markdown = doc.controller.imageMarkdown(selectedFile);
             if (markdown)

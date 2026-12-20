@@ -153,9 +153,9 @@ TEST_CASE("several block removes are one undo step")
 {
     Session s(planCodec(), fixture());
     const auto before = s.state().source;
-    REQUIRE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.remove", "b5"),
-                       blockEdit(s, "block.remove", "b4")},
-                      0));
+    REQUIRE(s.execute(
+        {blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.remove", "b5"), blockEdit(s, "block.remove", "b4")},
+        0));
     CHECK(s.state().source.find("Türkçe") == std::string::npos);
     CHECK(s.state().source.find("Ayrıntı") == std::string::npos);
     CHECK(s.state().source.find("Kontrol et.") == std::string::npos);
@@ -194,4 +194,27 @@ TEST_CASE("checklist items are separate blocks and stay one tight list")
     CHECK(s.state().source == "- [ ] Half\n- [x] Two\n  more\n\n* plain\n* list\n");
     REQUIRE(s.execute({blockEdit(s, "block.text", "b2", "- [ ] Two")}, 2));
     CHECK(s.state().source == "- [ ] Half\n- [ ] Two\n\n* plain\n* list\n");
+}
+
+TEST_CASE("an image layout marker belongs to the image above it")
+{
+    const std::string marker = "<!-- foluma-image: width=320 align=right -->";
+    Session s(planCodec(), "Intro\n\n![Image](a.png)\n" + marker + "\n\nOutro\n\n" + marker + "\n");
+    const auto &blocks = s.state().blocks;
+    REQUIRE(blocks.size() == 4);
+    CHECK(blocks[1].type == "image");
+    CHECK(text(s, 1) == "![Image](a.png)\n" + marker);
+    // Not below an image: the marker is plain Markdown.
+    CHECK(blocks[3].type == "markdown");
+    // Moving and changing the image carries the marker with it.
+    REQUIRE(s.execute({blockEdit(s, "block.move", "b2", "b3")}, 0));
+    CHECK(s.state().source == "Intro\n\nOutro\n\n![Image](a.png)\n" + marker + "\n\n" + marker + "\n");
+    const auto image = s.state().blocks[2].id;
+    REQUIRE(s.execute({blockEdit(s, "block.text", image, "![Image](a.png)\n<!-- foluma-image: width=200 -->")}, 1));
+    CHECK(s.state().source.find("width=200 -->\n\n" + marker) != std::string::npos);
+    REQUIRE(s.execute({blockEdit(s, "block.remove", image)}, 2));
+    CHECK(s.state().source == "Intro\n\nOutro\n\n" + marker + "\n");
+    // A malformed marker is not attached.
+    Session bad(planCodec(), "![Image](a.png)\n<!-- foluma-image: width=wide -->\n");
+    CHECK(bad.state().blocks.size() == 2);
 }

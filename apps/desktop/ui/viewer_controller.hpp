@@ -2,6 +2,7 @@
 
 #include "local_store.hpp"
 #include "review_controller.hpp"
+#include <QSize>
 #include <QUrl>
 #include <plan_model.hpp>
 
@@ -23,6 +24,15 @@ public:
     foluma::quick::PlanListModel *model() const { return model_.get(); }
     QUrl pendingLink() const { return pendingLink_; }
     Q_INVOKABLE QString imageMarkdown(const QUrl &selected);
+    // For a dropped file: copies an image from outside the document folder into images/ next to the
+    // Markdown file (never overwriting), then returns its Markdown. Empty and reported on failure.
+    Q_INVOKABLE QString importImage(const QUrl &dropped);
+    Q_INVOKABLE bool hasClipboardImage() const;
+    Q_INVOKABLE QString importClipboardImage();
+    // True for a local file with an image suffix this app can show.
+    Q_INVOKABLE bool isImageFile(const QUrl &url) const;
+    // Natural pixel size of a local image from its header, without decoding it; empty when unknown.
+    Q_INVOKABLE QSize imageSize(const QUrl &url) const;
     Q_INVOKABLE QList<QUrl> localTaskImages(const QString &markdown, const QString &documentPath) const;
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();

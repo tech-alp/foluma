@@ -95,7 +95,7 @@ struct Board
                     if (!drop) {
                         return false;
                     }
-                    handle = named(drop->parentItem(), "drag-handle-" + id);
+                    handle = named(drop->parentItem(), "kanban-title-" + id);
                     return handle && handle->isVisible() && handle->isEnabled() && handle->width() > 0 &&
                            handle->height() > 0;
                 },
@@ -184,7 +184,7 @@ private slots:
         QTRY_VERIFY(ui.item("kanban-status-a")->hasActiveFocus());
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
-    void placeholderFollowsDocumentOrderAndDropRestoresTargetFocus()
+    void pointerSelectsExactSlotAndDropRestoresTargetFocus()
     {
         Board ui;
         QVERIFY(ui.root);
@@ -192,14 +192,17 @@ private slots:
         QCOMPARE(ui.model.statusIndexOfTask("b", "todo"), 1);
         QCOMPARE(ui.model.statusIndexOfTask("missing", "todo"), -1);
         QVERIFY(ui.start("a"));
-        ui.moveTo(ui.center("drop-doing"));
+        auto *firstTargetCard = ui.item("kanban-card-b");
+        QVERIFY(firstTargetCard);
+        const auto before = firstTargetCard->mapToScene(QPointF(firstTargetCard->width() / 2, 8)).toPoint();
+        ui.moveTo(before);
         auto list = ui.item("kanban-list-doing");
         QVERIFY(list);
         QTRY_VERIFY(list->property("showPlaceholder").toBool());
         QCOMPARE(list->property("placeholderIndex").toInt(), 0);
         QCOMPARE(ui.model.revision(), 0);
         ui.capture("kanban-ui-populated-target");
-        ui.release(ui.center("drop-doing"));
+        ui.release(before);
         QTRY_COMPARE(ui.model.task("a")["status"].toString(), "doing");
         QTRY_VERIFY(named(list, "drag-handle-a"));
         QTRY_VERIFY(named(list, "drag-handle-a")->hasActiveFocus());
@@ -257,13 +260,116 @@ private slots:
         QTRY_VERIFY(named(list, "drag-handle-a"));
         QTRY_VERIFY(named(list, "drag-handle-a")->hasActiveFocus());
         QCOMPARE(ui.model.revision(), 1);
-        QCOMPARE(ui.model.idAt(0), "a");
+        QVERIFY(ui.model.statusIndexOfTask("a", "done") > 0);
         QTest::qWait(200);
         ui.capture("kanban-ui-edge-drop");
         QVERIFY(ui.model.undo());
         QCOMPARE(ui.model.task("a")["status"].toString(), "todo");
         QVERIFY(!ui.model.canUndo());
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void cardSurfaceCanMoveWithoutTheHandle()
+    {
+        Board ui;
+        QVERIFY(ui.root);
+        auto *card = ui.item("kanban-card-a");
+        QVERIFY(card);
+        const auto point = card->mapToScene(QPointF(35, 25)).toPoint();
+        QTest::mousePress(&ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        ui.pressed = true;
+        ui.moveTo(point + QPoint(QGuiApplication::styleHints()->startDragDistance() + 10, 0));
+        QTRY_VERIFY(ui.dragging());
+        const auto target = ui.center("drop-done");
+        ui.moveTo(target);
+        ui.release(target);
+        QTRY_COMPARE(ui.model.task("a")["status"].toString(), "done");
+    }
+    void addTaskPreservesExistingDescriptionAndUndo()
+    {
+        Board ui;
+        QVERIFY(ui.root);
+        const auto original = ui.model.source();
+        const auto previousDescription = ui.model.task("b")["description"];
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, ui.center("kanbanAddTask"));
+        QTRY_VERIFY(ui.window.activeFocusItem());
+        QTRY_COMPARE(ui.window.activeFocusItem()->objectName(), QStringLiteral("kanbanNewTaskTitle"));
+        for (const auto key : {Qt::Key_T, Qt::Key_E, Qt::Key_S, Qt::Key_T}) {
+            QTest::keyClick(&ui.window, key);
+        }
+        QTest::keyClick(&ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.model.rowCount(), 3);
+        QCOMPARE(ui.model.todo()->rowCount(), 2);
+        const auto id = ui.model.idAt(2);
+        QCOMPARE(ui.model.task(id)["title"].toString(), QStringLiteral("test"));
+        QCOMPARE(ui.model.task("b")["description"], previousDescription);
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.source(), original);
+        QCOMPARE(ui.model.rowCount(), 2);
+        QVERIFY(ui.model.redo());
+        QCOMPARE(ui.model.rowCount(), 3);
+    }
+    void cardCheckboxCompletesAndHoverDeleteRemovesTask()
+    {
+        Board ui;
+        QVERIFY(ui.root);
+        const auto original = ui.model.source();
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, ui.center("kanban-done-b"));
+        QTRY_COMPARE(ui.model.task("b")["status"].toString(), "done");
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.source(), original);
+
+        // After undo the old delegate may still exist in the other column.
+        const auto buttonInOriginalColumn = [&ui]() -> QQuickItem * {
+            const auto status = ui.model.task("b")["status"].toString();
+            const auto *drop = ui.item("drop-" + status);
+            if (!drop) {
+                return nullptr;
+            }
+            auto *button = named(drop->parentItem(), "kanban-delete-b");
+            return button && button->isVisible() && button->width() > 0 ? button : nullptr;
+        };
+        QTest::mouseMove(&ui.window, QPoint(1, 1));
+        QTRY_VERIFY(buttonInOriginalColumn() && !buttonInOriginalColumn()->isEnabled());
+        const auto target = [&] {
+            const auto *button = buttonInOriginalColumn();
+            return button->mapToScene(button->boundingRect().center()).toPoint();
+        };
+        QTest::mouseMove(&ui.window, target());
+        QTRY_VERIFY(buttonInOriginalColumn() && buttonInOriginalColumn()->isEnabled());
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, target());
+        QTRY_COMPARE(ui.model.rowCount(), 1);
+        QVERIFY(ui.model.task("b").isEmpty());
+        QVERIFY(!ui.model.source().contains("foluma-task:b "));
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.source(), original);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void sameColumnPlacementAndColumnFooterAreUndoable()
+    {
+        Board ui;
+        QVERIFY(ui.root);
+        const auto original = ui.model.source();
+        QVERIFY(ui.model.addTask("New task", "todo", 0));
+        const auto lastId = ui.model.idAt(2);
+        QVERIFY(!lastId.isEmpty());
+        auto *move = ui.item("kanbanDrag")->property("controller").value<KanbanMove *>();
+        QVERIFY(move);
+        const auto token = move->begin(lastId);
+        QVERIFY(token > 0);
+        QVERIFY(move->finishAt(token, "todo", "a"));
+        QTRY_COMPARE(ui.model.statusIndexOfTask(lastId, "todo"), 0);
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.statusIndexOfTask(lastId, "todo"), 1);
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.source(), original);
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, ui.center("kanbanAdd-done"));
+        QTRY_VERIFY(ui.window.activeFocusItem());
+        QTRY_COMPARE(ui.window.activeFocusItem()->objectName(), QStringLiteral("kanbanNewTaskTitle"));
+        QTest::keyClick(&ui.window, Qt::Key_X);
+        QTest::keyClick(&ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.model.done()->rowCount(), 1);
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.source(), original);
     }
     void realDragIntoEmptyColumnHasFeedbackAndOneUndo()
     {
@@ -319,6 +425,7 @@ private slots:
             ui.moveTo(target);
             ui.release(target);
             QTRY_COMPARE(ui.model.task("a")["status"].toString(), status);
+            QTest::qWait(80);
         }
         QCOMPARE(ui.model.revision(), 2);
         const auto moved = ui.model.source();

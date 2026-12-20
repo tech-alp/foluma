@@ -49,3 +49,16 @@ TEST_CASE("Unicode CRLF nested lists and hostile code remain literal")
     CHECK(result.html.find("<img") == std::string::npos);
     CHECK_FALSE(result.omittedImages);
 }
+
+TEST_CASE("GFM table data keeps escaped pipes, alignment and missing cells")
+{
+    const auto preview = renderMarkdown("| **Metric** | Score |\n| :--- | ---: |\n| A \\| B | 42 |\n| Empty |\n");
+    REQUIRE(preview.table);
+    REQUIRE(preview.table->rows.size() == 3);
+    CHECK(preview.table->rows[0][0] == "Metric");
+    CHECK(preview.table->rows[1][0] == "A | B");
+    CHECK(preview.table->rows[2][1].empty());
+    CHECK(preview.table->alignments == "lr");
+    CHECK(preview.html.find("<th><strong>Metric</strong></th>") != std::string::npos);
+    CHECK_FALSE(renderMarkdown("This | is not a table").table);
+}

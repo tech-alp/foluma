@@ -1,8 +1,16 @@
 #include "viewer_controller.hpp"
+#include <QBuffer>
+#include <QClipboard>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
+#include <QImageReader>
+#include <QMimeData>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QUuid>
 #include <markdown_renderer.hpp>
 
 namespace foluma::desktop
@@ -18,13 +26,14 @@ ViewerController::ViewerController(QObject *parent) :
 }
 namespace
 {
+const QStringList imageFormats{"png", "jpg", "jpeg", "webp", "gif", "svg"};
+constexpr qint64 maxImageSize = 20 * 1024 * 1024;
 QString safeImagePath(const QString &root, const QString &path)
 {
     const QFileInfo info(path);
     const auto canonical = info.canonicalFilePath();
-    static const QStringList formats{"png", "jpg", "jpeg", "webp", "gif"};
-    return !root.isEmpty() && canonical.startsWith(root + '/') && info.isFile() && info.size() <= 20 * 1024 * 1024 &&
-                   formats.contains(info.suffix(), Qt::CaseInsensitive)
+    return !root.isEmpty() && canonical.startsWith(root + '/') && info.isFile() && info.size() <= maxImageSize &&
+                   imageFormats.contains(info.suffix(), Qt::CaseInsensitive)
                ? canonical
                : QString{};
 }
@@ -41,6 +50,86 @@ QString ViewerController::imageMarkdown(const QUrl &selected)
     relative.setPath(QDir(root).relativeFilePath(image));
     const auto target = relative.toEncoded().replace("(", "%28").replace(")", "%29");
     return QStringLiteral("![Image](%1)").arg(QString::fromUtf8(target));
+}
+bool ViewerController::isImageFile(const QUrl &url) const
+{
+    return url.isLocalFile() && imageFormats.contains(QFileInfo(url.toLocalFile()).suffix(), Qt::CaseInsensitive);
+}
+QSize ViewerController::imageSize(const QUrl &url) const
+{
+    if (!url.isLocalFile()) {
+        return {};
+    }
+    QImageReader reader(url.toLocalFile());
+    reader.setAutoTransform(true);
+    return reader.size();
+}
+QString ViewerController::importImage(const QUrl &dropped)
+{
+    const auto root = QFileInfo(path_).canonicalPath();
+    if (path_.isEmpty() || root.isEmpty()) {
+        report(tr("Save the document first to insert images."));
+        return {};
+    }
+    const QFileInfo source(dropped.isLocalFile() ? dropped.toLocalFile() : QString{});
+    if (!isImageFile(dropped) || !source.isFile() || source.size() > maxImageSize) {
+        report(tr("Drop a PNG, JPEG, WebP, GIF or SVG image up to 20 MiB."));
+        return {};
+    }
+    // Already next to the document: link it where it is.
+    if (!safeImagePath(root, source.filePath()).isEmpty()) {
+        return imageMarkdown(dropped);
+    }
+    QDir folder(root);
+    if (!folder.mkpath("images") || !folder.cd("images")) {
+        report(tr("Could not create the images folder next to the document."));
+        return {};
+    }
+    auto name = source.fileName();
+    for (int n = 2; folder.exists(name); ++n) {
+        name = QStringLiteral("%1-%2.%3").arg(source.completeBaseName()).arg(n).arg(source.suffix());
+    }
+    if (!QFile::copy(source.filePath(), folder.filePath(name))) {
+        report(tr("Could not copy the image next to the document."));
+        return {};
+    }
+    return imageMarkdown(QUrl::fromLocalFile(folder.filePath(name)));
+}
+bool ViewerController::hasClipboardImage() const
+{
+    const auto *mime = QGuiApplication::clipboard()->mimeData();
+    return mime && mime->hasImage();
+}
+QString ViewerController::importClipboardImage()
+{
+    if (!hasClipboardImage()) {
+        return {};
+    }
+    const auto root = QFileInfo(path_).canonicalPath();
+    if (path_.isEmpty() || root.isEmpty()) {
+        report(tr("Save the document first to paste images."));
+        return {};
+    }
+    const auto image = QGuiApplication::clipboard()->image();
+    QByteArray png;
+    QBuffer buffer(&png);
+    if (image.isNull() || qint64(image.width()) * image.height() > 32 * 1024 * 1024 ||
+        !buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG") || png.size() > maxImageSize) {
+        report(tr("The pasted image is unreadable or too large (up to 20 MiB as PNG)."));
+        return {};
+    }
+    QDir folder(root);
+    if (!folder.mkpath("images") || !folder.cd("images") || !folder.canonicalPath().startsWith(root + '/')) {
+        report(tr("Could not use the images folder next to the document."));
+        return {};
+    }
+    const auto path = folder.filePath("clipboard-" + QUuid::createUuid().toString(QUuid::Id128) + ".png");
+    QSaveFile output(path);
+    if (!output.open(QIODevice::WriteOnly) || output.write(png) != png.size() || !output.commit()) {
+        report(tr("Could not save the pasted image next to the document."));
+        return {};
+    }
+    return imageMarkdown(QUrl::fromLocalFile(path));
 }
 QList<QUrl> ViewerController::localTaskImages(const QString &markdown, const QString &documentPath) const
 {

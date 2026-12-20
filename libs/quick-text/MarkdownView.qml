@@ -6,6 +6,9 @@ Item {
     property color codeBackground: "#e9eceb"
     property color linkColor: "#006b63"
     property string monospaceFamily: ""
+    property bool dark: false
+    // See MarkdownRenderer.syntaxPalette.
+    property var syntaxPalette: ({})
     property alias font: content.font
     property alias color: content.color
     property alias selectionColor: content.selectionColor
@@ -72,6 +75,8 @@ Item {
         codeBackground: root.codeBackground
         linkColor: root.linkColor
         monospaceFamily: root.monospaceFamily
+        dark: root.dark
+        syntaxPalette: root.syntaxPalette
         onLinkRequested: target => root.linkRequested(target)
     }
 }

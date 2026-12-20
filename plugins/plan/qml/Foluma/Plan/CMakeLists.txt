@@ -23,6 +23,8 @@ qt_add_qml_module(
     ${qanava_sources}
     ../../../quick/document_blocks.hpp
     ../../../quick/document_blocks.cpp
+    ../../../quick/block_sweep.hpp
+    ../../../quick/block_sweep.cpp
     ../../../quick/plan_model.hpp
     ../../../quick/plan_model.cpp
     ../../../quick/kanban_move.hpp
@@ -32,9 +34,14 @@ qt_add_qml_module(
     PlanView.qml
     DocumentView.qml
     DocumentBlock.qml
+    DocumentTable.qml
     PlanTaskBlock.qml
     FocusView.qml
     KanbanView.qml
+    KanbanColumn.qml
+    KanbanCard.qml
+    KanbanCardDrag.qml
+    KanbanToolbar.qml
     KanbanTaskList.qml
     PlanMapPalette.qml
     PlanMapIcon.qml

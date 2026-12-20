@@ -27,18 +27,21 @@ SK.ApplicationWindow {
     property url pendingUrl
     // Keep the shell and every StyleKit control on the same generated palette.
     readonly property color brandSeed: "#a7e9c8"
+    // Chosen in settings and persisted; light and dark use the same seed and scheme.
+    property color seedColor: brandSeed
+    property int colorScheme: MaterialColorScheme.TonalSpot
     readonly property Material3Style materialStyle: Material3Style {
         themeName: window.darkTheme ? "Dark" : "Light"
         lightTokens: Material3Theme {
             dynamicColors: true
-            seedColor: window.brandSeed
-            scheme: MaterialColorScheme.TonalSpot
+            seedColor: window.seedColor
+            scheme: window.colorScheme
         }
         darkTokens: Material3Theme {
             dark: true
             dynamicColors: true
-            seedColor: window.brandSeed
-            scheme: MaterialColorScheme.TonalSpot
+            seedColor: window.seedColor
+            scheme: window.colorScheme
         }
     }
     SK.StyleKit.style: materialStyle
@@ -63,7 +66,7 @@ SK.ApplicationWindow {
     }
     function continueAction(saveFirst: bool): void {
         confirm.close();
-        if (saveFirst && (!document.commitActiveEdit() || !controller.save()))
+        if (saveFirst && !controller.save())
             return;
         if (pendingAction === "close") {
             allowClose = true;
@@ -83,6 +86,8 @@ SK.ApplicationWindow {
     Settings {
         category: "appearance"
         property alias darkTheme: window.darkTheme
+        property alias seedColor: window.seedColor
+        property alias colorScheme: window.colorScheme
         property alias textOffset: window.textOffset
         property alias showConversation: window.showConversation
     }
@@ -216,7 +221,7 @@ SK.ApplicationWindow {
                 activeTask: document.activeTask
                 onNavigate: taskId => document.navigate(taskId)
                 onOpenRequested: openDialog.open()
-                onSettingsRequested: button => settingsPopup.openAt(button)
+                onSettingsRequested: settingsPopup.open()
             }
             DesktopDocument {
                 id: document
@@ -311,10 +316,7 @@ SK.ApplicationWindow {
         title: qsTr("Save as a new file")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "md"
-        onAccepted: {
-            if (document.commitActiveEdit())
-                window.controller.saveAs(selectedFile);
-        }
+        onAccepted: window.controller.saveAs(selectedFile)
     }
     SK.Dialog {
         id: confirm

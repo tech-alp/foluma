@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 ItemDelegate {
     id: root
+    property bool dragReplica: false
     property string taskStatus: ""
     property bool keyboardFocused: activeFocus
     Accessible.role: Accessible.Button
@@ -17,6 +18,7 @@ ItemDelegate {
         }
         Label {
             Layout.fillWidth: true
+            objectName: root.dragReplica ? "dragGhostLiteral" : ""
             text: root.text
             textFormat: Text.PlainText
             font.bold: root.highlighted

@@ -1,7 +1,7 @@
-#include <cmark-gfm.h>
+#include "markdown_ast.hpp"
+#include <algorithm>
 #include <foluma/markdown.hpp>
 #include <nlohmann/json.hpp>
-#include <algorithm>
 #include <regex>
 #include <set>
 #include <string_view>
@@ -60,6 +60,9 @@ struct Lines
     }
 };
 const std::regex taskMarker(R"(^[ \t]*<!-- foluma-task:([A-Za-z0-9_-]{1,64}) -->[ \t]*$)");
+// Layout of the image on the line above, e.g. <!-- foluma-image: width=320 align=right -->.
+const std::regex
+    imageMarker(R"(^[ \t]*<!-- foluma-image:(?: (?:width=[0-9]{1,4}|align=(?:left|center|right)))+ -->[ \t]*$)");
 const std::regex checkItem(R"(^ {0,3}[-*+][ \t]+\[[ xX]\](?:[ \t]|$))");
 
 bool blank(const std::string &line)
@@ -85,9 +88,13 @@ bool checklist(cmark_node *list, const Lines &lines)
     return true;
 }
 std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::vector<Section> &sections,
-                               cmark_node *metadata)
+                               cmark_node *metadata, const Plugin *plugin = nullptr, const State *state = nullptr)
 {
     std::vector<Block> blocks;
+    const auto views = plugin ? plugin->viewBlocks() : std::vector<ViewBlockSpec>{};
+    static const std::regex viewOpen(
+        R"rx(^ {0,3}\{\{([a-z][a-z0-9-]{0,63}) source="([A-Za-z0-9_-]{1,64})"\}\}[ \t]*$)rx");
+    static const std::regex viewClose(R"(^ {0,3}\{\{/([a-z][a-z0-9-]{0,63})\}\}[ \t]*$)");
     // Adds lines [first, last] without trailing blank lines; returns the block's end offset.
     const auto add = [&](int first, int last, std::string type, int level) {
         while (last > first && blank(lines.line(last))) {
@@ -129,13 +136,42 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
             }
             continue;
         }
+        // An image marker right below an image belongs to its text, so edits, moves and removes keep them
+        // together. A marker anywhere else stays plain Markdown.
+        if (type == CMARK_NODE_HTML_BLOCK && first == last && !blocks.empty() && blocks.back().type == "image" &&
+            blocks.back().end == lines.lineEnd(first - 1) && std::regex_match(lines.line(first), imageMarker)) {
+            blocks.back().end = blocks.back().tail = lines.lineEnd(last);
+            continue;
+        }
         const auto text = lines.line(first);
         if (type == CMARK_NODE_HEADING && text.find_first_not_of(' ') != std::string::npos &&
             text[text.find_first_not_of(' ')] == '#') {
             add(first, last, "heading", cmark_node_get_heading_level(node));
         }
         else if (type == CMARK_NODE_PARAGRAPH) {
-            add(first, last, onlyImage(node) ? "image" : "paragraph", 0);
+            std::smatch open;
+            if (std::regex_match(text, open, viewOpen)) {
+                const auto kind = open[1].str();
+                const auto source = open[2].str();
+                const auto closingLine = lines.line(last);
+                std::smatch close;
+                const bool closed =
+                    last == first + 1 && std::regex_match(closingLine, close, viewClose) && close[1] == open[1];
+                const auto found = std::find_if(views.begin(), views.end(),
+                                                [&](const ViewBlockSpec &view) { return view.type == kind; });
+                const bool inTask = std::any_of(sections.begin(), sections.end(), [&](const Section &section) {
+                    return lines.offset(first) >= section.headingBegin && lines.offset(first) < section.end;
+                });
+                const bool active = closed && found != views.end() && plugin && state &&
+                                    plugin->acceptsViewSource(source, *state, inTask);
+                add(first, last, active ? kind : "view-source", 0);
+            }
+            else {
+                add(first, last, onlyImage(node) ? "image" : "paragraph", 0);
+            }
+        }
+        else if (std::string_view(cmark_node_get_type_string(node)) == "table") {
+            add(first, last, "table", 0);
         }
         else if (type == CMARK_NODE_LIST && checklist(node, lines)) {
             for (auto item = cmark_node_first_child(node); item; item = cmark_node_next(item)) {
@@ -214,6 +250,14 @@ std::shared_ptr<const Plugin> Registry::get(const std::string &type) const
     }
     return it->second;
 }
+std::vector<std::shared_ptr<const Plugin>> Registry::plugins() const
+{
+    std::vector<std::shared_ptr<const Plugin>> result;
+    for (const auto &entry : plugins_) {
+        result.push_back(entry.second);
+    }
+    return result;
+}
 State MarkdownCodec::parse(std::string source) const
 {
     if (source.size() > 2 * 1024 * 1024) {
@@ -223,8 +267,7 @@ State MarkdownCodec::parse(std::string source) const
         fail("Source is not valid UTF-8 text");
     }
     Lines lines(source);
-    std::unique_ptr<cmark_node, decltype(&cmark_node_free)> root(
-        cmark_parse_document(source.data(), source.size(), CMARK_OPT_DEFAULT), cmark_node_free);
+    auto root = parseMarkdownAst(source);
     if (!root) {
         fail("Markdown parse failed");
     }
@@ -339,8 +382,9 @@ State MarkdownCodec::parse(std::string source) const
     if (!json.is_object() || !json.contains("type") || !json["type"].is_string()) {
         fail("Block type must be a string");
     }
-    auto state = registry_.get(json["type"].get<std::string>())->decode(input);
-    state.blocks = splitBlocks(root.get(), owned, input.sections, metadata);
+    const auto plugin = registry_.get(json["type"].get<std::string>());
+    auto state = plugin->decode(input);
+    state.blocks = splitBlocks(root.get(), owned, input.sections, metadata, plugin.get(), &state);
     state.nextBlockId = state.blocks.size() + 1;
     return state;
 }

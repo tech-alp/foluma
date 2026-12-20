@@ -1,27 +1,13 @@
 import QtQuick
 
-DropArea {
+Item {
     id: root
     required property KanbanDragLayer dragLayer
     required property string status
-    property color accentColor: textPalette.highlight
+    property color accentColor: dragLayer.accentColor
     objectName: "drop-" + status
+    readonly property bool containsDrag: dragLayer.dragging && dragLayer.hoverStatus === status
     enabled: dragLayer.dragging
-    keys: ["foluma-plan-task"]
-    SystemPalette {
-        id: textPalette
-    }
-    onEntered: event => {
-        event.accepted = event.source === dragLayer && dragLayer.controller.canDrop(dragLayer.controller.token, status);
-        if (event.accepted)
-            dragLayer.hoverStatus = status;
-    }
-    onExited: if (dragLayer.hoverStatus === status)
-        dragLayer.hoverStatus = ""
-    onDropped: event => {
-        if (event.source === dragLayer && dragLayer.acceptDrop(status))
-            event.acceptProposedAction();
-    }
     Rectangle {
         objectName: "drop-highlight-" + root.status
         anchors.fill: parent

@@ -26,6 +26,8 @@ public:
         Content,
         TaskId,
         Checked,
+        ImageWidth,
+        ImageAlign,
     };
     explicit DocumentBlocks(PlanListModel &owner);
     int rowCount(const QModelIndex &parent = {}) const override;
@@ -42,6 +44,8 @@ public:
     // Returns the new block's id, or an empty string on failure. An empty id appends.
     Q_INVOKABLE QString insertAfter(const QString &id, const QString &markdown, qulonglong expected);
     Q_INVOKABLE bool setChecked(const QString &id, bool checked, qulonglong expected);
+    // Writes the image's <!-- foluma-image: ... --> marker; width 0 and "left" drop it.
+    Q_INVOKABLE bool setImageLayout(const QString &id, int width, const QString &align, qulonglong expected);
     Q_INVOKABLE bool move(const QString &id, const QString &target, qulonglong expected);
     // Removes all blocks in one step, so one undo restores them.
     Q_INVOKABLE bool remove(const QStringList &ids, qulonglong expected);

@@ -11,6 +11,7 @@
       "cacheVariables": {
         "BUILD_TESTING": false,
         "BUILD_SHARED_LIBS": false,
+        "CFORGO_PACKAGE_MANAGER": "vcpkg",
         "VCPKG_OVERLAY_PORTS": "${sourceDir}/ports"
       }
     },
@@ -19,6 +20,7 @@
       "hidden": true,
       "cacheVariables": {
         "FOLUMA_BUILD_QUICK": true,
+        "FEATURE_SYNTAX_HIGHLIGHTING": true,
         "FOLUMA_BUILD_DESKTOP": true
       }
     },

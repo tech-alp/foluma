@@ -1,0 +1,112 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import Qt.labs.StyleKit as SK
+import QtQuick.Layouts
+import QtQml.Models
+
+Item {
+    id: root
+    required property string title
+    required property string status
+    required property AbstractItemModel tasks
+    required property KanbanDragLayer dragLayer
+
+    signal addRequested(string status)
+    readonly property alias taskList: list
+    property bool showBorder: false
+    Rectangle {
+        anchors.fill: parent
+        visible: root.showBorder
+        radius: 8
+        color: "transparent"
+        border.color: root.dragLayer.accentColor
+        opacity: 0.45
+    }
+
+    signal taskSelected(string id)
+    signal statusRequested(string id, string status)
+    signal deleteRequested(string id)
+
+    KanbanDropTarget {
+        anchors.fill: parent
+        dragLayer: root.dragLayer
+        status: root.status
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 8
+
+        SK.Label {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.maximumWidth: root.width
+            text: root.title
+            font.bold: true
+            font.pixelSize: 16
+            elide: Text.ElideRight
+        }
+        SK.Label {
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("%n görev", "", list.count)
+            color: palette.placeholderText
+        }
+        KanbanTaskList {
+            id: list
+            Layout.fillWidth: true
+            // Fills the column only as far as its cards, so "Add task" sits right below them.
+            Layout.fillHeight: true
+            Layout.maximumHeight: contentHeight
+            spacing: 8
+            columnStatus: root.status
+            dragLayer: root.dragLayer
+            model: root.tasks
+
+            delegate: Item {
+                id: slot
+                required property int index
+                required property string taskId
+                required property string title
+                required property string status
+                required property string note
+                required property string description
+                required property bool reviewed
+                readonly property real insertionGap: list.gapBefore(index)
+                width: list.width
+                height: (isSource ? 0 : card.implicitHeight) + insertionGap
+                readonly property bool isSource: root.dragLayer.dragging && taskId === root.dragLayer.controller.taskId
+
+                function focusTask(): void {
+                    card.focusTask();
+                }
+
+                KanbanCard {
+                    id: card
+                    width: slot.width
+                    y: slot.insertionGap
+                    Behavior on y {
+                        NumberAnimation {
+                            duration: list.motionDuration
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    taskId: slot.taskId
+                    title: slot.title
+                    status: slot.status
+                    dragLayer: root.dragLayer
+                    onSelected: root.taskSelected(taskId)
+                    onStatusRequested: value => root.statusRequested(taskId, value)
+                    onDeleteRequested: root.deleteRequested(taskId)
+                }
+            }
+        }
+        SK.Button {
+            Layout.alignment: Qt.AlignHCenter
+            flat: true
+            enabled: root.dragLayer.sourceModel.editable && !root.dragLayer.dragging
+            objectName: "kanbanAdd-" + root.status
+            text: qsTr("＋ Görev ekle")
+            onClicked: root.addRequested(root.status)
+        }
+    }
+}

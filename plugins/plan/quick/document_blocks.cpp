@@ -9,6 +9,20 @@ namespace
 {
 // The list marker and box of a checklist item, e.g. "- [x] ".
 const QRegularExpression checkMarker(R"(^ {0,3}[-*+][ \t]+\[([ xX])\][ \t]?)");
+// The layout line the parser attaches to an image block.
+const QRegularExpression imageMarker(R"(\r?\n[ \t]*<!-- foluma-image:([^\n]*) -->[ \t]*$)");
+QString imageSetting(const QString &markdown, const QString &key)
+{
+    static const QRegularExpression setting(R"(\b(width|align)=([a-z0-9]+))");
+    auto settings = setting.globalMatch(imageMarker.match(markdown).captured(1));
+    while (settings.hasNext()) {
+        const auto found = settings.next();
+        if (found.captured(1) == key) {
+            return found.captured(2);
+        }
+    }
+    return {};
+}
 } // namespace
 DocumentBlocks::DocumentBlocks(PlanListModel &owner) : QAbstractListModel(&owner), owner_(owner)
 {
@@ -49,16 +63,23 @@ QVariant DocumentBlocks::data(const QModelIndex &index, int role) const
     case TaskId:
         return QString::fromStdString(row.block.taskId);
     case Checked:
-        return row.block.type == "check" && checkMarker.match(row.text).captured(1).compare(u"x", Qt::CaseInsensitive) == 0;
+        return row.block.type == "check" &&
+               checkMarker.match(row.text).captured(1).compare(u"x", Qt::CaseInsensitive) == 0;
+    case ImageWidth:
+        return row.block.type == "image" ? imageSetting(row.text, "width").toInt() : 0;
+    case ImageAlign: {
+        const auto align = row.block.type == "image" ? imageSetting(row.text, "align") : QString{};
+        return align.isEmpty() ? QStringLiteral("left") : align;
+    }
     default:
         return {};
     }
 }
 QHash<int, QByteArray> DocumentBlocks::roleNames() const
 {
-    return {{Id, "blockId"},   {Type, "blockType"},   {Level, "level"},
-            {Text, "markdown"}, {Content, "content"}, {TaskId, "taskId"},
-            {Checked, "checked"}};
+    return {{Id, "blockId"},      {Type, "blockType"},        {Level, "level"},
+            {Text, "markdown"},   {Content, "content"},       {TaskId, "taskId"},
+            {Checked, "checked"}, {ImageWidth, "imageWidth"}, {ImageAlign, "imageAlign"}};
 }
 bool DocumentBlocks::editable() const
 {
@@ -190,6 +211,27 @@ bool DocumentBlocks::replaceRange(const QString &first, const QString &markdown,
         edits.push_back({documentId, id.toStdString(), "block.remove", std::string()});
     }
     return owner_.submit(edits, expected);
+}
+bool DocumentBlocks::setImageLayout(const QString &id, int width, const QString &align, qulonglong expected)
+{
+    const auto row = indexOf(id);
+    if (row < 0 || rows_[static_cast<std::size_t>(row)].block.type != "image" || width < 0 || width > 9999 ||
+        (align != "left" && align != "center" && align != "right")) {
+        return false;
+    }
+    auto markdown = rows_[static_cast<std::size_t>(row)].text;
+    markdown.remove(imageMarker);
+    QStringList settings;
+    if (width > 0) {
+        settings << QStringLiteral("width=%1").arg(width);
+    }
+    if (align != "left") {
+        settings << QStringLiteral("align=") + align;
+    }
+    if (!settings.isEmpty()) {
+        markdown += QStringLiteral("\n<!-- foluma-image: ") + settings.join(u' ') + QStringLiteral(" -->");
+    }
+    return submit("block.text", id, markdown, expected);
 }
 bool DocumentBlocks::setChecked(const QString &id, bool checked, qulonglong expected)
 {

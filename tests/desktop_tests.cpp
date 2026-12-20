@@ -1,20 +1,28 @@
 #include "test_helpers.hpp"
+#include <QClipboard>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QFontMetricsF>
 #include <QGuiApplication>
+#include <QImage>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMimeData>
 #include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickTextDocument>
-#include <QClipboard>
-#include <QSettings>
 #include <QQuickWindow>
+#include <QSettings>
 #include <QTemporaryDir>
+#include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QtTest>
+#include <cmath>
+#include <markdown_renderer.hpp>
 #include <viewer_controller.hpp>
 #include <viewer_engine.hpp>
 
@@ -131,7 +139,77 @@ class DesktopTests : public QObject
 private slots:
     // The window persists appearance settings; every test starts from the defaults.
     void init() { QSettings().clear(); }
+    void galleryPlanShowsTableWithoutFocus()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/01-foluma-plan.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        const auto *blocks = ui.host.model()->blocks();
+        QString tableId;
+        for (int row = 0; row < blocks->rowCount(); ++row) {
+            const auto id = blocks->idAt(row);
+            const auto block = blocks->block(id);
+            if (block.value("markdown").toString().contains("| Kontrol | Beklenen |")) {
+                QCOMPARE(block.value("blockType").toString(), QStringLiteral("table"));
+                tableId = id;
+                break;
+            }
+        }
+        QVERIFY(!tableId.isEmpty());
+        auto *document = ui.item(QStringLiteral("documentScroll"));
+        QVERIFY(document);
+        QVERIFY(QMetaObject::invokeMethod(document, "showBlock", Q_ARG(QString, tableId)));
+        QTRY_VERIFY2(ui.shown("blockTable_" + tableId), qPrintable(ui.warnings.join("\n")));
+        auto *table = ui.item("blockTable_" + tableId);
+        QVERIFY(table->height() > 0);
+        (void) ui.window->grabWindow();
+        QTRY_COMPARE(table->property("rows").toInt(), 3);
+        QTRY_COMPARE(table->property("columns").toInt(), 2);
+    }
+
+    void clickingTableEditsMarkdownAndEscapeRestoresTheTable()
+    {
+        DesktopUi ui;
+        const QByteArray markdown = "| Key | Value |\n| --- | ---: |\n| alpha | 10 |\n\nAfter the table.\n";
+        QVERIFY(ui.open(markdown, {1280, 800}));
+        QTRY_VERIFY(ui.shown("blockTable_b1"));
+        auto *table = ui.item("blockTable_b1");
+        QTRY_COMPARE(table->property("rows").toInt(), 2);
+        QTRY_COMPARE(table->property("columns").toInt(), 2);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, table->mapToScene(QPointF(16, 16)).toPoint());
+        QTRY_VERIFY(ui.editor("| alpha | 10 |") && ui.editor("| alpha | 10 |")->hasActiveFocus());
+        auto *source = ui.editor("| alpha | 10 |");
+        const QString edited = QStringLiteral("| Key | Value |\n| --- | ---: |\n| alpha | 11 |");
+        QVERIFY(source->setProperty("text", edited));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        const auto editedId = ui.host.model()->blocks()->idAt(0);
+        const auto saved = ui.host.model()->blocks()->block(editedId);
+        QCOMPARE(saved.value("blockType").toString(), QStringLiteral("table"));
+        QVERIFY2(saved.value("markdown").toString().contains("11"), qPrintable(saved.value("markdown").toString()));
+        QCOMPARE(ui.host.model()->blocks()->rowCount(), 2);
+        QTRY_VERIFY(ui.shown("blockTable_" + editedId));
+    }
+
     void cleanupTestCase() { QSettings().clear(); }
+    void explicitViewsAppearOnlyAtMarkers()
+    {
+        {
+            DesktopUi plain;
+            QVERIFY2(plain.open(QByteArray::fromStdString(fixture()), {1440, 960}),
+                     qPrintable(plain.warnings.join("\n")));
+            QVERIFY(!plain.item("documentKanban"));
+            QVERIFY(!plain.item("documentPlanMap"));
+        }
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/explicit-plan-views.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("documentKanban"));
+        QTRY_VERIFY(ui.shown("documentPlanMap"));
+        QVERIFY(ui.item("documentKanban")->mapToScene(QPointF{}).y() <
+                ui.item("documentPlanMap")->mapToScene(QPointF{}).y());
+    }
     void settingsChangeAppearance()
     {
         DesktopUi ui;
@@ -149,6 +227,42 @@ private slots:
         if (!captureDir.isEmpty()) {
             QVERIFY(ui.window->grabWindow().save(captureDir));
         }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void settingsChooseThemeColourAndStyle()
+    {
+        DesktopUi ui;
+        QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *document = ui.item("desktopDocument");
+        const auto primary = document->property("theme").value<QObject *>()->property("primary").value<QColor>();
+        QVERIFY(ui.click("openSettings"));
+        QTRY_VERIFY(ui.shown("settingsSeeds"));
+        // Centred over the window.
+        auto *popup = ui.window->findChild<QObject *>("settingsPopup");
+        auto *panel = qobject_cast<QQuickItem *>(popup->property("contentItem").value<QObject *>());
+        const auto bounds = panel->mapRectToScene(panel->boundingRect());
+        QVERIFY(qAbs(bounds.center().x() - 720) < 24 && qAbs(bounds.center().y() - 480) < 24);
+        // A colour and a style restyle the app at once and are kept for the next start.
+        QVERIFY(ui.click("settingsSeed_4"));
+        QTRY_COMPARE(ui.window->property("seedColor").value<QColor>(), QColor("#3949ab"));
+        QTRY_VERIFY(document->property("theme").value<QObject *>()->property("primary").value<QColor>() != primary);
+        QVERIFY(ui.click("settingsScheme_" + QString::number(4)));
+        QTRY_COMPARE(ui.window->property("colorScheme").toInt(), 4);
+        QVERIFY(ui.item("settingsScheme_4")->property("checked").toBool());
+        QVERIFY(!ui.item("settingsScheme_1")->property("checked").toBool());
+        // Clicking the chosen style again keeps it chosen.
+        QVERIFY(ui.click("settingsScheme_4"));
+        QTRY_VERIFY(ui.item("settingsScheme_4")->property("checked").toBool());
+        if (const auto capture = qEnvironmentVariable("FOLUMA_THEME_CAPTURE"); !capture.isEmpty()) {
+            QTest::qWait(250);
+            QVERIFY(ui.window->grabWindow().save(capture));
+        }
+        QSettings settings;
+        settings.beginGroup("appearance");
+        QTRY_COMPARE(settings.value("seedColor").value<QColor>(), QColor("#3949ab"));
+        QCOMPARE(settings.value("colorScheme").toInt(), 4);
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void dragAndShiftClickSelectTextAcrossBlocks()
@@ -214,7 +328,8 @@ private slots:
         QTest::keyClick(ui.window, Qt::Key_Escape);
         (void) ui.window->grabWindow();
         auto *other = ui.item("blockRich_b4");
-        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::ShiftModifier, other->mapToScene(QPointF(4, other->height() / 2)).toPoint());
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::ShiftModifier,
+                          other->mapToScene(QPointF(4, other->height() / 2)).toPoint());
         QTRY_COMPARE(view->property("rangeStart").toInt(), 3);
         QCOMPARE(view->property("rangeEnd").toInt(), 6);
         // A task heading in the range cannot be removed, so nothing changes.
@@ -222,6 +337,533 @@ private slots:
         QCOMPARE(model->source(), before);
         QTest::keyClick(ui.window, Qt::Key_Escape);
         QCOMPARE(view->property("rangeStart").toInt(), -1);
+    }
+    void clickingBlankDocumentAreaClearsMultiBlockSelection()
+    {
+        DesktopUi ui;
+        const QByteArray source("# Title\n\nFirst paragraph.\n\nSecond paragraph.\n");
+        QVERIFY(ui.open(source, {1440, 960}));
+        auto *view = ui.item("documentScroll");
+        auto *first = ui.item("block_b2");
+        auto *second = ui.item("block_b3");
+        QVERIFY(view && first && second);
+        const auto start = ui.at(ui.editor("First paragraph"), 2);
+        const auto end = ui.at(ui.editor("Second paragraph"), 5);
+        QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(ui.window, (start + end) / 2);
+        QTest::mouseMove(ui.window, end);
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, end);
+        QTRY_VERIFY(view->property("hasRange").toBool());
+        (void) ui.window->grabWindow();
+        const auto lastPixel = first->mapToScene(QPointF(first->width() / 2, first->height()));
+        const auto nextPixel = second->mapToScene(QPointF(second->width() / 2, 0));
+        QVERIFY(nextPixel.y() > lastPixel.y() + 1);
+        const auto blank = ((lastPixel + nextPixel) / 2).toPoint();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, blank);
+        QTRY_VERIFY(!view->property("hasRange").toBool());
+        QCOMPARE(ui.item("blockRich_b2")->property("selectedText").toString(), QString());
+        QCOMPARE(ui.item("blockRich_b3")->property("selectedText").toString(), QString());
+        QCOMPARE(ui.host.model()->source(), QString::fromUtf8(source));
+    }
+
+    void droppedImageIsCopiedAndInsertedAtPointer()
+    {
+        DesktopUi ui;
+        QVERIFY2(ui.open("# Title\n\nFirst\n\nSecond\n", {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        QTemporaryDir outside;
+        const auto png = outside.filePath("photo.png");
+        QImage image(40, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(png));
+        QMimeData mime;
+        mime.setUrls({QUrl::fromLocalFile(png)});
+        (void) ui.window->grabWindow();
+        // Pointer in the lower half of "First": the image goes right below it.
+        auto *first = ui.item("blockRich_b2");
+        const auto at = first->mapToScene(QPointF(10, first->height() * 0.75)).toPoint();
+        QDragEnterEvent enter(at, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(ui.window, &enter);
+        QDragMoveEvent move(at, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(ui.window, &move);
+        auto *view = ui.item("documentScroll");
+        QCOMPARE(view->property("dropIndex").toInt(), 2);
+        QVERIFY(ui.shown("imageDropPreview") && ui.shown("dropIndicator"));
+        QTRY_COMPARE(ui.item("imageDropPreviewImage")->property("status").toInt(), 1);
+        QDropEvent drop(at, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(ui.window, &drop);
+        auto *model = ui.host.model();
+        QTRY_COMPARE(model->source(), QString("# Title\n\nFirst\n\n![Image](images/photo.png)\n\nSecond\n"));
+        QVERIFY(QFileInfo::exists(ui.dir.filePath("images/photo.png")));
+        QVERIFY(!ui.shown("imageDropPreview"));
+        // The same name again never overwrites; a non-image is refused.
+        QCOMPARE(ui.host.importImage(QUrl::fromLocalFile(png)), QString("![Image](images/photo-2.png)"));
+        QVERIFY(!ui.host.isImageFile(QUrl::fromLocalFile(outside.filePath("notes.txt"))));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void clipboardImagePastesAfterFocusedBlockAndTextStillWorks()
+    {
+        DesktopUi ui;
+        const QString source = "# Title\n\nFirst\n\nSecond\n";
+        QVERIFY(ui.open(source.toUtf8(), {1440, 960}));
+        auto *model = ui.host.model();
+        auto *editor = ui.editor("First");
+        QVERIFY(editor);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 2));
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QImage image(40, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(image);
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_VERIFY(model->source().contains("First\n\n![Image](images/clipboard-"));
+        QCOMPARE(model->source().count("![Image]"), 1);
+        const auto assets = ui.host.localTaskImages(model->source(), ui.file.fileName());
+        QCOMPARE(assets.size(), 1);
+        QCOMPARE(QImage(assets.first().toLocalFile()).size(), image.size());
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), source);
+
+        editor = ui.editor("First");
+        QVERIFY(editor);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 2));
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QGuiApplication::clipboard()->setText("plain paste");
+        QTest::keySequence(ui.window, QKeySequence::SelectAll);
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_COMPARE(editor->property("text").toString(), "plain paste");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QVERIFY(model->source().contains("plain paste"));
+        QVERIFY(!model->source().contains("![Image]"));
+    }
+
+    void clipboardImagePastesAtDocumentEnd()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Title\n\nFirst\n\nLast\n", {1440, 960}));
+        auto *first = ui.editor("First");
+        auto *add = ui.item("appendBlock");
+        QVERIFY(first && add);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(first, 2));
+        QTRY_VERIFY(first->hasActiveFocus());
+
+        // The space above Add block belongs to the end of the document, not the old caret.
+        const auto bottom = add->mapToScene(QPointF(25, -12)).toPoint();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, bottom);
+        QTRY_VERIFY(!first->hasActiveFocus());
+        QCOMPARE(ui.host.model()->source(), "# Title\n\nFirst\n\nLast\n");
+        QImage image(30, 20, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        QGuiApplication::clipboard()->setImage(image);
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_VERIFY(ui.host.model()->source().startsWith("# Title\n\nFirst\n\nLast\n\n![Image](images/clipboard-"));
+        QCOMPARE(ui.host.model()->source().count("![Image]"), 1);
+        const auto firstPaste = ui.host.model()->source();
+        QImage next(35, 25, QImage::Format_RGB32);
+        next.fill(Qt::green);
+        QGuiApplication::clipboard()->setImage(next);
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_COMPARE(ui.host.model()->source().count("![Image]"), 2);
+        QVERIFY(ui.host.model()->source().startsWith(firstPaste.trimmed()));
+        const auto assets = ui.host.localTaskImages(ui.host.model()->source(), ui.file.fileName());
+        QCOMPARE(assets.size(), 2);
+        QCOMPARE(QImage(assets.last().toLocalFile()).size(), next.size());
+    }
+
+    void documentUndoAndRedoWorkWithTextEditorFocused()
+    {
+        DesktopUi ui;
+        const QString source("# Title\n\nFirst\n\nLast\n");
+        QVERIFY(ui.open(source.toUtf8(), {1440, 960}));
+        auto *model = ui.host.model();
+        auto *last = ui.editor("Last");
+        QVERIFY(last);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(last, 2));
+        QTRY_VERIFY(last->hasActiveFocus());
+        QImage image(42, 22, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(image);
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_VERIFY(model->source().contains("![Image]"));
+        const auto changed = model->source();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(last, 2));
+        QTRY_VERIFY(last->hasActiveFocus());
+        QTest::keySequence(ui.window, QKeySequence::Undo);
+        QTRY_COMPARE(model->source(), source);
+        QTest::keySequence(ui.window, QKeySequence::Redo);
+        QTRY_COMPARE(model->source(), changed);
+    }
+
+    void wrappedParagraphKeepsLineSpacingWhenEditing()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(
+            "# Title\n\nA paragraph with enough words to wrap. A paragraph with enough words to wrap. "
+            "A paragraph with enough words to wrap. A paragraph with enough words to wrap.\n\nNext paragraph.\n",
+            {960, 640}));
+        auto *editor = ui.editor("A paragraph");
+        auto *next = ui.editor("Next paragraph");
+        auto *preview = ui.item("blockRich_b2");
+        QVERIFY(editor && next && preview && preview->isVisible());
+        QTRY_VERIFY(preview->property("lineCount").toInt() > 1);
+        const auto lineCount = preview->property("lineCount");
+        const auto previewHeight = preview->property("contentHeight").toReal();
+        const auto naturalLine = QFontMetricsF(editor->property("font").value<QFont>()).lineSpacing();
+        QVERIFY(previewHeight > naturalLine * lineCount.toInt() * 1.10);
+        const auto nextY = next->mapToScene(QPointF()).y();
+        QTest::mouseMove(ui.window, ui.at(preview, 2));
+        QCOMPARE(next->mapToScene(QPointF()).y(), nextY);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(preview, 2));
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QCOMPARE(editor->property("lineCount"), lineCount);
+        QVERIFY2(std::abs(editor->property("contentHeight").toReal() - previewHeight) <= 1,
+                 qPrintable(QString("Preview height %1, editor height %2")
+                                .arg(previewHeight)
+                                .arg(editor->property("contentHeight").toReal())));
+        QVERIFY(std::abs(next->mapToScene(QPointF()).y() - nextY) <= 1);
+    }
+
+    void downArrowAtDocumentEndKeepsCaretInLastParagraph()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nLast paragraph.\n", {960, 640}));
+        auto *last = ui.editor("Last paragraph");
+        auto *view = ui.item("documentScroll");
+        QVERIFY(last && view);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(last, 4));
+        QTRY_VERIFY(last->hasActiveFocus());
+        const auto cursor = last->property("cursorPosition");
+        for (int n = 0; n < 3; ++n) {
+            QTest::keyClick(ui.window, Qt::Key_Down, n % 2 ? Qt::NoModifier : Qt::KeypadModifier);
+            QCOMPARE(ui.window->activeFocusItem(), last);
+            QCOMPARE(last->property("cursorPosition"), cursor);
+            QVERIFY(view->contains(view->mapFromScene(ui.at(last, cursor.toInt()))));
+        }
+    }
+
+    void verticalArrowKeysCrossTaskHeadings()
+    {
+        const auto source = QByteArray::fromStdString(fixture());
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {960, 640}));
+        auto *view = ui.item("documentScroll");
+        auto *paragraph = ui.editor("Türkçe açıklama");
+        QVERIFY(view && paragraph);
+        (void) ui.window->grabWindow();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(paragraph, 2));
+        QTRY_VERIFY(paragraph->hasActiveFocus());
+
+        for (int n = 0; n < 3; ++n) {
+            QTest::keyClick(ui.window, Qt::Key_Up);
+            auto *heading = ui.editor("İlk iş");
+            QVERIFY(heading);
+            QTRY_COMPARE(ui.window->activeFocusItem(), heading);
+            QVERIFY(heading->property("selectedText").toString().isEmpty());
+            QTRY_VERIFY(heading->property("cursorVisible").toBool());
+            QVERIFY(view->contains(view->mapFromScene(ui.at(heading, heading->property("cursorPosition").toInt()))));
+
+            QTest::keyClick(ui.window, Qt::Key_Down);
+            paragraph = ui.editor("Türkçe açıklama");
+            QVERIFY(paragraph);
+            QTRY_COMPARE(ui.window->activeFocusItem(), paragraph);
+            QTRY_VERIFY(paragraph->property("cursorVisible").toBool());
+        }
+        QCOMPARE(ui.host.model()->source(), QString::fromUtf8(source));
+    }
+
+    void nativeArrowsMoveCaretAfterClickingTaskHeading()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *heading = ui.editor("İlk iş");
+        auto *paragraph = ui.editor("Türkçe açıklama");
+        auto *title = ui.editor("Yayın hazırlığı");
+        QVERIFY(heading && paragraph && title);
+        for (const auto &[key, target] : {std::pair{Qt::Key_Up, title}, std::pair{Qt::Key_Down, paragraph}}) {
+            QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(heading, 2));
+            QTRY_VERIFY(heading->hasActiveFocus());
+            // macOS may tag the dedicated arrow keys with the keypad modifier.
+            QTest::keyClick(ui.window, key, Qt::KeypadModifier);
+            QCOMPARE(ui.window->activeFocusItem(), target);
+            QTRY_VERIFY(target->property("cursorVisible").toBool());
+        }
+    }
+
+    void clickingTextBlocksDoesNotDuplicateContent()
+    {
+        DesktopUi ui;
+        const QByteArray source("# Title\n\nFirst **styled** paragraph.\n\nSecond paragraph.\n");
+        QVERIFY(ui.open(source, {1440, 960}));
+        auto *model = ui.host.model();
+        auto *first = ui.editor("First");
+        auto *second = ui.editor("Second");
+        QVERIFY(first && second);
+        const auto revision = model->revision();
+        const QString clipboardText = "Unique clipboard marker";
+        QGuiApplication::clipboard()->setText(clipboardText);
+        for (auto *editor : {first, second, first, second}) {
+            QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 4));
+            QTRY_VERIFY(editor->hasActiveFocus());
+            QVERIFY(!editor->property("text").toString().contains(clipboardText));
+            QCOMPARE(model->source(), QString::fromUtf8(source));
+            QCOMPARE(model->revision(), revision);
+            QCOMPARE(QGuiApplication::clipboard()->text(), clipboardText);
+        }
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_VERIFY(second->property("text").toString().contains(clipboardText));
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(first, 4));
+        QTRY_COMPARE(model->source().count(clipboardText), 1);
+    }
+
+    void clipboardTextIsNotPastedByClickingLastPlanBlock()
+    {
+        const auto source = QByteArray::fromStdString(fixture());
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1440, 960}));
+        auto *model = ui.host.model();
+        auto *view = ui.item("documentScroll");
+        QVERIFY(view);
+        QVERIFY(QMetaObject::invokeMethod(view, "positionViewAtEnd"));
+        (void) ui.window->grabWindow();
+        const auto lastId = model->blocks()->idAt(model->blocks()->rowCount() - 1);
+        auto *last = ui.item("blockRich_" + lastId);
+        QVERIFY(last && last->isVisible());
+        const QString marker("Clipboard marker, never paste on click");
+        QGuiApplication::clipboard()->setText(marker);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier,
+                          last->mapToScene(QPointF(10, last->height() / 2)).toPoint());
+        auto *editor = ui.item("blockEditor_" + lastId);
+        QVERIFY(editor);
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QVERIFY(!editor->property("text").toString().contains(marker));
+        QCOMPARE(model->source(), QString::fromUtf8(source));
+        QCOMPARE(QGuiApplication::clipboard()->text(), marker);
+    }
+
+    void deletingMultipleBlocksThroughTheEndPreservesUnselectedText()
+    {
+        const QByteArray source("# Title\n\nFirst paragraph.\n\nSecond paragraph.\n\nThird paragraph.\n");
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1440, 960}));
+        auto *view = ui.item("documentScroll");
+        auto *first = ui.editor("First paragraph");
+        auto *last = ui.item("blockRich_b4");
+        QVERIFY(view && first && last);
+        (void) ui.window->grabWindow();
+        const auto start = ui.at(first, 5);
+        const auto end = last->mapToScene(QPointF(last->width() - 2, last->height() / 2)).toPoint();
+        QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, start);
+        QTest::mouseMove(ui.window, (start + end) / 2);
+        QTest::mouseMove(ui.window, end);
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, end);
+        QTRY_VERIFY(view->property("hasRange").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QTRY_COMPARE(ui.host.model()->source(), QString("# Title\n\nFirst\n"));
+        QVERIFY(ui.host.model()->undo());
+        QCOMPARE(ui.host.model()->source(), QString::fromUtf8(source));
+    }
+
+    void selectedImageResizesAlignsAndDeletes()
+    {
+        DesktopUi ui;
+        QImage image(400, 200, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        QVERIFY(image.save(ui.dir.filePath("pic.png")));
+        const QByteArray original("Intro\n\n![Image](pic.png)\n\nOutro\n");
+        QVERIFY2(ui.open(original, {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *model = ui.host.model();
+        auto *picture = ui.item("blockImage_b2");
+        QVERIFY(picture);
+        QTRY_COMPARE(picture->property("status").toInt(), 1);
+        (void) ui.window->grabWindow();
+        // Natural size, not stretched.
+        QCOMPARE(picture->width(), 400.0);
+        const auto centre = [&] {
+            return picture->mapToScene(QPointF(picture->width() / 2, picture->height() / 2)).toPoint();
+        };
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, centre());
+        QTRY_VERIFY(ui.shown("imageFrame_b2") && ui.shown("imageToolbar"));
+        if (const auto capture = qEnvironmentVariable("FOLUMA_IMAGE_CAPTURE"); !capture.isEmpty()) {
+            QTest::qWait(200);
+            QVERIFY(ui.window->grabWindow().save(capture));
+        }
+        // Dragging the right handle 100 px left stores the new width.
+        auto *handle = ui.item("imageHandle_right_b2");
+        QVERIFY(handle);
+        const auto start = handle->mapToScene(QPointF(handle->width() / 2, handle->height() / 2)).toPoint();
+        QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, start);
+        for (int step = 1; step <= 5; ++step) {
+            QTest::mouseMove(ui.window, start - QPoint(step * 20, 0));
+        }
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, start - QPoint(100, 0));
+        QTRY_COMPARE(model->source(),
+                     QString("Intro\n\n![Image](pic.png)\n<!-- foluma-image: width=300 -->\n\nOutro\n"));
+        QTRY_COMPARE(picture->width(), 300.0);
+        // Centre, then back to the natural size; each is one undo step.
+        QVERIFY(ui.click("imageAlign_center"));
+        QTRY_VERIFY(model->source().contains("<!-- foluma-image: width=300 align=center -->"));
+        auto *frame = picture->parentItem();
+        QTRY_COMPARE(picture->x(), (frame->width() - 300) / 2);
+        QVERIFY(ui.click("imageResetSize"));
+        QTRY_VERIFY(model->source().contains("<!-- foluma-image: align=center -->"));
+        QVERIFY(model->undo());
+        QVERIFY(model->undo());
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), QString(original));
+        // Escape clears the selection; Delete removes a selected image.
+        (void) ui.window->grabWindow();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, centre());
+        QTRY_VERIFY(ui.shown("imageFrame_b2"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("imageFrame_b2"));
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, centre());
+        QTRY_VERIFY(ui.shown("imageFrame_b2"));
+        QTest::keyClick(ui.window, Qt::Key_Delete);
+        QTRY_COMPARE(model->source(), QString("Intro\n\nOutro\n"));
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), QString(original));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void codeColoursKeepCategoriesWithRoleContrast()
+    {
+        DesktopUi ui;
+        const QByteArray markdown =
+            "```cpp\n#include <vector>\n// Count the items.\nint count(const std::vector<int> &items) {\n"
+            "    if (items.empty()) return 0x10;\n    auto text = \"done\";\n    return 42 + 'c';\n}\n```\n";
+        QVERIFY2(ui.open(markdown, {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        const auto luminance = [](QColor c) {
+            const auto channel = [](double v) { return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * channel(c.redF()) + 0.7152 * channel(c.greenF()) + 0.0722 * channel(c.blueF());
+        };
+        const auto contrast = [&](QColor a, QColor b) {
+            const auto x = luminance(a), y = luminance(b);
+            return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+        };
+        const auto check = [&](bool dark) {
+            ui.window->setProperty("darkTheme", dark);
+            auto *view = ui.item("documentScroll");
+            QTRY_COMPARE(view->property("dark").toBool(), dark);
+            const auto background = view->property("codeBackground").value<QColor>();
+            auto *rich = ui.item("blockRich_b1");
+            QTRY_VERIFY(rich && rich->property("text").toString().contains("Count the items"));
+            auto *document = rich->property("textDocument").value<QQuickTextDocument *>()->textDocument();
+            QSet<QRgb> colours;
+            double worst = 100;
+            for (auto block = document->begin(); block.isValid(); block = block.next()) {
+                for (auto it = block.begin(); !it.atEnd(); ++it) {
+                    const auto fragment = it.fragment();
+                    const auto brush = fragment.charFormat().foreground();
+                    if (brush.style() == Qt::NoBrush || fragment.text().trimmed().isEmpty()) {
+                        continue;
+                    }
+                    colours.insert(brush.color().rgb());
+                    worst = std::min(worst, contrast(brush.color(), background));
+                }
+            }
+            // The KDE colours as they were, for comparison.
+            foluma::quick::MarkdownRenderer kde;
+            kde.setDark(dark);
+            double kdeWorst = 100;
+            for (const auto &value : kde.themeSyntaxColors()) {
+                kdeWorst = std::min(kdeWorst, contrast(value.value<QColor>(), background));
+            }
+            qInfo() << (dark ? "dark" : "light") << "colours" << colours.size() << "worst contrast" << worst
+                    << "KDE worst" << kdeWorst;
+            // Categories stay apart, and every colour reads like a Material3 role colour (WCAG AA).
+            QVERIFY(colours.size() >= 5);
+            QVERIFY2(worst >= 4.5, qPrintable(QString::number(worst)));
+            if (const auto capture = qEnvironmentVariable("FOLUMA_CODE_CAPTURE"); !capture.isEmpty()) {
+                QTest::qWait(250);
+                QVERIFY(ui.window->grabWindow().save(capture + (dark ? "-dark.png" : "-light.png")));
+            }
+        };
+        // Every colour and style the settings offer keeps the categories and the contrast.
+        // Each theme change rebuilds the style (about 5 s), so the sweep over every colour (default style) and
+        // every style (one colour) runs on request: FOLUMA_THEME_SWEEP=1. Last run: 26 combinations, worst 5.24.
+        if (!qEnvironmentVariableIsSet("FOLUMA_THEME_SWEEP")) {
+            QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+            return;
+        }
+        QElapsedTimer timer;
+        timer.start();
+        const auto both = [&](const char *seed, int scheme) {
+            ui.window->setProperty("seedColor", QColor(seed));
+            ui.window->setProperty("colorScheme", scheme);
+            check(true);
+            check(false);
+        };
+        for (const auto *seed :
+             {"#e53935", "#d81b60", "#8e24aa", "#3949ab", "#1e88e5", "#43a047", "#ffb300", "#fb8c00"}) {
+            both(seed, 1);
+        }
+        for (const int scheme : {4, 7, 0, 3}) {
+            both("#e53935", scheme);
+        }
+        qInfo() << "theme combinations took" << timer.elapsed() << "ms";
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void sweepFromRawTableSelectsAcrossBlocksAndScrolls()
+    {
+        DesktopUi ui;
+        const QByteArray markdown = "Intro paragraph text.\n\n| Key | Value |\n| --- | --- |\n| alpha | 10 |\n| beta | "
+                                    "20 |\n\nAfter the table.\n";
+        QVERIFY2(ui.open(markdown, {1280, 800}), qPrintable(ui.warnings.join("\n")));
+        auto *view = ui.item("documentScroll");
+        QTRY_VERIFY(ui.shown("blockTable_b2"));
+        (void) ui.window->grabWindow();
+        // A click opens the table's raw Markdown, as the gallery suggests.
+        auto *table = ui.item("blockTable_b2");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, table->mapToScene(QPointF(16, 16)).toPoint());
+        auto *raw = ui.editor("| alpha | 10 |");
+        QTRY_VERIFY(raw && raw->hasActiveFocus());
+        (void) ui.window->grabWindow();
+        // Drag from inside the raw table up into the paragraph: the view takes the drag over.
+        const auto drag = [&](QPoint from, QPoint to) {
+            QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, from);
+            for (int i = 1; i <= 8; ++i) {
+                QTest::mouseMove(ui.window, from + (to - from) * i / 8);
+            }
+            QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, to);
+        };
+        QRectF mark;
+        QMetaObject::invokeMethod(raw, "positionToRectangle", Q_RETURN_ARG(QRectF, mark), Q_ARG(int, 40));
+        auto *intro = ui.item("blockRich_b1");
+        drag(raw->mapToScene(mark.center()).toPoint(), intro->mapToScene(QPointF(60, intro->height() / 2)).toPoint());
+        QTRY_COMPARE(view->property("rangeStart").toInt(), 0);
+        QCOMPARE(view->property("rangeEnd").toInt(), 1);
+        // The table left its raw Markdown, shows as a table and is highlighted as part of the selection.
+        QTRY_VERIFY(ui.shown("blockTable_b2"));
+        QVERIFY(!raw->isVisible() || raw->property("selectedText").toString().isEmpty());
+        QVERIFY(ui.shown("blockRange_b2"));
+        QVERIFY(!ui.item("blockRich_b1")->property("selectedText").toString().isEmpty());
+        QVERIFY(view->hasActiveFocus());
+        QTest::keySequence(ui.window, QKeySequence::Copy);
+        QVERIFY(QGuiApplication::clipboard()->text().endsWith("| beta | 20 |"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(view->property("rangeStart").toInt(), -1);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void sweepScrollsAtTheEdge()
+    {
+        DesktopUi ui;
+        QByteArray markdown;
+        for (int i = 1; i <= 60; ++i) {
+            markdown += "Paragraph " + QByteArray::number(i) + " with some text.\n\n";
+        }
+        QVERIFY2(ui.open(markdown, {1280, 800}), qPrintable(ui.warnings.join("\n")));
+        auto *view = ui.item("documentScroll");
+        (void) ui.window->grabWindow();
+        auto *first = ui.item("blockRich_b1");
+        const auto from = first->mapToScene(QPointF(10, first->height() / 2)).toPoint();
+        const auto bottom = view->mapToScene(QPointF(200, view->height() - 6)).toPoint();
+        QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, from);
+        for (int i = 1; i <= 8; ++i) {
+            QTest::mouseMove(ui.window, from + (bottom - from) * i / 8);
+        }
+        // Held at the bottom edge, the list scrolls and the selection follows.
+        QTRY_VERIFY(view->property("contentY").toReal() > 200);
+        QTRY_VERIFY(view->property("rangeEnd").toInt() > 20);
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, bottom);
+        QVERIFY(view->property("rangeStart").toInt() == 0);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void checklistItemsToggleWithOneUndo()
     {
@@ -244,6 +886,132 @@ private slots:
         QCOMPARE(model->source(), before);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void shiftArrowsExtendAndShrinkSelectionAcrossBlocks()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nAlpha end.\n\nBravo middle.\n\nCharlie end.\n", {960, 640}));
+        auto *middle = ui.editor("Bravo middle.");
+        auto *view = ui.item("documentScroll");
+        QVERIFY(middle && view);
+        const auto select = [&](Qt::Key key) {
+            QTest::keyClick(ui.window, key, Qt::ShiftModifier | Qt::KeypadModifier);
+        };
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(middle, 3));
+        QTRY_VERIFY(middle->hasActiveFocus());
+        QCOMPARE(middle->property("cursorPosition").toInt(), 3);
+        select(Qt::Key_Down);
+        QTRY_COMPARE_WITH_TIMEOUT(view->property("rangeStart").toInt(), 2, 1500);
+        QCOMPARE(view->property("rangeEnd").toInt(), 3);
+        QCOMPARE(view->property("rangeFrom").toInt(), 3);
+        select(Qt::Key_Up);
+        QTRY_VERIFY(middle->hasActiveFocus());
+        QCOMPARE(middle->property("cursorPosition").toInt(), 3);
+        QVERIFY(!view->property("hasRange").toBool());
+        select(Qt::Key_Up);
+        QTRY_COMPARE_WITH_TIMEOUT(view->property("rangeStart").toInt(), 1, 1500);
+        QCOMPARE(view->property("rangeEnd").toInt(), 2);
+        QCOMPARE(view->property("rangeTo").toInt(), 3);
+    }
+
+    void shiftHorizontalArrowsMoveTheVisibleCrossBlockCaret()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nAlpha end.\n\nBravo middle.\n\nCharlie end.\n", {960, 640}));
+        auto *middle = ui.editor("Bravo middle.");
+        auto *view = ui.item("documentScroll");
+        QVERIFY(middle && view);
+        const auto shift = [&](Qt::Key key) {
+            QTest::keyClick(ui.window, key, Qt::ShiftModifier | Qt::KeypadModifier);
+        };
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(middle, 3));
+        QTRY_VERIFY(middle->hasActiveFocus());
+        shift(Qt::Key_Down);
+        QTRY_VERIFY(view->property("hasRange").toBool());
+        auto *caret = ui.item("blockSelectionCaret_b4");
+        QVERIFY(caret && caret->isVisible());
+        auto *rendered = ui.item("blockRich_b4");
+        QVERIFY(rendered);
+        const auto selected = rendered->property("selectedText").toString();
+        QCOMPARE(selected, QString("Ch"));
+        const auto startX = caret->x();
+        shift(Qt::Key_Right);
+        QCOMPARE(rendered->property("selectedText").toString(), QString("Cha"));
+        QVERIFY(caret->isVisible() && caret->x() > startX);
+        shift(Qt::Key_Left);
+        QCOMPARE(rendered->property("selectedText").toString(), selected);
+        QCOMPARE(caret->x(), startX);
+        QTest::keyClick(ui.window, Qt::Key_Left);
+        QTRY_VERIFY(!view->property("hasRange").toBool());
+        QVERIFY(middle->hasActiveFocus());
+        QCOMPARE(middle->property("cursorPosition").toInt(), 3);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(middle, 13));
+        QCOMPARE(middle->property("cursorPosition").toInt(), 13);
+        shift(Qt::Key_Right);
+        QTRY_VERIFY(view->property("hasRange").toBool());
+        QVERIFY(caret->isVisible());
+        shift(Qt::Key_Right);
+        QCOMPARE(rendered->property("selectedText").toString(), QString("C"));
+        shift(Qt::Key_Left);
+        QCOMPARE(rendered->property("selectedText").toString(), QString());
+        shift(Qt::Key_Left);
+        QTRY_VERIFY(!view->property("hasRange").toBool());
+        QVERIFY(middle->hasActiveFocus());
+        QCOMPARE(middle->property("cursorPosition").toInt(), 13);
+    }
+
+    void shiftUpHighlightsTheOriginAndClickClearsTheWholeRange()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(
+            "# Plan\n\n## First heading\n\nTwo notes with Send to Agent and a few more words so this paragraph wraps "
+            "in a narrow editor. The second line should still be inside the same text block.\n\n## Next heading\n",
+            {960, 640}));
+        auto *paragraph = ui.editor("Two notes");
+        auto *view = ui.item("documentScroll");
+        auto *rendered = ui.item("blockRich_b3");
+        auto *heading = ui.editor("First heading");
+        QVERIFY(paragraph && view && heading && rendered);
+        QTRY_VERIFY(paragraph->property("lineCount").toInt() > 1);
+        const auto click = [&](QQuickItem *item, int offset) {
+            QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(item, offset));
+        };
+        click(paragraph, 110);
+        QTRY_VERIFY(paragraph->hasActiveFocus());
+        for (int i = 0; i < 12 && !view->property("hasRange").toBool(); ++i) {
+            QTest::keyClick(ui.window, Qt::Key_Up, Qt::ShiftModifier | Qt::KeypadModifier);
+        }
+        QTRY_VERIFY(view->property("hasRange").toBool());
+        QVERIFY(rendered->isVisible());
+        QVERIFY(rendered->property("selectedText").toString().contains("Send to Agent"));
+        click(heading, 3);
+        QTRY_VERIFY(!view->property("hasRange").toBool());
+        QVERIFY(rendered->property("selectedText").toString().isEmpty());
+        QVERIFY(heading->hasActiveFocus());
+    }
+
+    void blockHoverCursors()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        (void) ui.window->grabWindow();
+        auto *text = ui.item("blockRich_b3");
+        QVERIFY(text && text->isVisible());
+        const auto enter = [&ui](QQuickItem *item) {
+            const auto position = item->mapToScene(item->boundingRect().center());
+            QEnterEvent event(position, position, ui.window->mapToGlobal(position));
+            QCoreApplication::sendEvent(ui.window, &event);
+        };
+        enter(text);
+        QCOMPARE(ui.window->cursor().shape(), Qt::IBeamCursor);
+        auto *add = ui.item("addBlock_b3");
+        auto *grip = ui.item("blockGrip_b3");
+        QVERIFY(add && grip && add->isVisible() && grip->isVisible());
+        enter(add);
+        QCOMPARE(ui.window->cursor().shape(), Qt::PointingHandCursor);
+        enter(grip);
+        QCOMPARE(ui.window->cursor().shape(), Qt::OpenHandCursor);
+    }
+
     void conversationRestoresMultiBlockQuote()
     {
         DesktopUi ui;
@@ -371,7 +1139,8 @@ private slots:
         QTRY_VERIFY(ui.shown("blockGrip_b7"));
         ui.drag(ui.item("blockGrip_b7"), destination->mapToScene(QPointF(20, 2)).toPoint());
         QTRY_VERIFY(ui.item("dropIndicator") && ui.item("dropIndicator")->isVisible());
-        QCOMPARE(ui.item("desktopDocument")->findChild<QQuickItem *>("documentScroll")->property("dropIndex").toInt(), 2);
+        QCOMPARE(ui.item("desktopDocument")->findChild<QQuickItem *>("documentScroll")->property("dropIndex").toInt(),
+                 2);
         QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier,
                             destination->mapToScene(QPointF(20, 2)).toPoint());
         QTRY_COMPARE(blocks->idAt(2), "b7");
@@ -402,7 +1171,7 @@ private slots:
         auto *review = ui.host.review();
         const QString quote = "İkinci açıklama.";
         const QVariantMap anchor{{"blockId", "b7"}, {"taskId", "b"},       {"revision", "0"},
-                                 {"start", 0},        {"end", quote.size()}, {"quote", quote}};
+                                 {"start", 0},      {"end", quote.size()}, {"quote", quote}};
         QVERIFY(review->queueNote(anchor, "Keep this with the second task"));
         QVERIFY(!model->moveTask("a", "a", model->revision()));
         QCOMPARE(model->source(), before);
@@ -754,7 +1523,8 @@ private slots:
                                           Q_ARG(int, rich->property("length").toInt())));
         const auto shownFirst = shown.indexOf(quote);
         QRectF start, end;
-        QVERIFY(QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, start), Q_ARG(int, shownFirst)));
+        QVERIFY(QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, start),
+                                          Q_ARG(int, shownFirst)));
         QVERIFY(QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, end),
                                           Q_ARG(int, shownFirst + int(quote.size()))));
         // Start at the left edge of the first glyph and stop at the left edge after the last one.

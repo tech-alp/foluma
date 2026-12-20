@@ -1,4 +1,5 @@
 #include "test_helpers.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 
 using namespace foluma;
@@ -135,4 +136,30 @@ TEST_CASE("standard whitespace before a fence info string is accepted and preser
         auto changed = planCodec()->apply(state, {{"doc", "a", "status", std::string("done")}});
         CHECK(changed.source.starts_with(source.substr(0, plan(state).bodyBegin)));
     }
+}
+
+TEST_CASE("registered plan views use the same source without copying plan data")
+{
+    const auto codec = planCodec();
+    const auto source = replaced(fixture(), "## İlk iş",
+                                 "{{kanban source=\"main\"}}\n{{/kanban}}\n\nBetween.\n\n"
+                                 "{{plan-map source=\"main\"}}\n{{/plan-map}}\n\n## İlk iş");
+    const auto state = codec->parse(source);
+    const auto board = std::ranges::find(state.blocks, "kanban", &Block::type);
+    REQUIRE(board != state.blocks.end());
+    REQUIRE(state.blocks.end() - board > 2);
+    CHECK((board + 1)->type == "paragraph");
+    CHECK((board + 2)->type == "plan-map");
+    CHECK(state.source == source);
+    const foluma::PlanPlugin plugin;
+    CHECK(plugin.viewBlocks().size() == 2);
+    const auto invalid = codec->parse(replaced(source, "{{/plan-map}}", "{{/kanban}}"));
+    CHECK(std::ranges::find(invalid.blocks, "plan-map", &Block::type) == invalid.blocks.end());
+    CHECK(std::ranges::find(invalid.blocks, "view-source", &Block::type) != invalid.blocks.end());
+
+    const std::string unknown = "{{timeline source=\"main\"}}\n{{/timeline}}\n";
+    const auto plain = codec->parse(unknown);
+    REQUIRE(plain.blocks.size() == 1);
+    CHECK(plain.blocks.front().type == "view-source");
+    CHECK(plain.source == unknown);
 }

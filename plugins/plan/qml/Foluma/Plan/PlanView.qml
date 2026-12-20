@@ -5,6 +5,8 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: root
+    property bool kanbanColumnBorder: false
+    property bool kanbanProgress: false
     required property PlanListModel sourceModel
     property string selectedId: sourceModel.firstId()
     property int activeTab: 0
@@ -78,6 +80,10 @@ ColumnLayout {
             onLinkRequested: target => root.linkRequested(target)
         }
         KanbanView {
+            showColumnBorder: root.kanbanColumnBorder
+            showProgress: root.kanbanProgress
+            onColumnBorderChangedByUser: value => root.kanbanColumnBorder = value
+            onProgressChangedByUser: value => root.kanbanProgress = value
             objectName: "kanbanView"
             sourceModel: root.sourceModel
             onSelectTask: id => {

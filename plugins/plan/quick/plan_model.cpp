@@ -1,5 +1,6 @@
 #include "plan_model.hpp"
 #include <QPointer>
+#include <QUuid>
 #include <algorithm>
 
 namespace foluma::quick
@@ -10,6 +11,7 @@ PlanListModel::PlanListModel(std::shared_ptr<Session> session, QObject *parent) 
     if (!session_) {
         throw std::invalid_argument("PlanListModel requires a Session");
     }
+    taskCount_ = editable() ? static_cast<int>(plan(session_->state()).tasks.size()) : 0;
     for (auto [proxy, status] : {std::pair{&todo_, "todo"}, std::pair{&doing_, "doing"}, std::pair{&done_, "done"}}) {
         proxy->setSourceModel(this);
         proxy->setFilterRole(Status);
@@ -19,7 +21,16 @@ PlanListModel::PlanListModel(std::shared_ptr<Session> session, QObject *parent) 
     observer_ = session_->subscribe([this] {
         QPointer<PlanListModel> guard(this);
         blocks_.sync();
-        if (rowCount() > 0) {
+        if (!guard) {
+            return;
+        }
+        const auto nextCount = editable() ? static_cast<int>(plan(session_->state()).tasks.size()) : 0;
+        if (nextCount != taskCount_) {
+            beginResetModel();
+            taskCount_ = nextCount;
+            endResetModel();
+        }
+        else if (rowCount() > 0) {
             emit dataChanged(index(0), index(rowCount() - 1));
         }
         if (guard) {
@@ -33,14 +44,20 @@ PlanListModel::~PlanListModel()
 }
 int PlanListModel::rowCount(const QModelIndex &parent) const
 {
-    return parent.isValid() || !editable() ? 0 : static_cast<int>(plan(session_->state()).tasks.size());
+    return parent.isValid() ? 0 : taskCount_;
 }
 QVariant PlanListModel::data(const QModelIndex &index, int role) const
 {
-    if (!index.isValid() || index.row() < 0 || index.row() >= rowCount()) {
+    if (!index.isValid() || index.row() < 0 || index.row() >= rowCount() || !editable()) {
         return {};
     }
-    const auto &task = plan(session_->state()).tasks[static_cast<std::size_t>(index.row())];
+    const auto &tasks = plan(session_->state()).tasks;
+    const auto row = static_cast<std::size_t>(index.row());
+    // Block-model notifications can query this model before its row count is reset.
+    if (row >= tasks.size()) {
+        return {};
+    }
+    const auto &task = tasks[row];
     switch (role) {
     case Id:
         return QString::fromUtf8(task.id);
@@ -239,9 +256,27 @@ bool PlanListModel::submit(const std::vector<Edit> &edits, qulonglong expected)
     }
     return static_cast<bool>(result);
 }
+bool PlanListModel::addTask(const QString &title, const QString &status, qulonglong expected)
+{
+    const auto id = "task-" + QUuid::createUuid().toString(QUuid::Id128).toStdString();
+    return submit(
+        {{session_->state().documentId, id, "addTask:" + status.toStdString(), title.simplified().toStdString()}},
+        expected);
+}
+bool PlanListModel::placeKanbanTask(const QString &id, const QString &status, const QString &beforeId,
+                                    qulonglong expected)
+{
+    return submit(
+        {{session_->state().documentId, id.toStdString(), "placeKanbanTask", (status + u':' + beforeId).toStdString()}},
+        expected);
+}
 bool PlanListModel::setStatus(const QString &id, const QString &value, qulonglong expected)
 {
     return submit({{session_->state().documentId, id.toStdString(), "status", value.toUtf8().toStdString()}}, expected);
+}
+bool PlanListModel::removeTask(const QString &id, qulonglong expected)
+{
+    return submit({{session_->state().documentId, id.toStdString(), "removeTask", std::string()}}, expected);
 }
 bool PlanListModel::moveTask(const QString &id, const QString &neighbour, qulonglong expected)
 {

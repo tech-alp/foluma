@@ -31,6 +31,7 @@ public:
     Q_INVOKABLE int begin(const QString &id);
     Q_INVOKABLE bool canDrop(int token, const QString &status) const;
     Q_INVOKABLE bool finish(int token, const QString &status);
+    Q_INVOKABLE bool finishAt(int token, const QString &status, const QString &beforeId);
     Q_INVOKABLE void cancel(int token, const QString &reason);
 signals:
     void changed();
@@ -38,6 +39,7 @@ signals:
 private:
     void reset(const QString &reason);
     void advanceToken();
+    bool finishImpl(int token, const QString &status, const QString &beforeId, bool usePlacement);
     QPointer<PlanListModel> model_, captured_;
     QMetaObject::Connection sessionConnection_, destroyConnection_;
     QString id_, title_, from_, message_;

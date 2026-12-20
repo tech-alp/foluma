@@ -54,6 +54,49 @@ private slots:
             }
         }
     }
+#ifdef FOLUMA_WITH_KDE_SYNTAX
+    void fencedCppUsesKdeColorsWithoutChangingSourceOrInterpretingHtml()
+    {
+        MarkdownRenderer renderer;
+        const QString source = QStringLiteral("```cpp\nint count = 42; // <tag>\n```");
+        renderer.setSource(source);
+        QTextDocument document;
+        document.setHtml(renderer.html());
+        QVERIFY(document.toPlainText().contains("// <tag>"));
+        auto keyword = at(document, "int").foreground();
+        const auto comment = at(document, "// <tag>").foreground();
+        QVERIFY(keyword.style() != Qt::NoBrush);
+        QVERIFY(comment.style() != Qt::NoBrush);
+        QVERIFY(keyword != comment);
+        renderer.setDark(true);
+        document.setHtml(renderer.html());
+        QVERIFY(at(document, "int").foreground() != keyword);
+        QCOMPARE(renderer.source(), source);
+        renderer.setSource("```unknown_language_xxx\n<tag>\n```");
+        QVERIFY(renderer.html().contains("&lt;tag&gt;"));
+        QVERIFY(!renderer.html().contains("<span"));
+    }
+    void syntaxPaletteReplacesThemeColoursByTextStyle()
+    {
+        MarkdownRenderer renderer;
+        // The KDE colours per style are the base the host fits to its theme; they follow `dark`.
+        const auto light = renderer.themeSyntaxColors();
+        QVERIFY(light.value("DataType").value<QColor>().isValid());
+        QVERIFY(light.value("Comment").value<QColor>().isValid());
+        renderer.setDark(true);
+        QVERIFY(renderer.themeSyntaxColors().value("DataType") != light.value("DataType"));
+        renderer.setDark(false);
+        renderer.setSource(QStringLiteral("```cpp\nint count = 42; // note\n```"));
+        QTextDocument document;
+        document.setHtml(renderer.html());
+        const auto comment = at(document, "// note").foreground();
+        // `int` is a DataType: the palette colour wins; styles missing from the palette keep KDE's colour.
+        renderer.setSyntaxPalette({{"DataType", QColor("#123456")}});
+        document.setHtml(renderer.html());
+        QCOMPARE(at(document, "int").foreground().color(), QColor("#123456"));
+        QCOMPARE(at(document, "// note").foreground(), comment);
+    }
+#endif
     void linkClicksEmitIntentOnlyForValidatedInternalTokens()
     {
         MarkdownRenderer renderer;

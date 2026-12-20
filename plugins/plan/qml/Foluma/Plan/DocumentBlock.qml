@@ -3,7 +3,8 @@ import QtQuick
 import Foluma.Text as Rich
 
 // One document block. The block type picks the body from a fixed map below.
-Item {
+// As a BlockSweep it hands a drag that leaves the block to the view, whatever the block shows.
+BlockSweep {
     id: block
     required property DocumentView documentView
     required property int index
@@ -14,13 +15,62 @@ Item {
     required property string content
     required property string taskId
     required property bool checked
+    required property int imageWidth
+    required property string imageAlign
     readonly property DocumentView view: documentView
     readonly property bool hovered: pointer.hovered
     readonly property bool editing: !!body.item && !!body.item.editor && body.item.editor.activeFocus
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
-    readonly property bool showGutter: view.blocks.editable && (hovered || editing || gutterFocused || view.dragBlockId === blockId || view.activeBlockId === blockId)
+    readonly property bool showGutter: view.blocks.editable && (hovered || gutterFocused || view.dragBlockId === blockId)
     readonly property real firstLineCenter: body.y + (body.item ? body.item.firstLineCenter : 12)
     readonly property int notes: view.noteCounts[blockId] || 0
+
+    function focusCaret(direction: int, x: real): bool {
+        const editor = body.item?.editor;
+        if (!editor)
+            return false;
+        editor.forceActiveFocus(Qt.OtherFocusReason);
+        const line = editor.positionToRectangle(direction < 0 ? editor.length : 0);
+        const horizontal = editor.mapFromItem(view, x, 0).x;
+        editor.deselect();
+        editor.cursorPosition = editor.positionAt(horizontal, line.y + line.height / 2, TextEdit.CursorBetweenCharacters);
+        return true;
+    }
+
+    function renderedOffset(raw: int): int {
+        return body.item.renderedAt(raw);
+    }
+    function verticalSelectionPosition(previous: int, direction: int, x: real): int {
+        return body.item.verticalSelectionPosition(previous, direction, x);
+    }
+    function selectionEdge(direction: int): int {
+        return direction < 0 ? body.item.editor.length : 0;
+    }
+    function selectionX(raw: int): real {
+        const editor = body.item.editor;
+        const caret = editor.positionToRectangle(raw);
+        return editor.mapToItem(view, caret.x, caret.y).x;
+    }
+    function horizontalSelectionPosition(previous: int, direction: int): int {
+        return body.item.horizontalSelectionPosition(previous, direction);
+    }
+    function commitEdit(): bool {
+        return !body.item || !body.item.editor || body.item.editor.commit();
+    }
+    function releaseEditorFocus(): void {
+        body.item.editor.deselect();
+        body.item.editor.focus = false;
+    }
+    function restoreSelection(anchor: int, position: int): void {
+        const editor = body.item.editor;
+        editor.forceActiveFocus(Qt.OtherFocusReason);
+        if (anchor === position) {
+            editor.deselect();
+            editor.cursorPosition = position;
+        } else {
+            editor.select(anchor, position);
+        }
+    }
 
     // Selection API for text selected across blocks. Positions are in rendered text; image blocks are
     // always selected whole.
@@ -43,9 +93,19 @@ Item {
         return body.item && body.item.textOrigin ? body.item.textOrigin(from) : Qt.point(body.x, body.y);
     }
 
-    function commitEdit(): bool {
-        return !body.item || !body.item.editor || body.item.editor.commit();
+    // Rendered position under a scene point when a sweep starts here. A raw editor gives up its caret and
+    // selection, so the block shows its rendering while text across blocks is selected.
+    function sweepPositionAt(point: point): int {
+        return body.item && body.item.sweepPositionAt ? body.item.sweepPositionAt(point) : 0;
     }
+    // Selects rendered [from, to) inside this block, for a sweep that comes back to where it began.
+    function selectRendered(from: int, to: int): void {
+        if (body.item && body.item.selectRendered)
+            body.item.selectRendered(from, to);
+    }
+    onSweepStarted: (pressScene, scene) => view.beginSweep(index, sweepPositionAt(pressScene), scene)
+    onSwept: scene => view.sweepTo(scene)
+    onSweepFinished: view.endSweep()
 
     objectName: "block_" + blockId
     x: view.contentInset
@@ -59,7 +119,8 @@ Item {
     }
     Rectangle {
         objectName: "blockRange_" + block.blockId
-        visible: block.blockType === "image" && view.inRange(block.index)
+        visible: (block.blockType === "image" || block.blockType === "table") && view.inRange(block.index)
+        z: 2
         x: view.gutterWidth - 6
         width: block.width - x
         height: block.height
@@ -67,21 +128,17 @@ Item {
         color: view.selectionColor
         opacity: 0.35
     }
-    Rectangle {
-        visible: view.activeBlockId === block.blockId
-        x: view.gutterWidth - 10
-        y: 4
-        width: 3
-        height: block.height - 8
-        radius: 1.5
-        color: view.accent
-    }
     Loader {
         id: body
         x: view.gutterWidth
         y: 4
         width: Math.max(0, block.width - x - (block.notes ? 72 : 0))
-        sourceComponent: block.blockType === "image" ? imageBody : textBody
+        sourceComponent: block.view.blockViews[block.blockType] ?? (block.blockType === "image" ? imageBody : textBody)
+        onLoaded: {
+            if (block.blockType === "view-source") {
+                item.sourceMarkdown = Qt.binding(() => block.markdown);
+            }
+        }
     }
     Loader {
         id: gutterLoader
@@ -105,19 +162,108 @@ Item {
     Component {
         id: imageBody
         Item {
+            id: frame
             readonly property real firstLineCenter: 12
             readonly property Item editor: null
+            readonly property bool selected: view.selectedImageId === block.blockId
+            readonly property url url: view.resolveImage(block.markdown)
+            readonly property size natural: view.imageSize(url)
+            // Decoded no larger than needed: the natural size, capped at 1040 px wide.
+            readonly property real decodeWidth: natural.width > 0 ? Math.min(1040, natural.width) : 1040
+            readonly property real ratio: natural.width > 0 && natural.height > 0 ? natural.width / natural.height : picture.implicitWidth / Math.max(1, picture.implicitHeight)
+            // Width while a handle is dragged; -1 shows the stored width.
+            property real dragWidth: -1
+            readonly property real shownWidth: {
+                if (dragWidth > 0)
+                    return dragWidth;
+                if (block.imageWidth > 0)
+                    return Math.min(width, block.imageWidth);
+                return Math.min(width, 520, 360 * ratio, decodeWidth);
+            }
             height: picture.status === Image.Ready ? picture.height : fallback.implicitHeight
             Image {
                 id: picture
                 objectName: "blockImage_" + block.blockId
-                source: view.resolveImage(block.markdown)
-                width: Math.min(parent.width, 520)
-                height: status === Image.Ready ? Math.min(360, width * implicitHeight / Math.max(1, implicitWidth)) : 0
-                sourceSize.width: 1040
-                sourceSize.height: 720
+                source: frame.url
+                x: block.imageAlign === "center" ? (frame.width - width) / 2 : block.imageAlign === "right" ? frame.width - width : 0
+                width: frame.shownWidth
+                height: status === Image.Ready ? width / frame.ratio : 0
+                sourceSize.width: frame.decodeWidth
+                sourceSize.height: frame.decodeWidth / Math.max(0.01, frame.ratio)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
+                // A click selects the image; keyboard Delete and Escape then act on it through the view.
+                TapHandler {
+                    enabled: view.blocks.editable
+                    onTapped: {
+                        view.selectedImageId = block.blockId;
+                        view.activeBlockId = block.blockId;
+                        view.forceActiveFocus();
+                    }
+                }
+                Rectangle {
+                    objectName: "imageFrame_" + block.blockId
+                    visible: frame.selected
+                    anchors.fill: parent
+                    anchors.margins: -2
+                    color: "transparent"
+                    border.width: 2
+                    border.color: view.accent
+                    radius: 4
+                }
+                Repeater {
+                    // Corner handles; the left one grows the image to the left, the right one to the right.
+                    model: frame.selected && picture.status === Image.Ready ? [-1, 1] : []
+                    delegate: Rectangle {
+                        id: handle
+                        required property int modelData
+                        objectName: "imageHandle_" + (modelData < 0 ? "left_" : "right_") + block.blockId
+                        // Inside the corner: input outside the image bounds does not reach the handle.
+                        x: modelData < 0 ? 4 : picture.width - width - 4
+                        y: picture.height - height - 4
+                        width: 12
+                        height: 12
+                        radius: 3
+                        color: view.accent
+                        border.width: 2
+                        border.color: view.selectedTextColor
+                        property real startWidth
+                        property real pressX
+                        // A MouseArea that keeps the grab, so the list does not take the drag as a flick.
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            preventStealing: true
+                            cursorShape: handle.modelData < 0 ? Qt.SizeBDiagCursor : Qt.SizeFDiagCursor
+                            onPressed: mouse => {
+                                handle.startWidth = picture.width;
+                                handle.pressX = mapToItem(null, mouse.x, mouse.y).x;
+                            }
+                            onPositionChanged: mouse => {
+                                // A centred image grows on both sides, so the pointer stays on the handle.
+                                const moved = mapToItem(null, mouse.x, mouse.y).x - handle.pressX;
+                                const grow = moved * handle.modelData * (block.imageAlign === "center" ? 2 : 1);
+                                frame.dragWidth = Math.max(48, Math.min(frame.width, handle.startWidth + grow));
+                            }
+                            onReleased: {
+                                const width = Math.round(frame.dragWidth);
+                                frame.dragWidth = -1;
+                                if (width > 0 && width !== Math.round(handle.startWidth))
+                                    view.blocks.setImageLayout(block.blockId, width, block.imageAlign, view.sourceModel.revision);
+                            }
+                            onCanceled: frame.dragWidth = -1
+                        }
+                    }
+                }
+                Loader {
+                    objectName: "imageTools_" + block.blockId
+                    active: frame.selected && !!view.imageTools
+                    sourceComponent: view.imageTools
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: 8
+                    onLoaded: item.block = block
+                }
             }
             Text {
                 id: fallback
@@ -137,6 +283,7 @@ Item {
         Item {
             id: area
             readonly property alias editor: edit
+            readonly property bool table: block.blockType === "table"
             readonly property bool code: block.blockType === "markdown" && /^ {0,3}(```|~~~)/.test(block.markdown)
             // Rendered until the caret enters the block. Selecting keeps the rendering; positions map back
             // to the raw Markdown, so notes and formatting still work on the source text.
@@ -146,7 +293,7 @@ Item {
                 const first = edit.positionToRectangle(0);
                 return edit.y + first.y + first.height / 2;
             }
-            height: edit.y + (rich ? richText.implicitHeight : edit.implicitHeight)
+            height: edit.y + (rich ? (table ? tablePreview.height : richText.implicitHeight) : edit.implicitHeight)
 
             // Raw offset for a rendered position: rendered characters are matched in order and markup is
             // skipped. A start lands on the next shown character, an end right after the previous one.
@@ -202,22 +349,24 @@ Item {
                 return to < 0 || to >= richText.length ? block.markdown.length : Math.max(0, block.markdown.indexOf(block.content)) + rawAt(to, true);
             }
             function markdownSlice(from: int, to: int): string {
-                return block.markdown.substring(markdownStart(from), markdownEnd(to));
+                return table ? block.markdown : block.markdown.substring(markdownStart(from), markdownEnd(to));
             }
             function markdownHead(from: int): string {
-                return block.markdown.substring(0, markdownStart(from));
+                return table ? "" : block.markdown.substring(0, markdownStart(from));
             }
             function markdownTail(to: int): string {
-                return block.markdown.substring(markdownEnd(to));
+                return table ? "" : block.markdown.substring(markdownEnd(to));
             }
             function contentOffset(from: int): int {
-                return from <= 0 ? 0 : rawAt(from, false);
+                return table || from <= 0 ? 0 : rawAt(from, false);
             }
             function textOrigin(from: int): point {
                 const mark = richText.positionToRectangle(Math.max(0, from));
                 return richText.mapToItem(block, mark.x, mark.y);
             }
             function richPositionAt(scenePoint: point): int {
+                if (table)
+                    return 0;
                 const local = richText.mapFromItem(null, scenePoint.x, scenePoint.y);
                 return richText.positionAt(local.x, local.y);
             }
@@ -240,29 +389,63 @@ Item {
                 }
             }
             Component.onCompleted: applySpan()
-            // A drag that leaves this block turns into a text selection across blocks.
-            function sweep(handler: PointHandler): void {
-                if (!handler.active || !view.sweepAnchor)
-                    return;
-                const at = view.contentItem.mapFromItem(null, handler.point.scenePosition.x, handler.point.scenePosition.y);
-                const row = view.indexAt(view.contentInset + view.gutterWidth + 4, at.y);
-                const target = row < 0 ? null : view.itemAtIndex(row);
-                if (target)
-                    view.selectSpan(view.sweepAnchor.row, view.sweepAnchor.pos, row, target.positionAtScene(handler.point.scenePosition));
-            }
-            function sweepActive(handler: PointHandler): void {
-                if (handler.active) {
-                    view.clearRange();
-                    view.sweepAnchor = {
-                        row: block.index,
-                        pos: richPositionAt(handler.point.scenePressPosition)
-                    };
-                    return;
+            // Rendered position for a raw offset: the inverse of rawAt.
+            function renderedAt(raw: int): int {
+                const shown = richText.getText(0, richText.length);
+                const content = block.content;
+                let next = 0;
+                for (let i = 0; i < shown.length; ++i) {
+                    const found = content.indexOf(shown[i], next);
+                    if (found < 0)
+                        continue;
+                    if (found >= raw)
+                        return i;
+                    next = found + 1;
                 }
-                view.sweepAnchor = null;
-                // Keyboard copy and delete act on the view while text across blocks is selected.
-                if (view.hasRange)
-                    view.forceActiveFocus();
+                return shown.length;
+            }
+            function horizontalSelectionPosition(previous: int, direction: int): int {
+                const at = renderedAt(previous);
+                if (direction < 0 ? at <= 0 : at >= richText.length)
+                    return -1;
+                // Move in the visible text rather than stopping at hidden Markdown delimiters.
+                const text = richText.getText(0, richText.length);
+                let next = at + direction;
+                const unit = text.charCodeAt(next);
+                if (unit >= 0xdc00 && unit <= 0xdfff)
+                    next += direction;
+                return rawAt(next, direction > 0);
+            }
+            function verticalSelectionPosition(previous: int, direction: int, x: real): int {
+                const atEnd = previous < 0 ? direction < 0 : direction > 0;
+                const edge = edit.positionToRectangle(atEnd ? edit.length : 0);
+                let y = edge.y + edge.height / 2;
+                if (previous >= 0) {
+                    const current = edit.positionToRectangle(previous);
+                    if (Math.abs(current.y - edge.y) < 0.5)
+                        return -1;
+                    y = current.y + current.height * (0.5 + direction);
+                }
+                const localX = edit.mapFromItem(view, x, 0).x;
+                return edit.positionAt(localX, y, TextEdit.CursorBetweenCharacters);
+            }
+            function sweepPositionAt(scenePoint: point): int {
+                if (rich)
+                    return table ? 0 : richPositionAt(scenePoint);
+                // The raw editor had the drag: map its position, then hand the keyboard to the view so the
+                // editor commits and the block shows its rendering again. A table is selected whole.
+                const local = edit.mapFromItem(null, scenePoint.x, scenePoint.y);
+                const position = table ? 0 : renderedAt(edit.positionAt(local.x, local.y));
+                edit.deselect();
+                // The list is a focus scope: without this, forceActiveFocus would hand focus back to the editor.
+                edit.focus = false;
+                view.forceActiveFocus();
+                return position;
+            }
+            function selectRendered(from: int, to: int): void {
+                const clamp = value => Math.max(0, Math.min(richText.length, value));
+                if (!table)
+                    richText.select(clamp(Math.min(from, to)), clamp(Math.max(from, to)));
             }
             function shiftSelect(anchorRow: int, text: Item, scenePoint: point): void {
                 if (anchorRow < 0 || anchorRow === block.index)
@@ -279,8 +462,12 @@ Item {
             Rich.MarkdownRenderer {
                 id: renderer
                 source: block.content
+                compact: true
+                paragraphLineHeight: block.blockType === "paragraph" ? view.paragraphLineHeight : 100
                 linkColor: view.accent
-                codeBackground: view.ruleColor
+                dark: view.dark
+                codeBackground: view.codeBackground
+                syntaxPalette: view.syntaxPalette
                 monospaceFamily: view.codeFont.family
             }
             Text {
@@ -315,7 +502,7 @@ Item {
                 selectionColor: view.selectionColor
                 selectedTextColor: view.selectedTextColor
                 // Level 1 is the largest; a task heading is a level 2 heading with a number.
-                font: block.blockType === "heading" && block.level === 1 ? view.titleFont : block.blockType === "task" || (block.blockType === "heading" && block.level === 2) ? view.headingFont : block.blockType === "heading" ? view.subheadingFont : area.code ? view.codeFont : view.bodyFont
+                font: (block.blockType === "heading" || block.blockType === "task") && block.level === 1 ? view.titleFont : block.blockType === "task" || (block.blockType === "heading" && block.level === 2) ? view.headingFont : block.blockType === "heading" ? view.subheadingFont : area.code ? view.codeFont : view.bodyFont
                 Accessible.name: block.blockType === "heading" || block.blockType === "task" ? qsTr("Heading") : qsTr("Text block")
 
                 readonly property bool singleLine: block.blockType === "heading" || block.blockType === "task"
@@ -356,8 +543,12 @@ Item {
                     view.activeBlockId = block.blockId;
                     view.selection = anchor;
                 }
-                Component.onCompleted: {
+                function loadModelText(): void {
                     text = base = block.content;
+                    renderer.applyParagraphSpacing(textDocument);
+                }
+                Component.onCompleted: {
+                    loadModelText();
                     applyFocus();
                     applyReveal();
                 }
@@ -366,7 +557,7 @@ Item {
                     target: block
                     function onContentChanged(): void {
                         if (!edit.activeFocus || edit.text === edit.base)
-                            edit.text = edit.base = block.content;
+                            edit.loadModelText();
                     }
                 }
                 Connections {
@@ -413,9 +604,76 @@ Item {
                     }
                 }
                 onSelectedTextChanged: publishSelection()
+                Keys.onShortcutOverride: event => {
+                    if (view.blocks.editable && ((event.matches(StandardKey.Paste) && view.hasImageToPaste()) || event.matches(StandardKey.Undo) || event.matches(StandardKey.Redo)))
+                        event.accepted = true;
+                }
+                Keys.onPressed: event => {
+                    if (!view.blocks.editable)
+                        return;
+                    // Cocoa can mark dedicated arrow keys as keypad events, even without a modifier held.
+                    const navigationModifiers = event.modifiers & ~Qt.KeypadModifier;
+                    const horizontal = event.key === Qt.Key_Left || event.key === Qt.Key_Right;
+                    if (navigationModifiers === Qt.ShiftModifier && horizontal && !inputMethodComposing) {
+                        const direction = event.key === Qt.Key_Left ? -1 : 1;
+                        if (cursorPosition === (direction < 0 ? 0 : length)) {
+                            const anchor = cursorPosition === selectionStart ? selectionEnd : selectionStart;
+                            const x = block.selectionX(cursorPosition);
+                            commit();
+                            if (text === block.content)
+                                view.beginKeyboardSelection(block.index, anchor, direction, x, true);
+                            event.accepted = true;
+                        }
+                        return;
+                    }
+                    if ((navigationModifiers === Qt.NoModifier || navigationModifiers === Qt.ShiftModifier) && !inputMethodComposing && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                        const direction = event.key === Qt.Key_Up ? -1 : 1;
+                        const caret = positionToRectangle(cursorPosition);
+                        const edge = positionToRectangle(direction < 0 ? 0 : length);
+                        // Leave movement within a wrapped or multiline block to Qt.
+                        if (Math.abs(caret.y - edge.y) < 0.5) {
+                            const x = mapToItem(view, caret.x, caret.y).x;
+                            commit();
+                            if (text === block.content) {
+                                if (navigationModifiers === Qt.ShiftModifier) {
+                                    const anchor = cursorPosition === selectionStart ? selectionEnd : selectionStart;
+                                    view.beginKeyboardSelection(block.index, anchor, direction, x, false);
+                                } else {
+                                    view.moveCaretToAdjacentBlock(block.blockId, direction, x);
+                                }
+                            }
+                            // At the document edge, do not fall through to Qt focus navigation.
+                            event.accepted = true;
+                        }
+                        return;
+                    }
+                    const undo = event.matches(StandardKey.Undo);
+                    const redo = event.matches(StandardKey.Redo);
+                    if (undo || redo) {
+                        // An uncommitted change belongs to the editor; committed changes belong to the document.
+                        if (text !== block.content || (redo && canRedo))
+                            return;
+                        if (undo && view.sourceModel.canUndo) {
+                            view.sourceModel.undo();
+                            event.accepted = true;
+                        } else if (redo && view.sourceModel.canRedo) {
+                            view.sourceModel.redo();
+                            event.accepted = true;
+                        }
+                        return;
+                    }
+                    if (!event.matches(StandardKey.Paste) || !view.hasImageToPaste())
+                        return;
+                    commit();
+                    if (text === block.content)
+                        view.pasteImage(block.blockId);
+                    event.accepted = true;
+                }
                 Keys.onEscapePressed: {
                     commit();
-                    view.forceActiveFocus();
+                    deselect();
+                    focus = false;
+                    view.forceActiveFocus(Qt.OtherFocusReason);
                 }
                 Keys.onReturnPressed: event => {
                     if (singleLine || (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
@@ -454,11 +712,47 @@ Item {
                     }
                 }
             }
+            Loader {
+                id: tablePreview
+                active: area.rich && area.table
+                x: edit.x
+                y: edit.y
+                width: edit.width
+                sourceComponent: DocumentTable {
+                    objectName: "blockTable_" + block.blockId
+                    source: block.content
+                    foreground: view.foreground
+                    headerForeground: view.selectedTextColor
+                    headerBackground: view.selectionColor
+                    gridColor: view.ruleColor
+                    cellFont: view.bodyFont
+                    onEditRequested: {
+                        if (view.blocks.editable)
+                            edit.forceActiveFocus(Qt.MouseFocusReason);
+                    }
+                    onAnnotationRequested: pos => {
+                        view.activeBlockId = block.blockId;
+                        view.annotateRequested(view.anchorFor(block.blockId, 0, block.content.length, block.content), pos);
+                    }
+                }
+            }
+            Rectangle {
+                objectName: "blockSelectionCaret_" + block.blockId
+                readonly property var endpoint: view.keyboardSelection
+                readonly property rect mark: visible ? richText.positionToRectangle(endpoint.end) : Qt.rect(0, 0, 0, 0)
+                visible: richText.visible && view.activeFocus && view.hasRange && endpoint !== null && endpoint.row === block.index
+                x: richText.x + mark.x
+                y: richText.y + mark.y
+                width: Math.max(1, mark.width)
+                height: mark.height
+                color: view.foreground
+                z: 1
+            }
             // Selectable rendering on top of the editor; a plain click moves the caret into the raw text.
             TextEdit {
                 id: richText
                 objectName: "blockRich_" + block.blockId
-                visible: area.rich
+                visible: area.rich && !area.table
                 x: edit.x
                 y: edit.y
                 width: edit.width
@@ -466,7 +760,7 @@ Item {
                 textFormat: TextEdit.RichText
                 // The block gap comes from the list, so drop the renderer's paragraph and list margins.
                 // A done item reads as done: struck through and muted.
-                text: (block.checked ? "<div style=\"text-decoration: line-through\">" + renderer.html + "</div>" : renderer.html) + "<style>p, ul, ol, blockquote { margin-top:0px; margin-bottom:0px; line-height:100%; }</style>"
+                text: block.checked ? "<div style=\"text-decoration: line-through\">" + renderer.html + "</div>" : renderer.html
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true
                 persistentSelection: true
@@ -478,18 +772,13 @@ Item {
                 HoverHandler {
                     cursorShape: Qt.IBeamCursor
                 }
-                PointHandler {
-                    id: richSweep
-                    acceptedButtons: Qt.LeftButton
-                    acceptedModifiers: Qt.NoModifier
-                    onPointChanged: area.sweep(richSweep)
-                    onActiveChanged: area.sweepActive(richSweep)
-                }
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
                     acceptedModifiers: Qt.NoModifier
                     onTapped: point => {
-                        if (richText.selectionStart !== richText.selectionEnd || view.hasRange)
+                        if (view.hasRange)
+                            view.clearRange();
+                        else if (richText.selectionStart !== richText.selectionEnd)
                             return;
                         const position = area.rawAt(richText.positionAt(point.position.x, point.position.y), false);
                         edit.forceActiveFocus(Qt.MouseFocusReason);

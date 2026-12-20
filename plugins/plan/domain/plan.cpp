@@ -87,6 +87,77 @@ State PlanPlugin::decode(const Input &input) const
 std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
 {
     const auto &p = plan(state);
+    if (edits.size() == 1 && edits.front().operation == "placeKanbanTask") {
+        const auto &edit = edits.front();
+        const auto *placement = std::get_if<std::string>(&edit.value);
+        if (!placement || edit.documentId != state.documentId) {
+            throw std::runtime_error("Invalid Kanban move");
+        }
+        const auto separator = placement->find(':');
+        if (separator == std::string::npos) {
+            throw std::runtime_error("Invalid Kanban target");
+        }
+        const auto status = placement->substr(0, separator);
+        const auto beforeId = placement->substr(separator + 1);
+        if (status != "todo" && status != "doing" && status != "done") {
+            throw std::runtime_error("Invalid Kanban column");
+        }
+        const auto moving = std::ranges::find(p.tasks, edit.taskId, &Task::id);
+        if (moving == p.tasks.end() || beforeId == edit.taskId) {
+            throw std::runtime_error("Unknown Kanban task");
+        }
+        std::vector<const Task *> order;
+        for (const auto &task : p.tasks) {
+            if (&task != &*moving) {
+                order.push_back(&task);
+            }
+        }
+        auto insertion = order.end();
+        if (!beforeId.empty()) {
+            insertion = std::ranges::find(order, beforeId, &Task::id);
+            if (insertion == order.end() || (*insertion)->status != status) {
+                throw std::runtime_error("Unknown Kanban placement");
+            }
+        }
+        else {
+            const auto last =
+                std::find_if(order.rbegin(), order.rend(), [&](const Task *task) { return task->status == status; });
+            insertion = last != order.rend() ? last.base() : order.begin() + (moving - p.tasks.begin());
+        }
+        // Dropping between the same visible neighbors must not move hidden tasks.
+        const auto originalNext =
+            std::find_if(std::next(moving), p.tasks.end(), [&](const Task &task) { return task.status == status; });
+        if (status == moving->status &&
+            (originalNext == p.tasks.end() ? beforeId.empty() : originalNext->id == beforeId)) {
+            return state.source;
+        }
+        order.insert(insertion, &*moving);
+        auto source = status == moving->status ? state.source
+                                               : rewrite(state, {{state.documentId, moving->id, "status", status}});
+        const auto candidate = planCodec()->parse(source);
+        const auto &updated = plan(candidate);
+        // Keep non-task Markdown at its existing positions. Replace only task sections.
+        const auto eol = source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+        const auto written = source;
+        for (std::size_t index = order.size(); index-- > 0;) {
+            if (updated.tasks[index].id == order[index]->id) {
+                continue;
+            }
+            const auto &slot = updated.tasks[index];
+            const auto &task = *std::ranges::find(updated.tasks, order[index]->id, &Task::id);
+            auto section = written.substr(task.headingBegin, task.descriptionEnd - task.headingBegin);
+            if (slot.descriptionEnd < written.size() && !section.ends_with('\n')) {
+                section += eol;
+            }
+            source.replace(slot.headingBegin, slot.descriptionEnd - slot.headingBegin, section);
+        }
+        const auto validated = planCodec()->parse(source);
+        const auto &result = plan(validated);
+        if (!std::ranges::equal(result.tasks, order, {}, &Task::id, &Task::id)) {
+            throw std::runtime_error("Move would change task structure");
+        }
+        return source;
+    }
     if (edits.size() == 1 && edits.front().operation == "moveTaskTo") {
         const auto &edit = edits.front();
         const auto *target = std::get_if<std::string>(&edit.value);
@@ -134,6 +205,105 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
     }
     auto metadata = nlohmann::ordered_json::parse(p.metadata);
     const auto original = metadata;
+    if (edits.size() == 1 && edits.front().operation.starts_with("addTask:")) {
+        const auto &edit = edits.front();
+        const auto *title = std::get_if<std::string>(&edit.value);
+        if (edit.documentId != state.documentId || !title || !validUtf8(*title) || title->empty() ||
+            title->size() > 640 || title->find_first_of("\r\n") != std::string::npos ||
+            !edit.taskId.starts_with("task-") || edit.taskId.size() > 64 ||
+            edit.taskId.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos ||
+            std::ranges::find(p.tasks, edit.taskId, &Task::id) != p.tasks.end()) {
+            throw std::runtime_error("Invalid new task");
+        }
+        const auto status = edit.operation.substr(8);
+        if (status != "todo" && status != "doing" && status != "done") {
+            throw std::runtime_error("Invalid Kanban column");
+        }
+        metadata["tasks"].push_back({{"id", edit.taskId}, {"status", status}, {"note", ""}, {"reviewed", false}});
+        const auto eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+        std::string json;
+        for (const char ch : metadata.dump(2)) {
+            if (ch == '\n') {
+                json += eol;
+            }
+            else {
+                json += ch;
+            }
+        }
+        auto source = state.source;
+        source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, json + eol);
+        // Task headings and metadata are written in the same edit.
+        const auto section = "## " + *title + eol + "<!-- foluma-task:" + edit.taskId + " -->" + eol;
+        if (!source.ends_with('\n') && !p.tasks.empty()) {
+            const auto offset = source.size() - (state.source.size() - p.tasks.front().headingBegin);
+            source.insert(offset, section + eol);
+        }
+        else {
+            if (!source.ends_with('\n')) {
+                source += eol;
+            }
+            source += section;
+        }
+        const auto candidate = planCodec()->parse(source);
+        const auto &updated = plan(candidate);
+        const auto created = std::ranges::find(updated.tasks, edit.taskId, &Task::id);
+        if (updated.tasks.size() != p.tasks.size() + 1 || created == updated.tasks.end() || created->title != *title) {
+            throw std::runtime_error("Title cannot change document structure");
+        }
+        return source;
+    }
+    if (edits.size() == 1 && edits.front().operation == "removeTask") {
+        const auto &edit = edits.front();
+        const auto victim = std::ranges::find(p.tasks, edit.taskId, &Task::id);
+        if (edit.documentId != state.documentId || victim == p.tasks.end()) {
+            throw std::runtime_error("Unknown task: " + edit.taskId);
+        }
+        auto &tasks = metadata["tasks"];
+        for (auto it = tasks.begin(); it != tasks.end();) {
+            if ((*it)["id"] == edit.taskId) {
+                it = tasks.erase(it);
+                continue;
+            }
+            // Other tasks must not keep a dependency on the removed one.
+            if (it->contains("dependsOn")) {
+                auto &dependencies = (*it)["dependsOn"];
+                dependencies.erase(std::remove(dependencies.begin(), dependencies.end(), edit.taskId),
+                                   dependencies.end());
+            }
+            ++it;
+        }
+        const auto eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+        std::string json;
+        for (const char ch : metadata.dump(2)) {
+            if (ch == '\n') {
+                json += eol;
+            }
+            else {
+                json += ch;
+            }
+        }
+        // Replace the later range first so the earlier offsets stay valid.
+        auto source = state.source;
+        const auto replaceBody = [&] { source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, json + eol); };
+        const auto removeSection = [&] {
+            source.erase(victim->headingBegin, victim->descriptionEnd - victim->headingBegin);
+        };
+        if (victim->headingBegin > p.bodyBegin) {
+            removeSection();
+            replaceBody();
+        }
+        else {
+            replaceBody();
+            removeSection();
+        }
+        const auto candidate = planCodec()->parse(source);
+        const auto &updated = plan(candidate);
+        if (updated.tasks.size() + 1 != p.tasks.size() ||
+            std::ranges::find(updated.tasks, edit.taskId, &Task::id) != updated.tasks.end()) {
+            throw std::runtime_error("Removing a task cannot change other tasks");
+        }
+        return source;
+    }
     std::map<std::string, std::string> descriptions;
     for (const auto &edit : edits) {
         if (edit.documentId != state.documentId) {
@@ -343,11 +513,24 @@ PlanLayout layoutPlan(const PlanModel &p)
     }
     return result;
 }
-std::shared_ptr<const Codec> planCodec()
+std::vector<ViewBlockSpec> PlanPlugin::viewBlocks() const
+{
+    return {{"kanban", 1, "{{kanban source=\"main\"}}\n{{/kanban}}"},
+            {"plan-map", 1, "{{plan-map source=\"main\"}}\n{{/plan-map}}"}};
+}
+bool PlanPlugin::acceptsViewSource(std::string_view source, const State &state, bool inTask) const
+{
+    return !inTask && source == state.blockId;
+}
+Registry builtInPlugins()
 {
     Registry r;
     r.add(std::make_shared<PlanPlugin>());
-    return std::make_shared<MarkdownCodec>(std::move(r));
+    return r;
+}
+std::shared_ptr<const Codec> planCodec()
+{
+    return std::make_shared<MarkdownCodec>(builtInPlugins());
 }
 const PlanModel &plan(const State &state)
 {
