@@ -1,5 +1,6 @@
 #pragma once
 
+#include "document_blocks.hpp"
 #include <QAbstractListModel>
 #include <QSortFilterProxyModel>
 #include <QVariantMap>
@@ -28,6 +29,7 @@ class PlanListModel final : public QAbstractListModel
     Q_PROPERTY(QAbstractItemModel *todo READ todo CONSTANT)
     Q_PROPERTY(QAbstractItemModel *doing READ doing CONSTANT)
     Q_PROPERTY(QAbstractItemModel *done READ done CONSTANT)
+    Q_PROPERTY(foluma::quick::DocumentBlocks *blocks READ blocks CONSTANT)
 public:
     enum Role
     {
@@ -43,7 +45,8 @@ public:
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &, int) const override;
     QHash<int, QByteArray> roleNames() const override;
-    bool editable() const { return session_->editable(); }
+    // True when the document is an editable plan; plain Markdown edits go through blocks().
+    bool editable() const { return session_->editable() && session_->state().type == "foluma.plan"; }
     bool dirty() const { return session_->dirty(); }
     bool canUndo() const { return session_->canUndo(); }
     bool canRedo() const { return session_->canRedo(); }
@@ -55,6 +58,7 @@ public:
     QAbstractItemModel *todo() { return &todo_; }
     QAbstractItemModel *doing() { return &doing_; }
     QAbstractItemModel *done() { return &done_; }
+    DocumentBlocks *blocks() { return &blocks_; }
     // A direct command must retain the Session if a signal deletes this model.
     std::shared_ptr<Session> session() const { return session_; }
     bool qanavaAvailable() const
@@ -88,11 +92,13 @@ signals:
     void errorOccurred(const QString &message);
 
 private:
+    friend class DocumentBlocks;
     bool submit(const std::vector<Edit> &, qulonglong);
     std::shared_ptr<Session> session_;
     std::size_t observer_ = 0;
     std::map<QString, QString> drafts_;
     int draftRevision_ = 0;
     QSortFilterProxyModel todo_, doing_, done_;
+    DocumentBlocks blocks_{*this};
 };
 } // namespace foluma::quick

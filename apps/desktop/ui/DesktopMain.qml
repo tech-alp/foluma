@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import QtCore
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Material3.Theme
@@ -12,18 +13,27 @@ SK.ApplicationWindow {
     property QtObject windowKitAgent: null
     property bool windowKitActive: false
     readonly property bool showCustomWindowControls: windowKitActive && Qt.platform.os !== "osx"
+    // Content starts below the custom window controls; the title band covers this gap plus one 48 px row.
+    readonly property int chromeTop: showCustomWindowControls ? 40 : 8
     readonly property int navWidth: Math.max(198, Math.min(250, Math.round(width * 0.175)))
     readonly property string fileName: controller.path.split("/").pop() || qsTr("No file open")
     readonly property bool hasConversation: controller.review.hasDrafts || controller.review.messages.length > 0
     property bool showNavigation: true
     property bool showConversation: true
+    property bool darkTheme: true
+    property int textOffset: 0
     property bool allowClose: false
     property string pendingAction
     property url pendingUrl
     // Keep the shell and every StyleKit control on the same generated palette.
     readonly property color brandSeed: "#a7e9c8"
     readonly property Material3Style materialStyle: Material3Style {
-        themeName: "Dark"
+        themeName: window.darkTheme ? "Dark" : "Light"
+        lightTokens: Material3Theme {
+            dynamicColors: true
+            seedColor: window.brandSeed
+            scheme: MaterialColorScheme.TonalSpot
+        }
         darkTokens: Material3Theme {
             dark: true
             dynamicColors: true
@@ -53,7 +63,7 @@ SK.ApplicationWindow {
     }
     function continueAction(saveFirst: bool): void {
         confirm.close();
-        if (saveFirst && !controller.save())
+        if (saveFirst && (!document.commitActiveEdit() || !controller.save()))
             return;
         if (pendingAction === "close") {
             allowClose = true;
@@ -70,6 +80,17 @@ SK.ApplicationWindow {
             requestAction("close", "");
         }
     }
+    Settings {
+        category: "appearance"
+        property alias darkTheme: window.darkTheme
+        property alias textOffset: window.textOffset
+        property alias showConversation: window.showConversation
+    }
+    DesktopSettings {
+        id: settingsPopup
+        theme: materialStyle.tokens
+        target: window
+    }
     Shortcut {
         sequences: [StandardKey.Open]
         onActivated: openDialog.open()
@@ -77,7 +98,10 @@ SK.ApplicationWindow {
     Shortcut {
         sequences: [StandardKey.Save]
         enabled: !!window.controller.path
-        onActivated: window.controller.save()
+        onActivated: {
+            if (document.commitActiveEdit())
+                window.controller.save();
+        }
     }
     Shortcut {
         sequences: [StandardKey.SaveAs]
@@ -109,16 +133,49 @@ SK.ApplicationWindow {
     Component.onCompleted: {
         if (windowKitAgent) {
             windowKitActive = windowKitAgent.setup(window);
-            if (windowKitActive)
-                windowKitAgent.setTitleBar(desktopHeader.dragRegion);
-            else
+            if (windowKitActive) {
+                windowKitAgent.setTitleBar(titleBand);
+                // QWindowKit hit-tests by geometry, so every control inside the band must opt out of dragging.
+                const controls = [desktopHeader.toggleButton, conversation.titleControl];
+                for (let i = 0; i < document.titleControls.length; ++i)
+                    controls.push(document.titleControls[i]);
+                for (const control of controls)
+                    windowKitAgent.setHitTestVisible(control, true);
+            } else {
                 console.warn("QWindowKit window setup failed; using the native title bar.");
+            }
         }
         window.show();
     }
+    // Full-width draggable title band behind the sidebar toggle, document toolbar and conversation header.
+    Item {
+        id: titleBand
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: window.chromeTop + 48
+        Item {
+            // main.cpp centres the macOS traffic lights here; the API is not invokable from QML.
+            objectName: "trafficLights"
+            x: 10
+            y: window.chromeTop
+            width: 58
+            height: 48
+        }
+        // Fallback when QWindowKit is off: Qt's expanded client area still needs a move handle.
+        DragHandler {
+            enabled: !window.windowKitActive
+            target: null
+            onActiveChanged: if (active)
+                window.startSystemMove()
+        }
+        TapHandler {
+            enabled: !window.windowKitActive
+            onDoubleTapped: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
+        }
+    }
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: window.showCustomWindowControls ? 40 : 8
+        anchors.topMargin: window.chromeTop
         spacing: 0
         RowLayout {
             visible: !!window.controller.error
@@ -152,13 +209,14 @@ SK.ApplicationWindow {
                 theme: materialStyle.tokens
                 visible: window.showNavigation
                 Layout.preferredWidth: window.navWidth - 8
-                Layout.topMargin: desktopHeader.height - 11
+                Layout.topMargin: desktopHeader.height - 3
                 Layout.fillHeight: true
                 controller: window.controller
                 fileName: window.fileName
                 activeTask: document.activeTask
                 onNavigate: taskId => document.navigate(taskId)
                 onOpenRequested: openDialog.open()
+                onSettingsRequested: button => settingsPopup.openAt(button)
             }
             DesktopDocument {
                 id: document
@@ -168,6 +226,8 @@ SK.ApplicationWindow {
                 Layout.fillHeight: true
                 controller: window.controller
                 fileName: window.fileName
+                textOffset: window.textOffset
+                leadingInset: window.showNavigation ? 0 : desktopHeader.width - 8
                 onOpenRequested: openDialog.open()
                 onSaveAsRequested: saveDialog.open()
                 onReloadRequested: window.requestAction("reload", "")
@@ -200,9 +260,8 @@ SK.ApplicationWindow {
     }
     DesktopHeader {
         id: desktopHeader
-        windowKitActive: window.windowKitActive
         nativeMacControls: Qt.platform.os === "osx"
-        anchors.top: parent.top
+        y: window.chromeTop
         anchors.left: parent.left
         width: window.showNavigation ? window.navWidth : 148
         z: 2
@@ -252,7 +311,10 @@ SK.ApplicationWindow {
         title: qsTr("Save as a new file")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "md"
-        onAccepted: window.controller.saveAs(selectedFile)
+        onAccepted: {
+            if (document.commitActiveEdit())
+                window.controller.saveAs(selectedFile);
+        }
     }
     SK.Dialog {
         id: confirm

@@ -1,4 +1,5 @@
 #include <foluma/session.hpp>
+#include <algorithm>
 #include <limits>
 
 namespace foluma
@@ -43,6 +44,8 @@ Result Session::execute(const std::vector<Edit> &edits, std::uint64_t expected)
         if (candidate.source == state_.source) {
             return {};
         }
+        // Ids never repeat in a session, also after undo, so a note cannot move to a newer block.
+        nextBlockId_ = carryBlockIds(state_, candidate, std::max(nextBlockId_, state_.nextBlockId));
         // All allocations and validation precede the commit, including redo truncation.
         auto nextHistory =
             std::vector<Change>(history_.begin(), history_.begin() + static_cast<std::ptrdiff_t>(cursor_));

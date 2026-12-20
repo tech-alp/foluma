@@ -7,8 +7,5 @@ foluma_enable_warnings(foluma_markdown_render)
 add_library(foluma_markdown STATIC src/markdown.cpp)
 add_library(Foluma::Markdown ALIAS foluma_markdown)
 target_include_directories(foluma_markdown PUBLIC include)
-target_link_libraries(
-    foluma_markdown
-    PUBLIC foluma_core foluma_markdown_render
-    PRIVATE libcmark-gfm_static nlohmann_json::nlohmann_json)
+target_link_libraries(foluma_markdown PUBLIC foluma_core foluma_markdown_render PRIVATE libcmark-gfm_static nlohmann_json::nlohmann_json)
 foluma_enable_warnings(foluma_markdown)

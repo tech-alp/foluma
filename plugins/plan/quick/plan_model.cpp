@@ -18,6 +18,7 @@ PlanListModel::PlanListModel(std::shared_ptr<Session> session, QObject *parent) 
     }
     observer_ = session_->subscribe([this] {
         QPointer<PlanListModel> guard(this);
+        blocks_.sync();
         if (rowCount() > 0) {
             emit dataChanged(index(0), index(rowCount() - 1));
         }
@@ -32,7 +33,7 @@ PlanListModel::~PlanListModel()
 }
 int PlanListModel::rowCount(const QModelIndex &parent) const
 {
-    return parent.isValid() || !session_->editable() ? 0 : static_cast<int>(plan(session_->state()).tasks.size());
+    return parent.isValid() || !editable() ? 0 : static_cast<int>(plan(session_->state()).tasks.size());
 }
 QVariant PlanListModel::data(const QModelIndex &index, int role) const
 {

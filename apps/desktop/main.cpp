@@ -49,13 +49,20 @@ int main(int argc, char **argv)
         return 1;
     }
 #ifdef FOLUMA_WITH_QWINDOWKIT
-    const auto *window = engine.rootObjects().first();
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (agent && window->property("windowKitActive").toBool()) {
         const auto registerButton = [&](QWK::WindowAgentBase::SystemButton role, const QString &name) {
             if (auto *button = window->findChild<QQuickItem *>(name)) {
                 agent->setSystemButton(role, button);
             }
         };
+#ifdef Q_OS_MACOS
+        // AppKit lays the traffic lights out again on the first frame, so apply the area after it.
+        if (auto *area = window->findChild<QQuickItem *>(QStringLiteral("trafficLights"))) {
+            QObject::connect(window, &QQuickWindow::frameSwapped, agent, [agent, area] { agent->setSystemButtonArea(area); },
+                             Qt::SingleShotConnection);
+        }
+#endif
         if (platform != "cocoa") {
             registerButton(QWK::WindowAgentBase::Minimize, QStringLiteral("windowMinimize"));
             registerButton(QWK::WindowAgentBase::Maximize, QStringLiteral("windowMaximize"));

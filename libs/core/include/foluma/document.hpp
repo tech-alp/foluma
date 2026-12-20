@@ -13,11 +13,24 @@ struct Model
 {
     virtual ~Model() = default;
 };
+// One top-level Markdown block. Its id lives only for the session; the file never stores it.
+struct Block
+{
+    std::string id, type, taskId;
+    int level = 0;
+    // [begin, end) is the editable text; [end, tail) holds hidden lines that belong to it (task marker).
+    std::size_t begin = 0, end = 0, tail = 0;
+};
 struct State
 {
     std::string source, documentId, blockId, type;
     std::shared_ptr<const Model> model;
+    std::vector<Block> blocks;
+    std::uint64_t nextBlockId = 1;
 };
+// Gives blocks in `after` the ids of matching blocks in `before`; unmatched blocks get new ids
+// starting at `next`. Returns the next unused id number.
+std::uint64_t carryBlockIds(const State &before, State &after, std::uint64_t next);
 struct Edit
 {
     std::string documentId, taskId, operation;

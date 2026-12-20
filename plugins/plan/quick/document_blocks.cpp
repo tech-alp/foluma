@@ -1,0 +1,217 @@
+#include "document_blocks.hpp"
+#include "plan_model.hpp"
+#include <QRegularExpression>
+#include <algorithm>
+
+namespace foluma::quick
+{
+namespace
+{
+// The list marker and box of a checklist item, e.g. "- [x] ".
+const QRegularExpression checkMarker(R"(^ {0,3}[-*+][ \t]+\[([ xX])\][ \t]?)");
+} // namespace
+DocumentBlocks::DocumentBlocks(PlanListModel &owner) : QAbstractListModel(&owner), owner_(owner)
+{
+    sync();
+}
+int DocumentBlocks::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(rows_.size());
+}
+QString DocumentBlocks::content(const Row &row)
+{
+    if (row.block.type == "check") {
+        return QString(row.text).remove(checkMarker);
+    }
+    if (row.block.type != "heading" && row.block.type != "task") {
+        return row.text;
+    }
+    static const QRegularExpression atx(R"(^ {0,3}#{1,6}(?:[ \t]+|$)|[ \t]+#+[ \t]*$|[ \t]+$)");
+    return QString(row.text).remove(atx);
+}
+QVariant DocumentBlocks::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() < 0 || index.row() >= rowCount()) {
+        return {};
+    }
+    const auto &row = rows_[static_cast<std::size_t>(index.row())];
+    switch (role) {
+    case Id:
+        return QString::fromStdString(row.block.id);
+    case Type:
+        return QString::fromStdString(row.block.type);
+    case Level:
+        return row.block.level;
+    case Text:
+        return row.text;
+    case Content:
+        return content(row);
+    case TaskId:
+        return QString::fromStdString(row.block.taskId);
+    case Checked:
+        return row.block.type == "check" && checkMarker.match(row.text).captured(1).compare(u"x", Qt::CaseInsensitive) == 0;
+    default:
+        return {};
+    }
+}
+QHash<int, QByteArray> DocumentBlocks::roleNames() const
+{
+    return {{Id, "blockId"},   {Type, "blockType"},   {Level, "level"},
+            {Text, "markdown"}, {Content, "content"}, {TaskId, "taskId"},
+            {Checked, "checked"}};
+}
+bool DocumentBlocks::editable() const
+{
+    return owner_.session()->editable();
+}
+std::vector<DocumentBlocks::Row> DocumentBlocks::current() const
+{
+    std::vector<Row> result;
+    const auto &state = owner_.session()->state();
+    if (!owner_.session()->editable()) {
+        return result;
+    }
+    for (const auto &block : state.blocks) {
+        result.push_back({block, QString::fromUtf8(state.source.substr(block.begin, block.end - block.begin))});
+    }
+    return result;
+}
+void DocumentBlocks::sync()
+{
+    auto next = current();
+    const auto has = [](const std::vector<Row> &rows, const std::string &id) {
+        return std::ranges::find(rows, id, [](const Row &r) { return r.block.id; }) != rows.end();
+    };
+    for (auto i = static_cast<int>(rows_.size()) - 1; i >= 0; --i) {
+        if (!has(next, rows_[static_cast<std::size_t>(i)].block.id)) {
+            beginRemoveRows({}, i, i);
+            rows_.erase(rows_.begin() + i);
+            endRemoveRows();
+        }
+    }
+    for (std::size_t i = 0; i < next.size(); ++i) {
+        const auto row = static_cast<int>(i);
+        const auto found = std::find_if(rows_.begin() + static_cast<std::ptrdiff_t>(std::min(i, rows_.size())),
+                                        rows_.end(), [&](const Row &r) { return r.block.id == next[i].block.id; });
+        if (found == rows_.end()) {
+            beginInsertRows({}, row, row);
+            rows_.insert(rows_.begin() + row, next[i]);
+            endInsertRows();
+            continue;
+        }
+        if (const auto from = static_cast<int>(found - rows_.begin()); from != row) {
+            beginMoveRows({}, from, from, {}, row);
+            auto moved = std::move(rows_[static_cast<std::size_t>(from)]);
+            rows_.erase(rows_.begin() + from);
+            rows_.insert(rows_.begin() + row, std::move(moved));
+            endMoveRows();
+        }
+        auto &existing = rows_[i];
+        const bool changed = existing.text != next[i].text || existing.block.type != next[i].block.type ||
+                             existing.block.level != next[i].block.level ||
+                             existing.block.taskId != next[i].block.taskId;
+        existing = std::move(next[i]);
+        if (changed) {
+            emit dataChanged(index(row), index(row));
+        }
+    }
+    if (editable_ != editable()) {
+        editable_ = editable();
+        emit editableChanged();
+    }
+}
+int DocumentBlocks::indexOf(const QString &id) const
+{
+    const auto key = id.toStdString();
+    const auto it = std::ranges::find(rows_, key, [](const Row &r) { return r.block.id; });
+    return it == rows_.end() ? -1 : static_cast<int>(it - rows_.begin());
+}
+QString DocumentBlocks::idAt(int row) const
+{
+    return row >= 0 && row < rowCount() ? QString::fromStdString(rows_[static_cast<std::size_t>(row)].block.id)
+                                        : QString{};
+}
+QVariantMap DocumentBlocks::block(const QString &id) const
+{
+    const auto row = indexOf(id);
+    if (row < 0) {
+        return {};
+    }
+    QVariantMap result;
+    const auto names = roleNames();
+    for (auto it = names.begin(); it != names.end(); ++it) {
+        result.insert(QString::fromUtf8(it.value()), data(index(row), it.key()));
+    }
+    return result;
+}
+bool DocumentBlocks::submit(const char *operation, const QString &id, const QString &value, qulonglong expected)
+{
+    return owner_.submit({{owner_.session()->state().documentId, id.toStdString(), operation, value.toStdString()}},
+                         expected);
+}
+bool DocumentBlocks::setContent(const QString &id, const QString &text, qulonglong expected)
+{
+    const auto row = indexOf(id);
+    if (row < 0) {
+        return false;
+    }
+    const auto &target = rows_[static_cast<std::size_t>(row)];
+    auto markdown = text;
+    if (target.block.type == "heading" || target.block.type == "task") {
+        // A heading stays one line; its level comes from the block, not from the editor.
+        markdown = QString(target.block.level, u'#') + u' ' + text.simplified();
+    }
+    else if (target.block.type == "check") {
+        markdown = checkMarker.match(target.text).captured(0) + text;
+    }
+    return markdown == target.text || submit("block.text", id, markdown, expected);
+}
+QString DocumentBlocks::insertAfter(const QString &id, const QString &markdown, qulonglong expected)
+{
+    const auto row = id.isEmpty() ? rowCount() - 1 : indexOf(id);
+    if ((!id.isEmpty() && row < 0) || !submit("block.insertAfter", id, markdown, expected)) {
+        return {};
+    }
+    // Ids carry over, so the new block sits right after the target (or last when appending).
+    return idAt(row + 1);
+}
+bool DocumentBlocks::replaceRange(const QString &first, const QString &markdown, const QStringList &removed,
+                                  qulonglong expected)
+{
+    const auto documentId = owner_.session()->state().documentId;
+    std::vector<Edit> edits;
+    if (markdown.trimmed().isEmpty()) {
+        edits.push_back({documentId, first.toStdString(), "block.remove", std::string()});
+    }
+    else {
+        edits.push_back({documentId, first.toStdString(), "block.text", markdown.toStdString()});
+    }
+    for (const auto &id : removed) {
+        edits.push_back({documentId, id.toStdString(), "block.remove", std::string()});
+    }
+    return owner_.submit(edits, expected);
+}
+bool DocumentBlocks::setChecked(const QString &id, bool checked, qulonglong expected)
+{
+    const auto row = indexOf(id);
+    if (row < 0 || rows_[static_cast<std::size_t>(row)].block.type != "check") {
+        return false;
+    }
+    auto markdown = rows_[static_cast<std::size_t>(row)].text;
+    const auto box = checkMarker.match(markdown).capturedStart(1);
+    markdown[box] = checked ? u'x' : u' ';
+    return submit("block.text", id, markdown, expected);
+}
+bool DocumentBlocks::move(const QString &id, const QString &target, qulonglong expected)
+{
+    return submit("block.move", id, target, expected);
+}
+bool DocumentBlocks::remove(const QStringList &ids, qulonglong expected)
+{
+    std::vector<Edit> edits;
+    for (const auto &id : ids) {
+        edits.push_back({owner_.session()->state().documentId, id.toStdString(), "block.remove", std::string()});
+    }
+    return !edits.empty() && owner_.submit(edits, expected);
+}
+} // namespace foluma::quick

@@ -14,6 +14,7 @@ Rectangle {
     required property Material3Theme theme
     signal navigate(string taskId)
     signal openRequested
+    signal settingsRequested(Item button)
     color: "transparent"
 
     component OutlineItem: SK.ItemDelegate {
@@ -152,12 +153,28 @@ Rectangle {
                 }
             }
         }
-        Text {
+        RowLayout {
+            Layout.fillWidth: true
             Layout.leftMargin: 3
             Layout.topMargin: 8
-            text: qsTr("Local workspace")
-            color: nav.theme.surfaceVariantForeground
-            font: nav.theme.labelMedium
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Local workspace")
+                color: nav.theme.surfaceVariantForeground
+                font: nav.theme.labelMedium
+            }
+            SK.Button {
+                id: settingsButton
+                objectName: "openSettings"
+                icon.name: "material:settings"
+                display: SK.Button.IconOnly
+                SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+                contentItem: Material3ButtonContent {
+                    control: settingsButton
+                }
+                Accessible.name: qsTr("Settings")
+                onClicked: nav.settingsRequested(settingsButton)
+            }
         }
     }
 }

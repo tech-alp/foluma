@@ -112,16 +112,24 @@ TEST_CASE("saved snapshots do not clear newer edits and undo restores cleanlines
     s.markSaved(s.snapshot());
     CHECK_FALSE(s.dirty());
 }
-TEST_CASE("invalid and plain Markdown remain visible and uneditable")
+TEST_CASE("invalid Markdown remains visible and uneditable")
 {
-    for (auto source : {std::string("# Plain Markdown\n"), std::string("```foluma\n{broken}\n```\n")}) {
-        Session s(planCodec(), source);
-        CHECK(s.state().source == source);
-        CHECK_FALSE(s.editable());
-        CHECK_FALSE(s.diagnostic().empty());
-        CHECK_FALSE(s.execute({edit("status", std::string("done"))}, 0));
-        CHECK_FALSE(s.dirty());
-    }
+    const std::string source = "```foluma\n{broken}\n```\n";
+    Session s(planCodec(), source);
+    CHECK(s.state().source == source);
+    CHECK_FALSE(s.editable());
+    CHECK_FALSE(s.diagnostic().empty());
+    CHECK_FALSE(s.execute({edit("status", std::string("done"))}, 0));
+    CHECK_FALSE(s.dirty());
+}
+TEST_CASE("plain Markdown is editable by block but rejects plan commands")
+{
+    const std::string source = "# Plain Markdown\n";
+    Session s(planCodec(), source);
+    CHECK(s.editable());
+    CHECK(s.state().type == "markdown");
+    CHECK_FALSE(s.execute({edit("status", std::string("done"))}, 0));
+    CHECK_FALSE(s.dirty());
 }
 TEST_CASE("CRLF BOM and unchanged surrounding bytes survive a command")
 {

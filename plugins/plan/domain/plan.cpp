@@ -82,7 +82,7 @@ State PlanPlugin::decode(const Input &input) const
         p->tasks.push_back(std::move(task));
     }
     layoutPlan(*p);
-    return {input.source, json["documentId"], json["blockId"], type(), p};
+    return {input.source, json["documentId"], json["blockId"], type(), p, {}};
 }
 std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
 {

@@ -168,7 +168,11 @@ bool ReviewController::validAnchor(const QVariantMap &anchor)
     const auto start = anchor.value("start").toInt(&validStart);
     const auto end = anchor.value("end").toInt(&validEnd);
     if (anchor.value("revision").toString() != QString::number(model_->revision()) ||
-        (!taskId.isEmpty() && model_->indexOfTask(taskId) < 0) || !validStart || !validEnd || start < 0 ||
+        (!taskId.isEmpty() && model_->indexOfTask(taskId) < 0) ||
+        (anchor.contains("blockId") && model_->blocks()->indexOf(anchor.value("blockId").toString()) < 0) ||
+        (!anchor.value("endBlockId").toString().isEmpty() &&
+         model_->blocks()->indexOf(anchor.value("endBlockId").toString()) < 0) ||
+        !validStart || !validEnd || start < 0 ||
         end <= start || end - start != quote.size() || quote.trimmed().isEmpty() || !quote.isValidUtf16() ||
         quote.contains(QChar::Null)) {
         return failConversation(tr("Select a current passage in the document."));

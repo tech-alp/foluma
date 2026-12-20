@@ -9,31 +9,29 @@ import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Icons.Material
 
+// Window chrome for the document: toolbar, notes and Qavsi visuals. The Plan plugin's
+// DocumentView renders and edits the blocks.
 Item {
     id: doc
     required property ViewerController controller
     required property Material3Theme theme
     required property string fileName
     required property bool conversationOpen
-    property string editingTask
-    property double editRevision
-    property string editBuffer
-    property int editPosition
-    property int editSelectionEnd
-    property Item currentEditor
-    property string dragTask
-    property point dragPoint
-    property string dragTitle
-    property int dragRow: -1
-    property double dragRevision
-    property string activeTask
-    property Passage selection
-    property Item plainPassage
+    readonly property Plan.DocumentBlocks blocks: controller.model.blocks
+    readonly property bool isPlan: controller.model.editable
+    readonly property string activeTask: page.activeBlockId ? (blocks.block(page.activeBlockId).taskId || "") : ""
+    readonly property var activeBlock: ({
+            blockId: page.activeBlockId
+        })
     property var revealedAnchor: null
-    property var activeBlock: ({})
-    readonly property string revision: String(controller.model.revision)
+    // Block that the + menu inserts after; empty appends at the end.
+    property string insertTarget
     readonly property int pad: width >= 620 ? 43 : 25
-    readonly property int bodySize: width >= 570 ? 18 : 16
+    // User text size step from settings, added to the responsive base size.
+    property int textOffset: 0
+    // Space the window keeps free for the traffic lights and sidebar toggle when the sidebar is hidden.
+    property int leadingInset: 0
+    readonly property int bodySize: (width >= 570 ? 18 : 16) + textOffset
     Rectangle {
         anchors.fill: parent
         color: doc.theme.surfaceContainer
@@ -46,268 +44,61 @@ Item {
     signal noteRequested(var anchor)
     signal noteQueued
 
-    function clearSelection(): void {
-        if (selection)
-            selection.deselect();
-        selection = null;
-        revealedAnchor = null;
-        activeBlock = ({});
-    }
     function navigate(taskId: string): void {
-        clearSelection();
-        activeTask = taskId;
-        const row = controller.model.indexOfTask(taskId);
-        if (row >= 0)
-            page.positionViewAtIndex(row, ListView.Contain);
+        page.clearSelection();
+        revealedAnchor = null;
+        if (taskId)
+            page.showTask(taskId);
         else
             page.positionViewAtBeginning();
     }
     function revealQuote(anchor: var): void {
-        clearSelection();
-        if (!anchor.taskId && anchor.revision !== revision)
-            return;
-        if (anchor.taskId) {
-            const row = controller.model.indexOfTask(anchor.taskId);
-            if (row < 0)
-                return;
-            page.positionViewAtIndex(row, ListView.Contain);
-        }
-        Qt.callLater(() => showQuote(anchor));
-    }
-    function showQuote(anchor: var): void {
-        const section = anchor.taskId ? page.itemAtIndex(controller.model.indexOfTask(anchor.taskId)) : null;
-        const view = anchor.taskId ? (section && section.passage ? section.passage.textPassage : null) : plainPassage;
-        if (!view || view.taskId !== anchor.taskId || anchor.start < 0 || anchor.end > view.length || anchor.start >= anchor.end || view.getText(anchor.start, anchor.end) !== anchor.quote)
-            return;
-        view.select(anchor.start, anchor.end);
         revealedAnchor = anchor;
-        const mark = view.positionToRectangle(anchor.start);
-        page.scrollTo(view.mapToItem(page.contentItem, mark.x, mark.y).y - 64);
+        page.revealAnchor(anchor);
     }
-    function editTask(taskId: string, description: string, renderedPrefix: string, selected: string): void {
-        clearSelection();
-        editRevision = controller.model.revision;
-        editBuffer = description;
-        // Rich text has different indices from Markdown. Only reuse a prefix
-        // if its exact position in the source is unambiguous.
-        const snippet = renderedPrefix + selected;
-        const prefix = snippet.replace(/\u2029/g, "\n").replace(/^\s+/, "");
-        const first = prefix ? description.indexOf(prefix) : -1;
-        const unique = first >= 0 && description.indexOf(prefix, first + 1) < 0;
-        const start = description.length - description.replace(/^\s+/, "").length;
-        const leading = snippet.length - snippet.replace(/^\s+/, "").length;
-        editPosition = unique ? first + Math.max(0, renderedPrefix.length - leading) : start;
-        editSelectionEnd = unique ? first + prefix.length : editPosition;
-        editingTask = taskId;
-    }
-    function ensureEditor(): bool {
-        if (currentEditor)
-            return editingTask === activeTask;
-        const row = controller.model.indexOfTask(activeTask);
-        const section = page.itemAtIndex(row);
-        if (!section)
-            return false;
-        const view = section.passage ? section.passage.textPassage : null;
-        const position = view ? (view.selectedText.length ? view.selectionStart : view.cursorPosition) : 0;
-        editTask(section.taskId, section.description, view ? view.getText(0, position) : "", view ? view.selectedText : "");
-        return true;
-    }
-    function insertFromToolbar(markdown: string): void {
-        if (ensureEditor())
-            Qt.callLater(() => doc.insertBlock(markdown));
-    }
-    function wrapSelection(marker: string): void {
-        if (!currentEditor) {
-            if (ensureEditor())
-                Qt.callLater(() => doc.applySelectionFormat(marker));
-        } else {
-            applySelectionFormat(marker);
-        }
-    }
-    function applySelectionFormat(marker: string): void {
-        if (!currentEditor || !currentEditor.selectedText.length)
-            return;
-        const a = currentEditor.selectionStart;
-        const b = currentEditor.selectionEnd;
-        const value = currentEditor.selectedText;
-        currentEditor.remove(a, b);
-        currentEditor.insert(a, marker + value + marker);
-        currentEditor.select(a + marker.length, b + marker.length);
-        currentEditor.forceActiveFocus();
-    }
-    function commitEdit(): void {
-        if (editingTask && controller.model.setDescription(editingTask, editBuffer, editRevision))
-            editingTask = "";
-    }
-    function insertBlock(markdown: string): void {
-        if (!currentEditor)
-            return;
-        const cursor = currentEditor.cursorPosition;
-        const at = editBuffer.indexOf("\n", cursor);
-        const pos = at < 0 ? editBuffer.length : at + 1;
-        const before = editBuffer.slice(0, pos);
-        const gap = !before.length || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-        currentEditor.insert(pos, gap + markdown + "\n\n");
-        currentEditor.select(pos + gap.length, pos + gap.length + markdown.length);
-        currentEditor.forceActiveFocus();
-    }
-    function moveDraggedTask(): void {
-        if (!dragTask)
-            return;
-        const from = controller.model.indexOfTask(dragTask);
-        const to = dragRow;
-        const source = dragTask;
-        dragTask = "";
-        dragRow = -1;
-        if (from >= 0 && to >= 0 && from !== to && controller.model.moveTask(source, controller.model.idAt(to), dragRevision))
-            navigate(source);
+    function commitActiveEdit(): bool {
+        return page.commitActiveEdit();
     }
     function requestNote(): void {
-        if (!selection)
+        const anchor = page.selection;
+        if (!anchor.quote || !anchor.quote.trim())
             return;
-        const start = selection.selectionStart;
-        const end = selection.selectionEnd;
-        const quote = selection.getText(start, end);
-        if (quote.trim())
-            noteRequested({
-                taskId: selection.taskId,
-                revision,
-                start,
-                end,
-                quote
-            });
+        noteRequested(anchor);
     }
-    function blockAt(passage: Passage, pos: int): var {
-        if (pos < 0 || !passage.length)
-            return ({});
-        const all = passage.getText(0, passage.length).replace(/\u2029/g, "\n");
-        const cursor = Math.min(pos, all.length - 1);
-        const start = cursor ? all.lastIndexOf("\n", cursor - 1) + 1 : 0;
-        const end = all.indexOf("\n", cursor);
-        return {
-            taskId: passage.taskId,
-            revision,
-            start,
-            end: end < 0 ? all.length : end
-        };
+    function insertBlock(markdown: string): void {
+        page.insertAfter(insertTarget, markdown);
     }
-    function annotate(passage: Passage, point: point): void {
-        const pos = passage.positionAt(point.x, point.y);
-        const all = passage.getText(0, passage.length).replace(/\u2029/g, "\n");
-        if (pos < 0 || !all.length)
-            return;
-        const cursor = Math.min(pos, all.length - 1);
-        const useSelection = passage.selectedText.trim() && pos >= passage.selectionStart && pos <= passage.selectionEnd;
-        const from = useSelection ? passage.selectionStart : (cursor ? all.lastIndexOf("\n", cursor - 1) + 1 : 0);
-        const next = all.indexOf("\n", cursor);
-        const to = useSelection ? passage.selectionEnd : (next < 0 ? all.length : next);
-        const quote = passage.getText(from, to);
-        if (!quote.trim())
-            return;
-        passage.select(from, to);
-        activeBlock = blockAt(passage, pos);
-        const mark = passage.positionToRectangle(to);
-        const endPoint = passage.mapToItem(doc, mark.x, mark.y + mark.height);
-        annotation.showAt({
-            taskId: passage.taskId,
-            revision,
-            start: from,
-            end: to,
-            quote
-        }, passage.mapToItem(doc, point.x, point.y), endPoint.y);
+    function openInsertMenu(target: string, button: Item): void {
+        insertTarget = target;
+        insertMenu.popup(button, 0, button.height);
     }
-    onRevisionChanged: {
-        annotation.close();
-        editingTask = "";
-        clearSelection();
+    function headingMarkdown(sub: bool): string {
+        // Plan sections use level 2, so plan headings start one level lower.
+        const level = (isPlan ? 3 : 2) + (sub ? 1 : 0);
+        return "#".repeat(level) + " " + (sub ? qsTr("Subheading") : qsTr("Heading"));
     }
     Connections {
         target: doc.controller
         function onModelChanged(): void {
             annotation.close();
-            doc.editingTask = "";
-            doc.navigate("");
+            doc.revealedAnchor = null;
+            page.cancelDrag();
+            page.clearSelection();
+            page.activeBlockId = "";
+            page.positionViewAtBeginning();
         }
     }
-    component Passage: Rich.MarkdownView {
-        id: passage
-        required property string taskId
-        objectName: taskId ? "planText_" + taskId : "planText"
-        font.pixelSize: doc.bodySize
-        font.letterSpacing: 0.18
-        color: doc.theme.surfaceForeground
-        linkColor: doc.theme.primary
-        codeBackground: doc.theme.surfaceContainerHigh
-        selectionColor: doc.theme.secondaryContainer
-        selectedTextColor: doc.theme.secondaryContainerForeground
-        persistentSelection: true
-        Rectangle {
-            readonly property bool selected: doc.activeBlock.revision === doc.revision && doc.activeBlock.taskId === passage.taskId && doc.activeBlock.start < doc.activeBlock.end && doc.activeBlock.end <= passage.length
-            readonly property rect first: selected ? passage.positionToRectangle(doc.activeBlock.start) : Qt.rect(0, 0, 0, 0)
-            readonly property rect last: selected ? passage.positionToRectangle(doc.activeBlock.end) : Qt.rect(0, 0, 0, 0)
-            visible: selected
-            z: -1
-            x: -8
-            y: first.y - 3
-            width: passage.width + 12
-            height: Math.max(0, Math.min(passage.height - y + 3, last.y + last.height - y + 3))
-            radius: 6
-            color: doc.theme.secondaryContainer
-        }
-        onSelectedTextChanged: {
-            if (selectedText.length) {
-                if (doc.selection !== passage)
-                    doc.clearSelection();
-                doc.activeTask = taskId;
-                doc.selection = passage;
-                doc.activeBlock = doc.blockAt(passage, selectionStart);
-            } else if (doc.selection === passage) {
-                doc.selection = null;
-            }
-        }
-        onEnsureVisibleRequested: area => {
-            if (doc.selection && doc.selection !== passage)
-                doc.clearSelection();
-            const top = mapToItem(page.contentItem, area.x, area.y).y;
-            if (top < page.contentY)
-                page.scrollTo(top - 8);
-            else if (top + area.height > page.contentY + page.height)
-                page.scrollTo(top + area.height - page.height + 8);
-        }
-        onLinkRequested: target => doc.controller.requestLink(target)
-        onPassageClicked: point => {
-            const clicked = doc.blockAt(passage, passage.positionAt(point.x, point.y));
-            doc.activeTask = taskId;
-            doc.activeBlock = clicked;
-            Qt.callLater(() => {
-                if (!doc.selection && clicked.revision === doc.revision)
-                    doc.activeBlock = clicked;
-            });
-        }
-        TapHandler {
-            enabled: !!passage.taskId
-            acceptedButtons: Qt.LeftButton
-            gesturePolicy: TapHandler.DragThreshold
-            onDoubleTapped: point => {
-                const position = passage.positionAt(point.position.x, point.position.y);
-                doc.editTask(passage.taskId, passage.markdown, passage.getText(0, Math.max(0, position)), "");
-            }
-        }
-        Component.onDestruction: {
-            if (doc.selection === passage)
-                doc.selection = null;
-        }
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            onTapped: point => doc.annotate(passage, point.position)
-        }
-    }
+
+    // One row like a unified title bar: file menu, editor tools, conversation toggle.
+    // The window registers titleControls as clickable inside its draggable title band.
+    readonly property list<Item> titleControls: [docMenuButton, editorToolbar, chatToggle]
     RowLayout {
+        id: titleRow
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: doc.pad - 9
-        anchors.rightMargin: doc.pad - 4
-        height: 54
+        anchors.leftMargin: 9 + doc.leadingInset
+        anchors.rightMargin: 9
+        height: 48
         spacing: 8
         SK.Button {
             id: docMenuButton
@@ -336,8 +127,92 @@ Item {
                 }
             }
             Accessible.name: qsTr("Document actions: %1").arg(doc.fileName)
-            Layout.maximumWidth: Math.max(90, doc.width - 170)
+            Layout.maximumWidth: 320
             onClicked: docMenu.popup(docMenuButton, 0, docMenuButton.height)
+        }
+        Item {
+            Layout.fillWidth: true
+        }
+        // Document tools insert blocks; selection tools format the focused block's selected text.
+        RowLayout {
+            id: editorToolbar
+            objectName: "editorToolbar"
+            spacing: 1
+            visible: doc.blocks.editable
+            readonly property bool hasSelection: !!page.selection.quote
+            EditorTool {
+                id: addBlockTool
+                objectName: "toolbarAddBlock"
+                symbol: "add"
+                hint: qsTr("Add block")
+                onClicked: doc.openInsertMenu(page.activeBlockId, addBlockTool)
+            }
+            EditorTool {
+                id: headingTool
+                objectName: "toolbarHeading"
+                symbol: "title"
+                hint: qsTr("Heading and subheading")
+                onClicked: {
+                    doc.insertTarget = page.activeBlockId;
+                    headingsMenu.popup(headingTool, 0, height);
+                }
+            }
+            EditorTool {
+                symbol: "check_box"
+                hint: qsTr("Add checklist item")
+                onClicked: page.insertAfter(page.activeBlockId, "- [ ] " + qsTr("Task"))
+            }
+            EditorTool {
+                id: listTool
+                symbol: "format_list_bulleted"
+                hint: qsTr("Add list")
+                onClicked: {
+                    doc.insertTarget = page.activeBlockId;
+                    listsMenu.popup(listTool, 0, height);
+                }
+            }
+            EditorTool {
+                symbol: "image"
+                // Images are stored relative to the Markdown file, so an unsaved document has nowhere to put them.
+                enabled: !!doc.controller.path
+                hint: enabled ? qsTr("Insert local image") : qsTr("Save the document first to insert images")
+                onClicked: {
+                    doc.insertTarget = page.activeBlockId;
+                    imageChooser.open();
+                }
+            }
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 20
+                Layout.leftMargin: 6
+                Layout.rightMargin: 6
+                color: doc.theme.outlineVariant
+            }
+            EditorTool {
+                objectName: "toolbarBold"
+                symbol: "format_bold"
+                hint: qsTr("Bold")
+                enabled: editorToolbar.hasSelection
+                onClicked: page.formatRequested("**")
+            }
+            EditorTool {
+                symbol: "format_italic"
+                hint: qsTr("Italic")
+                enabled: editorToolbar.hasSelection
+                onClicked: page.formatRequested("*")
+            }
+            EditorTool {
+                symbol: "strikethrough_s"
+                hint: qsTr("Strikethrough")
+                enabled: editorToolbar.hasSelection
+                onClicked: page.formatRequested("~~")
+            }
+            EditorTool {
+                symbol: "code"
+                hint: qsTr("Inline code")
+                enabled: editorToolbar.hasSelection
+                onClicked: page.formatRequested("`")
+            }
         }
         Item {
             Layout.fillWidth: true
@@ -362,7 +237,10 @@ Item {
             SK.MenuItem {
                 text: qsTr("Save")
                 enabled: !!doc.controller.path
-                onTriggered: doc.controller.save()
+                onTriggered: {
+                    if (doc.commitActiveEdit())
+                        doc.controller.save();
+                }
             }
             SK.MenuItem {
                 text: qsTr("Save As…")
@@ -378,7 +256,7 @@ Item {
         SK.Button {
             id: chatToggle
             objectName: "toggleConversation"
-            icon.name: "material:chat"
+            icon.name: "material:dock_to_right"
             display: SK.Button.IconOnly
             SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
             contentItem: Material3ButtonContent {
@@ -388,159 +266,190 @@ Item {
             onClicked: doc.toggleConversation()
         }
     }
-    RowLayout {
-        id: editorToolbar
-        objectName: "editorToolbar"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.leftMargin: 9
-        anchors.rightMargin: 9
-        y: 53
-        height: visible ? 38 : 0
-        spacing: 1
-        visible: doc.controller.model.editable
-        readonly property bool hasTask: !!doc.activeTask || !!doc.editingTask
-        readonly property bool hasSelection: doc.currentEditor ? !!doc.currentEditor.selectedText.length : !!doc.selection && !!doc.selection.taskId && !!doc.selection.selectedText.length
-        EditorTool {
-            id: addBlockTool
-            objectName: "toolbarAddBlock"
-            symbol: "add"
-            hint: qsTr("Add block")
-            enabled: editorToolbar.hasTask
-            onClicked: insertMenu.popup(addBlockTool, 0, height)
-        }
-        EditorTool {
-            id: headingTool
-            objectName: "toolbarHeading"
-            symbol: "title"
-            hint: qsTr("Heading and subheading")
-            enabled: editorToolbar.hasTask
-            onClicked: headingsMenu.popup(headingTool, 0, height)
-        }
-        EditorTool {
-            symbol: "check_box"
-            hint: qsTr("Add checklist item")
-            enabled: editorToolbar.hasTask
-            onClicked: doc.insertFromToolbar("- [ ] " + qsTr("Task"))
-        }
-        EditorTool {
-            id: listTool
-            symbol: "format_list_bulleted"
-            hint: qsTr("Add list")
-            enabled: editorToolbar.hasTask
-            onClicked: listsMenu.popup(listTool, 0, height)
-        }
-        Item {
-            Layout.preferredWidth: 4
-        }
-        EditorTool {
-            symbol: "format_bold"
-            hint: qsTr("Bold")
-            enabled: editorToolbar.hasSelection
-            onClicked: doc.wrapSelection("**")
-        }
-        EditorTool {
-            symbol: "format_italic"
-            hint: qsTr("Italic")
-            enabled: editorToolbar.hasSelection
-            onClicked: doc.wrapSelection("*")
-        }
-        EditorTool {
-            symbol: "strikethrough_s"
-            hint: qsTr("Strikethrough")
-            enabled: editorToolbar.hasSelection
-            onClicked: doc.wrapSelection("~~")
-        }
-        EditorTool {
-            symbol: "code"
-            hint: qsTr("Inline code")
-            enabled: editorToolbar.hasSelection
-            onClicked: doc.wrapSelection("`")
-        }
-        Item {
-            Layout.preferredWidth: 4
-        }
-        EditorTool {
-            symbol: "image"
-            hint: qsTr("Insert local image")
-            enabled: editorToolbar.hasTask
-            onClicked: if (doc.ensureEditor())
-                imageChooser.open()
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-    }
-
+    // Tools never take focus, so the block editor keeps its cursor and selection.
+    // The style sizes the icon button around its 48 px target; a forced size misplaces the state layer.
     component EditorTool: DesktopTool {
-        implicitWidth: 32
-        implicitHeight: 32
-        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+        focusPolicy: Qt.NoFocus
+        SK.StyleVariation.variations: ["iconExtraSmall", "iconStandard"]
     }
     SK.Menu {
         id: headingsMenu
         SK.MenuItem {
             objectName: "insertHeading"
             text: qsTr("Heading")
-            onTriggered: doc.insertFromToolbar("### " + qsTr("Heading"))
+            onTriggered: doc.insertBlock(doc.headingMarkdown(false))
         }
         SK.MenuItem {
             objectName: "insertSubheading"
             text: qsTr("Subheading")
-            onTriggered: doc.insertFromToolbar("#### " + qsTr("Subheading"))
+            onTriggered: doc.insertBlock(doc.headingMarkdown(true))
         }
     }
     SK.Menu {
         id: insertMenu
         SK.MenuItem {
-            objectName: "addBlockHeading"
-            text: qsTr("Heading")
-            onTriggered: doc.insertFromToolbar("### " + qsTr("Heading"))
+            objectName: "insertParagraph"
+            text: qsTr("Paragraph")
+            onTriggered: doc.insertBlock(qsTr("Text"))
         }
         SK.MenuItem {
+            objectName: "addBlockHeading"
+            text: qsTr("Heading")
+            onTriggered: doc.insertBlock(doc.headingMarkdown(false))
+        }
+        SK.MenuItem {
+            objectName: "addBlockSubheading"
             text: qsTr("Subheading")
-            onTriggered: doc.insertFromToolbar("#### " + qsTr("Subheading"))
+            onTriggered: doc.insertBlock(doc.headingMarkdown(true))
         }
         SK.MenuItem {
             text: qsTr("Image…")
-            onTriggered: if (doc.ensureEditor())
-                imageChooser.open()
+            enabled: !!doc.controller.path
+            onTriggered: imageChooser.open()
         }
     }
     SK.Menu {
         id: listsMenu
         SK.MenuItem {
             text: qsTr("Bulleted list")
-            onTriggered: doc.insertFromToolbar("- " + qsTr("Item"))
+            onTriggered: doc.insertBlock("- " + qsTr("Item"))
         }
         SK.MenuItem {
             text: qsTr("Numbered list")
-            onTriggered: doc.insertFromToolbar("1. " + qsTr("Item"))
+            onTriggered: doc.insertBlock("1. " + qsTr("Item"))
         }
     }
-    ListView {
+
+    Plan.DocumentView {
         id: page
         objectName: "documentScroll"
         anchors.fill: parent
-        anchors.topMargin: editorToolbar.y + editorToolbar.height + 1
-        clip: true
+        anchors.topMargin: titleRow.height
         topMargin: 29
         bottomMargin: 47
-        spacing: 28
-        acceptedButtons: Qt.NoButton
-        boundsBehavior: Flickable.StopAtBounds
+        sourceModel: doc.controller.model
+        contentInset: doc.pad - 64 + 30
+        gutterWidth: 64
+        foreground: doc.theme.surfaceForeground
+        muted: doc.theme.surfaceVariantForeground
+        accent: doc.theme.primary
+        ruleColor: doc.theme.outlineVariant
+        selectionColor: doc.theme.secondaryContainer
+        selectedTextColor: doc.theme.secondaryContainerForeground
+        highlightColor: doc.theme.secondaryContainer
+        bodyFont.pixelSize: doc.bodySize
+        bodyFont.letterSpacing: 0.18
+        titleFont: doc.theme.headlineMedium
+        headingFont: doc.theme.headlineSmall
+        subheadingFont: doc.theme.titleMedium
+        markerFont: doc.theme.labelLarge
+        codeFont.family: "Menlo"
+        codeFont.pixelSize: doc.bodySize - 2
+        resolveImage: markdown => {
+            const found = doc.controller.localTaskImages(markdown, doc.controller.path);
+            return found.length ? found[0] : "";
+        }
+        noteCounts: {
+            const counts = {};
+            for (const message of doc.controller.review.messages) {
+                const id = message.anchor.blockId;
+                if (id && message.anchor.quote)
+                    counts[id] = (counts[id] || 0) + 1;
+            }
+            return counts;
+        }
         SK.ScrollBar.vertical: SK.ScrollBar {}
-        readonly property real blockWidth: Math.max(0, width - doc.pad - 30)
-        model: doc.controller.model
+        onAnnotateRequested: (anchor, scenePoint) => {
+            const where = doc.mapFromItem(null, scenePoint.x, scenePoint.y);
+            annotation.showAt(anchor, where, where.y + 24);
+        }
+        checkBox: Component {
+            SK.CheckBox {
+                id: check
+                property Plan.DocumentBlock block
+                objectName: block ? "blockCheck_" + block.blockId : ""
+                checked: !!block && block.checked
+                enabled: doc.blocks.editable
+                // Keep the caret and selection in the editor.
+                focusPolicy: Qt.NoFocus
+                Accessible.name: qsTr("Done")
+                onToggled: {
+                    doc.blocks.setChecked(block.blockId, checked, doc.controller.model.revision);
+                    // The model decides; a rejected toggle snaps back.
+                    checked = Qt.binding(() => !!check.block && check.block.checked);
+                }
+            }
+        }
+        gutter: Component {
+            Row {
+                id: gutterRow
+                property Plan.DocumentBlock block
+                readonly property string blockId: block ? block.blockId : ""
+                x: 4
+                spacing: 2
+                SK.Button {
+                    id: addButton
+                    padding: 0
+                    objectName: "addBlock_" + gutterRow.blockId
+                    width: 24
+                    height: 24
+                    icon.name: "material:add"
+                    display: SK.Button.IconOnly
+                    SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+                    // Same glyph as the grip, so both icons share one centre line.
+                    contentItem: DesktopGlyph {
+                        symbol: "add"
+                        size: 18
+                        color: doc.theme.surfaceVariantForeground
+                    }
+                    Accessible.name: qsTr("Add block below")
+                    onClicked: {
+                        page.activeBlockId = gutterRow.blockId;
+                        doc.openInsertMenu(gutterRow.blockId, addButton);
+                    }
+                }
+                Item {
+                    id: handle
+                    objectName: "blockGrip_" + gutterRow.blockId
+                    width: 24
+                    height: 24
+                    Accessible.name: qsTr("Drag to move block")
+                    DesktopGlyph {
+                        anchors.centerIn: parent
+                        symbol: "drag_indicator"
+                        size: 18
+                        color: doc.theme.surfaceVariantForeground
+                    }
+                    HoverHandler {
+                        cursorShape: Qt.OpenHandCursor
+                    }
+                    DragHandler {
+                        target: null
+                        cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        onActiveChanged: {
+                            if (active)
+                                page.beginDrag(gutterRow.blockId, handle.mapToItem(null, centroid.position));
+                            else if (page.dragBlockId === gutterRow.blockId)
+                                page.endDrag();
+                        }
+                        onCentroidChanged: if (active)
+                            page.dragTo(handle.mapToItem(null, centroid.position))
+                        onCanceled: page.cancelDrag()
+                    }
+                    Component.onDestruction: if (page.dragBlockId === gutterRow.blockId)
+                        page.cancelDrag()
+                }
+            }
+        }
         header: Item {
             width: page.width
-            height: hero.visible ? hero.height + page.spacing : 0
+            height: hero.visible ? hero.height + 28 : 0
             Rectangle {
                 id: hero
                 x: doc.pad
                 objectName: "planHero"
-                visible: doc.controller.model.editable && !!doc.controller.model.graph.title
-                width: page.blockWidth
+                visible: doc.isPlan && !!doc.controller.model.graph.title
+                width: page.width - doc.pad * 2
                 height: heroContent.implicitHeight + doc.theme.spacingLarge * 2
                 radius: doc.theme.radiusLarge
                 color: doc.theme.surfaceContainerHigh
@@ -568,220 +477,91 @@ Item {
                 }
             }
         }
-        delegate: Plan.PlanTaskBlock {
-            id: section
+        // Plan views appear only when the plan has data for them; there are no empty tabs.
+        footer: Column {
             x: doc.pad
-            width: page.blockWidth
-            current: doc.activeBlock.revision === doc.revision && doc.activeBlock.taskId === taskId
-            linkedNotes: doc.controller.review.messages.filter(item => item.anchor.taskId === taskId && !!item.anchor.quote).length
-            ruleColor: doc.theme.outlineVariant
-            foreground: doc.theme.surfaceForeground
-            muted: doc.theme.surfaceVariantForeground
-            accent: doc.theme.primary
-            headingFont: doc.theme.titleLarge
-            markerFont: doc.theme.labelLarge
-            grip: Row {
-                readonly property var view: section.passage ? section.passage.textPassage : null
-                y: section.current && view && view.visible && doc.activeBlock.start <= view.length ? Math.max(0, Math.min(view.height - height, view.positionToRectangle(doc.activeBlock.start).y)) : 0
-                visible: opacity > 0
-                opacity: section.hovered || addBlockButton.activeFocus || editBlockButton.activeFocus || gripHover.hovered || doc.activeTask === section.taskId || doc.editingTask === section.taskId || doc.dragTask === section.taskId ? 1 : 0
-                spacing: 2
-                SK.Button {
-                    id: addBlockButton
-                    objectName: "addTaskBlock_" + section.taskId
-                    width: 24
-                    height: 24
-                    icon.name: "material:add"
-                    display: SK.Button.IconOnly
-                    SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-                    contentItem: Material3ButtonContent {
-                        control: addBlockButton
-                    }
-                    Accessible.name: qsTr("Add block to %1").arg(section.title)
-                    onClicked: {
-                        doc.activeTask = section.taskId;
-                        insertMenu.popup(addBlockButton, 0, addBlockButton.height);
-                    }
-                }
-                SK.Button {
-                    id: editBlockButton
-                    objectName: "editTaskBlock_" + section.taskId
-                    width: 24
-                    height: 24
-                    visible: doc.editingTask !== section.taskId
-                    icon.name: "material:edit"
-                    display: SK.Button.IconOnly
-                    SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-                    contentItem: Material3ButtonContent {
-                        control: editBlockButton
-                    }
-                    Accessible.name: qsTr("Edit %1").arg(section.title)
-                    onClicked: {
-                        const view = section.passage.textPassage;
-                        const position = view.selectedText.length ? view.selectionStart : view.cursorPosition;
-                        doc.editTask(section.taskId, section.description, view.getText(0, position), view.selectedText);
-                    }
-                }
-                Item {
-                    id: handle
-                    implicitHeight: 24
-                    implicitWidth: 24
-                    objectName: "taskGrip_" + section.taskId
-                    Accessible.name: qsTr("Drag task to reorder")
-                    DesktopGlyph {
-                        anchors.centerIn: parent
-                        symbol: "drag_indicator"
-                        size: 18
-                        color: doc.theme.surfaceVariantForeground
-                    }
-                    HoverHandler {
-                        id: gripHover
-                        cursorShape: Qt.OpenHandCursor
-                    }
-                    DragHandler {
-                        target: null
-                        cursorShape: active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                        onActiveChanged: {
-                            if (active) {
-                                if (doc.editingTask)
-                                    return;
-                                doc.dragRevision = doc.controller.model.revision;
-                                doc.dragTitle = section.title;
-                                doc.dragTask = section.taskId;
-                                doc.dragRow = section.index;
-                                doc.dragPoint = handle.mapToItem(doc, centroid.position);
-                            } else {
-                                doc.moveDraggedTask();
-                            }
-                        }
-                        onCentroidChanged: if (active && doc.dragTask === section.taskId) {
-                            doc.dragPoint = handle.mapToItem(doc, centroid.position);
-                            const location = handle.mapToItem(page.contentItem, centroid.position);
-                            const row = page.indexAt(section.x + 1, location.y);
-                            if (row >= 0)
-                                doc.dragRow = row;
-                        }
-                        onCanceled: {
-                            doc.dragTask = "";
-                            doc.dragRow = -1;
-                        }
-                    }
-                }
+            width: page.width - doc.pad * 2
+            topPadding: 28
+            spacing: 16
+            readonly property bool hasTasks: doc.isPlan && doc.controller.model.graph.total > 0
+            readonly property bool hasMap: hasTasks && doc.controller.model.graph.edges.length > 0
+            DesktopTool {
+                objectName: "appendBlock"
+                visible: doc.blocks.editable
+                symbol: "add"
+                text: qsTr("Add block")
+                onClicked: doc.openInsertMenu("", this)
             }
-            dropTarget: !!doc.dragTask && doc.dragTask !== section.taskId && doc.dragRow === section.index
-            passageComponent: Column {
-                readonly property alias textPassage: richPassage
-                spacing: 8
-                Passage {
-                    id: richPassage
-                    width: parent.width
-                    visible: doc.editingTask !== section.taskId
-                    taskId: section.taskId
-                    markdown: section.description
-                }
-                Repeater {
-                    model: doc.controller.localTaskImages(section.description, doc.controller.path)
-                    delegate: Image {
-                        required property url modelData
-                        visible: doc.editingTask !== section.taskId
-                        source: modelData
-                        width: Math.min(parent.width, 480)
-                        height: status === Image.Ready ? Math.min(320, width * implicitHeight / Math.max(1, implicitWidth)) : 0
-                        sourceSize.width: 960
-                        sourceSize.height: 640
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                    }
-                }
-                Loader {
-                    width: parent.width
-                    active: doc.editingTask === section.taskId
-                    sourceComponent: Column {
-                        spacing: 8
-                        TextEdit {
-                            id: editText
-                            objectName: "taskTextEditor"
-                            width: parent.width
-                            height: Math.max(58, contentHeight + 12)
-                            padding: 6
-                            textFormat: TextEdit.PlainText
-                            wrapMode: TextEdit.Wrap
-                            color: doc.theme.surfaceForeground
-                            selectionColor: doc.theme.secondaryContainer
-                            selectedTextColor: doc.theme.secondaryContainerForeground
-                            font.pixelSize: doc.bodySize
-                            selectByMouse: true
-                            persistentSelection: true
-                            HoverHandler {
-                                cursorShape: Qt.IBeamCursor
-                            }
-                            Component.onCompleted: {
-                                text = doc.editBuffer;
-                                cursorPosition = Math.min(length, doc.editPosition);
-                                if (doc.editSelectionEnd > cursorPosition)
-                                    select(cursorPosition, Math.min(length, doc.editSelectionEnd));
-                                doc.currentEditor = editText;
-                                forceActiveFocus(Qt.MouseFocusReason);
-                            }
-                            Component.onDestruction: if (doc.currentEditor === editText)
-                                doc.currentEditor = null
-                            onTextChanged: if (doc.currentEditor === editText)
-                                doc.editBuffer = text
-                            Keys.onEscapePressed: doc.editingTask = ""
-                            Keys.onReturnPressed: event => {
-                                if (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) {
-                                    doc.commitEdit();
-                                    event.accepted = true;
-                                }
-                            }
-                        }
-                        RowLayout {
-                            Item {
-                                Layout.fillWidth: true
-                            }
-                            SK.Button {
-                                text: qsTr("Cancel")
-                                onClicked: doc.editingTask = ""
-                            }
-                            SK.Button {
-                                objectName: "applyTaskText"
-                                text: qsTr("Apply")
-                                SK.StyleVariation.variations: ["buttonSmall", "filled"]
-                                onClicked: doc.commitEdit()
-                            }
-                        }
-                    }
-                }
+            Text {
+                visible: parent.hasTasks
+                text: qsTr("Kanban")
+                font: doc.theme.titleMedium
+                color: doc.theme.surfaceForeground
             }
-        }
-        footer: Item {
-            width: page.width
-            height: plain.active ? plain.height : openFile.visible ? openFile.height : 0
             Loader {
-                id: plain
-                x: doc.pad
-                width: page.blockWidth
-                active: !!doc.controller.path && !doc.controller.model.editable
-                onLoaded: doc.plainPassage = item
-                onActiveChanged: if (!active)
-                    doc.plainPassage = null
-                sourceComponent: Passage {
-                    taskId: ""
-                    markdown: doc.controller.model.source
+                objectName: "documentKanban"
+                active: parent.hasTasks
+                visible: active
+                width: parent.width
+                height: active ? 460 : 0
+                sourceComponent: Plan.KanbanView {
+                    sourceModel: doc.controller.model
+                    onSelectTask: id => doc.navigate(id)
+                }
+            }
+            Text {
+                visible: parent.hasMap
+                text: qsTr("Plan map")
+                font: doc.theme.titleMedium
+                color: doc.theme.surfaceForeground
+            }
+            Loader {
+                objectName: "documentPlanMap"
+                active: parent.hasMap
+                visible: active
+                width: parent.width
+                height: active ? 560 : 0
+                sourceComponent: Plan.PlanMapView {
+                    sourceModel: doc.controller.model
+                    onSelectTask: id => doc.navigate(id)
+                    onLinkRequested: target => doc.controller.requestLink(target)
+                }
+            }
+            // A document that cannot be parsed stays visible as read-only Markdown.
+            Loader {
+                active: !!doc.controller.path && !doc.blocks.editable
+                visible: active
+                width: parent.width
+                sourceComponent: Column {
+                    spacing: 12
+                    Text {
+                        width: parent.width
+                        visible: !!doc.controller.model.diagnostic
+                        text: doc.controller.model.diagnostic
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        color: doc.theme.error
+                    }
+                    Rich.MarkdownView {
+                        objectName: "planText"
+                        width: parent.width
+                        markdown: doc.controller.model.source
+                        font.pixelSize: doc.bodySize
+                        color: doc.theme.surfaceForeground
+                        linkColor: doc.theme.primary
+                        codeBackground: doc.theme.surfaceContainerHigh
+                        onLinkRequested: target => doc.controller.requestLink(target)
+                    }
                 }
             }
             DesktopTool {
                 id: openFile
-                x: doc.pad
                 visible: !doc.controller.path
                 symbol: "folder_open"
                 SK.StyleVariation.variations: ["buttonSmall", "filled"]
                 text: qsTr("Open Markdown file…")
                 onClicked: doc.openRequested()
             }
-        }
-        function scrollTo(top: real): void {
-            contentY = Math.max(originY - topMargin, Math.min(top, Math.max(originY - topMargin, originY + contentHeight + bottomMargin - height)));
         }
     }
     FileDialog {
@@ -794,41 +574,17 @@ Item {
                 doc.insertBlock(markdown);
         }
     }
-    Rectangle {
-        z: 3
-        visible: !!doc.dragTask
-        x: Math.min(doc.width - width - 6, Math.max(6, doc.dragPoint.x + 12))
-        y: Math.min(doc.height - height - 6, Math.max(6, doc.dragPoint.y - height / 2))
-        width: Math.min(260, dragLabel.implicitWidth + 28)
-        height: 38
-        radius: doc.theme.radiusMedium
-        color: doc.theme.secondaryContainer
-        Text {
-            id: dragLabel
-            anchors.fill: parent
-            anchors.margins: 8
-            verticalAlignment: Text.AlignVCenter
-            horizontalAlignment: Text.AlignHCenter
-            text: doc.dragTitle
-            color: doc.theme.secondaryContainerForeground
-            elide: Text.ElideRight
-        }
-    }
+    // Selection tool: appears above the selected text and turns it into a queued note.
     DesktopTool {
         id: addNote
         objectName: "addNote"
-        readonly property point mark: {
-            if (!doc.selection || !doc.selection.width)
-                return Qt.point(0, 0);
-            const rect = doc.selection.positionToRectangle(doc.selection.selectionStart);
-            return doc.selection.mapToItem(page.contentItem, rect.x, rect.y);
-        }
-        x: Math.min(mark.x, doc.width - width - 12)
-        y: page.y + mark.y - page.contentY - height - 6
-        visible: !annotation.visible && !!doc.selection && !!doc.selection.selectedText.trim() && mark.y >= page.contentY && mark.y < page.contentY + page.height
+        x: Math.max(8, Math.min(page.x + (page.selection.x || 0) - page.contentX, doc.width - width - 12))
+        y: page.y + (page.selection.y || 0) - page.contentY - height - 6
+        visible: !annotation.visible && !!page.selection.quote && y > page.y - height && y < page.y + page.height
         implicitHeight: 38
         horizontalPadding: 15
         font.pixelSize: 16
+        focusPolicy: Qt.NoFocus
         SK.StyleVariation.variations: ["buttonSmall", "filled"]
         symbol: "add_comment"
         text: qsTr("Add note")
@@ -840,6 +596,8 @@ Item {
         review: doc.controller.review
         theme: doc.theme
         onQueued: doc.noteQueued()
+        // The selection only marked the passage while the note card was open.
+        onClosed: page.clearSelection()
     }
     Shortcut {
         sequence: "Ctrl+Alt+M"

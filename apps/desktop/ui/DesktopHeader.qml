@@ -5,14 +5,14 @@ import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Icons.Material
 
-Rectangle {
+// Sidebar part of the title band. The window owns dragging; this only places the toggle
+// next to the macOS traffic lights.
+Item {
     id: header
-    property bool windowKitActive: false
     required property bool nativeMacControls
-    readonly property Item dragRegion: dragSurface
+    readonly property Item toggleButton: navigationButton
     signal toggleNavigation
     implicitHeight: 48
-    color: "transparent"
 
     RowLayout {
         anchors.fill: parent
@@ -35,29 +35,6 @@ Rectangle {
         }
         Item {
             Layout.fillWidth: true
-        }
-    }
-    Item {
-        id: dragSurface
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        x: header.nativeMacControls ? 78 : 0
-        width: Math.max(1, navigationButton.x - x)
-        DragHandler {
-            enabled: !header.windowKitActive
-            target: null
-            onActiveChanged: if (active)
-                header.Window.window.startSystemMove()
-        }
-        TapHandler {
-            enabled: !header.windowKitActive
-            onDoubleTapped: {
-                const window = header.Window.window;
-                if (window.visibility === Window.Maximized)
-                    window.showNormal();
-                else
-                    window.showMaximized();
-            }
         }
     }
 }

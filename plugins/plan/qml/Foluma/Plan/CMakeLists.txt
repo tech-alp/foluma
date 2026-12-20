@@ -21,6 +21,8 @@ qt_add_qml_module(
     ${qanava_dependencies}
     SOURCES
     ${qanava_sources}
+    ../../../quick/document_blocks.hpp
+    ../../../quick/document_blocks.cpp
     ../../../quick/plan_model.hpp
     ../../../quick/plan_model.cpp
     ../../../quick/kanban_move.hpp
@@ -28,6 +30,8 @@ qt_add_qml_module(
     QML_FILES
     ${qanava_qml}
     PlanView.qml
+    DocumentView.qml
+    DocumentBlock.qml
     PlanTaskBlock.qml
     FocusView.qml
     KanbanView.qml

@@ -1,6 +1,7 @@
 #include <cmark-gfm.h>
 #include <foluma/markdown.hpp>
 #include <nlohmann/json.hpp>
+#include <algorithm>
 #include <regex>
 #include <set>
 #include <string_view>
@@ -32,6 +33,15 @@ struct Lines
         }
         return offsets[static_cast<std::size_t>(line) - 1];
     }
+    // Byte offset of the end of line n, before its line break.
+    std::size_t lineEnd(int n) const
+    {
+        auto end = source.find('\n', offset(n));
+        if (end == std::string::npos) {
+            return source.size();
+        }
+        return end > 0 && source[end - 1] == '\r' ? end - 1 : end;
+    }
     std::string line(int n) const
     {
         auto start = offset(n);
@@ -49,6 +59,96 @@ struct Lines
         return result;
     }
 };
+const std::regex taskMarker(R"(^[ \t]*<!-- foluma-task:([A-Za-z0-9_-]{1,64}) -->[ \t]*$)");
+const std::regex checkItem(R"(^ {0,3}[-*+][ \t]+\[[ xX]\](?:[ \t]|$))");
+
+bool blank(const std::string &line)
+{
+    return line.find_first_not_of(" \t") == std::string::npos;
+}
+bool onlyImage(cmark_node *paragraph)
+{
+    auto child = cmark_node_first_child(paragraph);
+    return child && cmark_node_get_type(child) == CMARK_NODE_IMAGE && !cmark_node_next(child);
+}
+// A bullet list whose every item starts with [ ] or [x]; each item becomes its own "check" block.
+bool checklist(cmark_node *list, const Lines &lines)
+{
+    if (cmark_node_get_list_type(list) != CMARK_BULLET_LIST) {
+        return false;
+    }
+    for (auto item = cmark_node_first_child(list); item; item = cmark_node_next(item)) {
+        if (!std::regex_search(lines.line(cmark_node_get_start_line(item)), checkItem)) {
+            return false;
+        }
+    }
+    return true;
+}
+std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::vector<Section> &sections,
+                               cmark_node *metadata)
+{
+    std::vector<Block> blocks;
+    // Adds lines [first, last] without trailing blank lines; returns the block's end offset.
+    const auto add = [&](int first, int last, std::string type, int level) {
+        while (last > first && blank(lines.line(last))) {
+            --last;
+        }
+        Block block;
+        block.begin = lines.offset(first);
+        if (first == 1 && lines.source.starts_with("\xef\xbb\xbf")) {
+            block.begin = 3;
+        }
+        block.end = block.tail = lines.lineEnd(last);
+        block.type = std::move(type);
+        block.level = level;
+        for (const auto &section : sections) {
+            if (block.begin >= section.headingBegin && block.begin < section.end) {
+                block.taskId = section.id;
+                if (block.begin == section.headingBegin) {
+                    block.type = "task";
+                }
+            }
+        }
+        block.id = "b" + std::to_string(blocks.size() + 1);
+        blocks.push_back(std::move(block));
+    };
+    for (auto node = cmark_node_first_child(root); node; node = cmark_node_next(node)) {
+        const int first = cmark_node_get_start_line(node);
+        // cmark-gfm can report an HTML block's end line before its start line.
+        int last = std::max(first, cmark_node_get_end_line(node));
+        if (auto next = cmark_node_next(node); next && cmark_node_get_start_line(next) <= last) {
+            last = std::max(first, cmark_node_get_start_line(next) - 1);
+        }
+        const auto type = cmark_node_get_type(node);
+        if (node == metadata) {
+            continue;
+        }
+        if (type == CMARK_NODE_HTML_BLOCK && first == last && std::regex_match(lines.line(first), taskMarker)) {
+            if (!blocks.empty() && blocks.back().type == "task") {
+                blocks.back().tail = lines.lineEnd(last);
+            }
+            continue;
+        }
+        const auto text = lines.line(first);
+        if (type == CMARK_NODE_HEADING && text.find_first_not_of(' ') != std::string::npos &&
+            text[text.find_first_not_of(' ')] == '#') {
+            add(first, last, "heading", cmark_node_get_heading_level(node));
+        }
+        else if (type == CMARK_NODE_PARAGRAPH) {
+            add(first, last, onlyImage(node) ? "image" : "paragraph", 0);
+        }
+        else if (type == CMARK_NODE_LIST && checklist(node, lines)) {
+            for (auto item = cmark_node_first_child(node); item; item = cmark_node_next(item)) {
+                const auto next = cmark_node_next(item);
+                add(cmark_node_get_start_line(item), next ? cmark_node_get_start_line(next) - 1 : last, "check", 0);
+            }
+        }
+        else {
+            add(first, last, "markdown", 0);
+        }
+    }
+    return blocks;
+}
 } // namespace
 bool validUtf8(const std::string &s)
 {
@@ -147,7 +247,9 @@ State MarkdownCodec::parse(std::string source) const
         }
     }
     if (!metadata) {
-        fail("Plain Markdown: no Foluma block");
+        State plain{source, {}, {}, "markdown", nullptr, splitBlocks(root.get(), lines, {}, nullptr), 1};
+        plain.nextBlockId = plain.blocks.size() + 1;
+        return plain;
     }
     auto first = cmark_node_get_start_line(metadata), last = cmark_node_get_end_line(metadata);
     auto opening = lines.line(first), closing = lines.line(last);
@@ -175,7 +277,7 @@ State MarkdownCodec::parse(std::string source) const
         }
     }
     const std::regex heading(R"(^ {0,3}##[ \t]+(.*)$)");
-    const std::regex marker(R"(^[ \t]*<!-- foluma-task:([A-Za-z0-9_-]{1,64}) -->[ \t]*$)");
+    const auto &marker = taskMarker;
     std::set<std::string> ids;
     for (std::size_t i = 0; i < headings.size(); ++i) {
         auto node = headings[i];
@@ -237,10 +339,164 @@ State MarkdownCodec::parse(std::string source) const
     if (!json.is_object() || !json.contains("type") || !json["type"].is_string()) {
         fail("Block type must be a string");
     }
-    return registry_.get(json["type"].get<std::string>())->decode(input);
+    auto state = registry_.get(json["type"].get<std::string>())->decode(input);
+    state.blocks = splitBlocks(root.get(), owned, input.sections, metadata);
+    state.nextBlockId = state.blocks.size() + 1;
+    return state;
 }
+namespace
+{
+// Inserts a block's text at `at` (a line end or the source end) as its own paragraph.
+void insertBlock(std::string &source, std::size_t at, const std::string &text, const std::string &eol)
+{
+    if (source.empty()) {
+        source = text + eol;
+    }
+    else if (at == 0) {
+        source.insert(0, text + eol + eol);
+    }
+    else {
+        source.insert(at, eol + eol + text);
+    }
+}
+// Removes [begin, tail) with its line break and the blank lines after it; returns the removed length.
+std::size_t removeBlock(std::string &source, std::size_t begin, std::size_t tail)
+{
+    auto end = tail;
+    const auto skipBreak = [&] {
+        if (end < source.size() && source[end] == '\r') {
+            ++end;
+        }
+        if (end < source.size() && source[end] == '\n') {
+            ++end;
+            return true;
+        }
+        return false;
+    };
+    skipBreak();
+    while (end < source.size()) {
+        const auto next = source.find_first_not_of(" \t", end);
+        if (next == std::string::npos || (source[next] != '\n' && source[next] != '\r')) {
+            break;
+        }
+        end = next;
+        skipBreak();
+    }
+    if (end == source.size()) {
+        // Last block: drop the blank lines before it instead, but keep the previous line's break.
+        while (begin > 0 && (source[begin - 1] == '\n' || source[begin - 1] == '\r')) {
+            --begin;
+        }
+        if (begin > 0) {
+            begin += source[begin] == '\r' ? 2 : 1;
+        }
+    }
+    source.erase(begin, end - begin);
+    return end - begin;
+}
+std::string applyBlockEdit(const State &state, const Edit &edit)
+{
+    if (edit.documentId != state.documentId) {
+        throw std::runtime_error("Document ID mismatch");
+    }
+    const auto *value = std::get_if<std::string>(&edit.value);
+    if (!value || !validUtf8(*value) || value->size() > 65536) {
+        throw std::runtime_error("Block command requires UTF-8 text within 64 KiB");
+    }
+    const auto eol = state.source.find("\r\n") != std::string::npos ? std::string("\r\n") : std::string("\n");
+    // shortcut: block text uses the document's first line break style; mixed files get normalised text.
+    auto text = *value;
+    for (std::size_t at = 0; eol == "\r\n" && (at = text.find('\n', at)) != std::string::npos; at += 2) {
+        if (at == 0 || text[at - 1] != '\r') {
+            text.insert(at, 1, '\r');
+        }
+    }
+    while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) {
+        text.pop_back();
+    }
+    auto source = state.source;
+    const auto find = [&](const std::string &id) {
+        const auto it = std::ranges::find(state.blocks, id, &Block::id);
+        if (it == state.blocks.end()) {
+            throw std::runtime_error("Unknown block: " + id);
+        }
+        return it;
+    };
+    if (edit.operation == "block.insertAfter") {
+        if (text.find_first_not_of(" \t\r\n") == std::string::npos) {
+            throw std::runtime_error("A new block needs text");
+        }
+        if (!edit.taskId.empty() && find(edit.taskId)->type == "check" && std::regex_search(text, checkItem)) {
+            // A checklist item joins its list without a blank line, so the list stays tight.
+            source.insert(find(edit.taskId)->tail, eol + text);
+            return source;
+        }
+        insertBlock(source, edit.taskId.empty() ? source.size() : find(edit.taskId)->tail, text, eol);
+        return source;
+    }
+    const auto block = find(edit.taskId);
+    if (edit.operation == "block.text") {
+        source.replace(block->begin, block->end - block->begin, text);
+        return source;
+    }
+    if (block->type == "task") {
+        throw std::runtime_error("Move or remove a task with task commands");
+    }
+    if (edit.operation == "block.remove") {
+        removeBlock(source, block->begin, block->tail);
+        return source;
+    }
+    if (edit.operation == "block.move") {
+        const auto target = find(*value);
+        if (target == block) {
+            throw std::runtime_error("A block cannot move onto itself");
+        }
+        const auto chunk = source.substr(block->begin, block->tail - block->begin);
+        const auto removed = removeBlock(source, block->begin, block->tail);
+        if (target > block) {
+            insertBlock(source, target->tail - removed, chunk, eol);
+        }
+        else {
+            source.insert(target->begin, chunk + eol + eol);
+        }
+        return source;
+    }
+    throw std::runtime_error("Unknown operation: " + edit.operation);
+}
+} // namespace
 State MarkdownCodec::apply(const State &state, const std::vector<Edit> &edits) const
 {
+    if (!edits.empty() && edits.front().operation.starts_with("block.")) {
+        if (edits.size() == 1) {
+            // Reparse validates the result; a plan rejects text that breaks its task sections.
+            return parse(applyBlockEdit(state, edits.front()));
+        }
+        // Text and remove commands on distinct blocks form one step, so one undo restores a
+        // multi-block selection edit (for example a delete that merges two blocks).
+        if (!std::ranges::all_of(edits, [](const Edit &edit) {
+                return edit.operation == "block.remove" || edit.operation == "block.text";
+            })) {
+            throw std::runtime_error("Send one block command at a time");
+        }
+        std::vector<std::pair<std::size_t, const Edit *>> rows;
+        for (const auto &edit : edits) {
+            const auto it = std::ranges::find(state.blocks, edit.taskId, &Block::id);
+            if (it == state.blocks.end()) {
+                throw std::runtime_error("Unknown block: " + edit.taskId);
+            }
+            rows.emplace_back(static_cast<std::size_t>(it - state.blocks.begin()), &edit);
+        }
+        std::ranges::sort(rows, std::greater{}, &std::pair<std::size_t, const Edit *>::first);
+        if (std::ranges::adjacent_find(rows, {}, &std::pair<std::size_t, const Edit *>::first) != rows.end()) {
+            throw std::runtime_error("A block is changed twice");
+        }
+        // Each command only touches its own block; going from the end keeps earlier offsets valid.
+        auto current = state;
+        for (const auto &[row, edit] : rows) {
+            current.source = applyBlockEdit(current, *edit);
+        }
+        return parse(current.source);
+    }
     return parse(registry_.get(state.type)->rewrite(state, edits));
 }
 } // namespace foluma

@@ -18,7 +18,7 @@ public:
     const State &state() const { return state_; }
     std::uint64_t revision() const { return revision_; }
     const std::string &diagnostic() const { return diagnostic_; }
-    bool editable() const { return diagnostic_.empty() && state_.model != nullptr; }
+    bool editable() const { return diagnostic_.empty(); }
     bool dirty() const { return state_.source != savedSource_; }
     bool canUndo() const { return cursor_ > 0; }
     bool canRedo() const { return cursor_ < history_.size(); }
@@ -40,7 +40,7 @@ private:
     std::shared_ptr<const Codec> codec_;
     State state_;
     std::string diagnostic_, savedSource_;
-    std::uint64_t revision_ = 0;
+    std::uint64_t revision_ = 0, nextBlockId_ = 0;
     bool notifying_ = false;
     std::vector<Change> history_;
     std::size_t cursor_ = 0, nextObserver_ = 0;

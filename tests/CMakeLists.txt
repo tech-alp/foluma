@@ -1,5 +1,5 @@
 find_package(Catch2 3.15.3 EXACT CONFIG REQUIRED)
-add_executable(foluma_tests document_tests.cpp session_tests.cpp render_tests.cpp plan_map_tests.cpp review_tests.cpp)
+add_executable(foluma_tests block_tests.cpp document_tests.cpp session_tests.cpp render_tests.cpp plan_map_tests.cpp review_tests.cpp)
 target_link_libraries(foluma_tests PRIVATE foluma_plan Catch2::Catch2WithMain)
 target_compile_definitions(foluma_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 add_test(NAME foluma_headless COMMAND foluma_tests)

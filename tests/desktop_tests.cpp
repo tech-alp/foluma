@@ -8,6 +8,8 @@
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickTextDocument>
+#include <QClipboard>
+#include <QSettings>
 #include <QQuickWindow>
 #include <QTemporaryDir>
 #include <QTextCursor>
@@ -63,6 +65,40 @@ struct DesktopUi
         return QTest::qWaitForWindowExposed(window);
     }
     QQuickItem *item(const QString &name) const { return named(window->contentItem(), name); }
+    // The block editor whose text contains `needle`.
+    QQuickItem *editor(const QString &needle) const
+    {
+        QList<QQuickItem *> pending{window->contentItem()};
+        while (!pending.isEmpty()) {
+            auto *candidate = pending.takeFirst();
+            if (candidate->objectName().startsWith("blockEditor_") && candidate->isVisible() &&
+                candidate->property("text").toString().contains(needle)) {
+                return candidate;
+            }
+            pending << candidate->childItems();
+        }
+        return nullptr;
+    }
+    QPoint at(QQuickItem *edit, int position) const
+    {
+        QRectF rect;
+        QMetaObject::invokeMethod(edit, "positionToRectangle", Q_RETURN_ARG(QRectF, rect), Q_ARG(int, position));
+        return edit->mapToScene(rect.center()).toPoint();
+    }
+    void hover(QQuickItem *target) { QTest::mouseMove(window, target->mapToScene(QPointF(4, 4)).toPoint()); }
+    bool shown(const QString &name) const
+    {
+        auto *target = item(name);
+        return target && target->isVisible();
+    }
+    void drag(QQuickItem *handle, QPoint finish)
+    {
+        const auto start = handle->mapToScene(handle->boundingRect().center()).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, start);
+        for (int step = 1; step <= 6; ++step) {
+            QTest::mouseMove(window, start + (finish - start) * step / 6);
+        }
+    }
     bool click(const QString &name)
     {
         (void) window->grabWindow();
@@ -93,44 +129,202 @@ class DesktopTests : public QObject
 {
     Q_OBJECT
 private slots:
-    void inlineEditingAndLocalImages()
+    // The window persists appearance settings; every test starts from the defaults.
+    void init() { QSettings().clear(); }
+    void cleanupTestCase() { QSettings().clear(); }
+    void settingsChangeAppearance()
     {
         DesktopUi ui;
         QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}), qPrintable(ui.warnings.join("\n")));
-        auto *view = ui.item("planText_a");
+        auto *document = ui.item("desktopDocument");
+        const auto size = document->property("bodySize").toInt();
+        QVERIFY(ui.click("openSettings"));
+        QTRY_VERIFY(ui.shown("settingsDarkTheme"));
+        QVERIFY(ui.click("settingsTextLarger"));
+        QCOMPARE(document->property("bodySize").toInt(), size + 1);
+        QVERIFY(ui.click("settingsDarkTheme"));
+        QTRY_VERIFY(!ui.window->property("darkTheme").toBool());
+        QTRY_VERIFY(!ui.item("settingsDarkTheme")->property("checked").toBool());
+        const auto captureDir = qEnvironmentVariable("FOLUMA_SETTINGS_CAPTURE");
+        if (!captureDir.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(captureDir));
+        }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void dragAndShiftClickSelectTextAcrossBlocks()
+    {
+        DesktopUi ui;
+        QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *model = ui.host.model();
+        const auto before = model->source();
+        auto *view = ui.item("documentScroll");
         QVERIFY(view);
-        auto *text = named(view, "documentText");
-        QVERIFY(text);
-        const auto document = text->property("textDocument").value<QQuickTextDocument *>();
-        const auto cursor = document->textDocument()->find("Türkçe");
-        QVERIFY(cursor.hasSelection());
-        QRectF rect;
-        QVERIFY(QMetaObject::invokeMethod(text, "positionToRectangle", Q_RETURN_ARG(QRectF, rect),
-                                          Q_ARG(int, cursor.selectionStart() + 3)));
-        const auto point = text->mapToScene(rect.center()).toPoint();
+        // Scene point of a rendered text position in a block.
+        const auto point = [&](const QString &id, int position) {
+            auto *rich = ui.item("blockRich_" + id);
+            QRectF mark;
+            QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, mark), Q_ARG(int, position));
+            return rich->mapToScene(QPointF(mark.left() + 1, mark.center().y())).toPoint();
+        };
+        const auto sweep = [&](QPoint start, QPoint finish) {
+            (void) ui.window->grabWindow();
+            QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, start);
+            QTest::mouseMove(ui.window, (start + finish) / 2);
+            QTest::mouseMove(ui.window, finish);
+            QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, finish);
+        };
+        // Whole blocks: from the start of b3 to the end of b5 copies their raw Markdown.
         (void) ui.window->grabWindow();
-        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, point);
-        QTest::mouseMove(ui.window, point);
-        QTRY_VERIFY(ui.item("editTaskBlock_a") && ui.item("editTaskBlock_a")->parentItem()->opacity() > 0.9);
+        auto *last = ui.item("blockRich_b5");
+        sweep(point("b3", 0), last->mapToScene(QPointF(last->width() - 2, last->height() / 2)).toPoint());
+        QTRY_COMPARE(view->property("rangeStart").toInt(), 2);
+        QCOMPARE(view->property("rangeEnd").toInt(), 4);
+        // The rendering stays; each block shows its part of the selection.
+        QCOMPARE(ui.item("blockRich_b4")->property("selectedText").toString(), "Ayrıntı");
+        QVERIFY(ui.item("blockRich_b4")->isVisible());
+        QVERIFY(view->hasActiveFocus());
+        QTest::keySequence(ui.window, QKeySequence::Copy);
+        QCOMPARE(QGuiApplication::clipboard()->text(), "Türkçe açıklama 🧪\n\n### Ayrıntı\n\n- Kontrol et.");
+        // Right-click inside the selection asks for one note that spans the blocks.
+        QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, point("b4", 2));
+        QTRY_VERIFY(ui.item("annotationComment") && ui.item("annotationComment")->hasActiveFocus());
+        auto *popup = ui.window->findChild<QObject *>("annotationPopup");
+        QVERIFY(popup);
+        const auto note = popup->property("anchor").toMap();
+        QCOMPARE(note.value("blockId").toString(), "b3");
+        QCOMPARE(note.value("endBlockId").toString(), "b5");
+        QCOMPARE(note.value("quote").toString(), "Türkçe açıklama 🧪\n\n### Ayrıntı\n\n- Kontrol et.");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        // Partial ends: Delete keeps the head of the first block and merges the tail of the last.
+        sweep(point("b3", 7), point("b5", 3));
+        QTRY_COMPARE(view->property("rangeEnd").toInt(), 4);
+        view->forceActiveFocus();
+        QTest::keyClick(ui.window, Qt::Key_Delete);
+        QTRY_VERIFY(model->source().contains("Türkçe trol et.\n"));
+        QVERIFY(!model->source().contains("Ayrıntı"));
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), before);
+        // Shift+click extends from the active block; a task heading in the range blocks removal.
+        // Undo re-lays out the list, so render a frame before reading positions.
+        (void) ui.window->grabWindow();
+        auto *anchor = ui.editor("İkinci açıklama");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(anchor, 2));
+        QTRY_VERIFY(anchor->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        (void) ui.window->grabWindow();
+        auto *other = ui.item("blockRich_b4");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::ShiftModifier, other->mapToScene(QPointF(4, other->height() / 2)).toPoint());
+        QTRY_COMPARE(view->property("rangeStart").toInt(), 3);
+        QCOMPARE(view->property("rangeEnd").toInt(), 6);
+        // A task heading in the range cannot be removed, so nothing changes.
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(model->source(), before);
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QCOMPARE(view->property("rangeStart").toInt(), -1);
+    }
+    void checklistItemsToggleWithOneUndo()
+    {
+        DesktopUi ui;
+        QVERIFY2(ui.open("- [ ] One\n- [x] Two\n", {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *model = ui.host.model();
+        const auto before = model->source();
+        // Each item is its own block, shown without its marker.
+        auto *first = ui.editor("One");
+        QVERIFY(first && first->property("text").toString() == "One");
+        QVERIFY(ui.click("blockCheck_b1"));
+        QTRY_COMPARE(model->source(), QString("- [x] One\n- [x] Two\n"));
+        if (const auto capture = qEnvironmentVariable("FOLUMA_CHECK_CAPTURE"); !capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture));
+        }
+        QVERIFY(ui.click("blockCheck_b2"));
+        QTRY_COMPARE(model->source(), QString("- [x] One\n- [ ] Two\n"));
+        QVERIFY(model->undo());
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), before);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void conversationRestoresMultiBlockQuote()
+    {
+        DesktopUi ui;
+        QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *view = ui.item("documentScroll");
+        QVERIFY(view);
+        const QString quote = QStringLiteral("Türkçe açıklama 🧪\n\n### Ayrıntı\n\n- Kontrol et.");
+        const QVariantMap anchor{{"blockId", "b3"}, {"endBlockId", "b5"}, {"taskId", "a"},
+                                 {"revision", "0"}, {"start", 0},         {"end", quote.size()},
+                                 {"quote", quote},  {"renderedStart", 0}, {"renderedEnd", -1}};
+        QVERIFY(ui.host.review()->queueNote(anchor, "Note on a range"));
+        QTRY_VERIFY(ui.item("revealQuote_0"));
+        QVERIFY(ui.click("revealQuote_0"));
+        QTRY_COMPARE(view->property("rangeStart").toInt(), 2);
+        QCOMPARE(view->property("rangeEnd").toInt(), 4);
+        QCOMPARE(ui.item("blockRich_b4")->property("selectedText").toString(), "Ayrıntı");
+    }
+    void saveShortcutFlushesFocusedEditor()
+    {
+        DesktopUi ui;
+        QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *editor = ui.editor("Türkçe açıklama");
+        QVERIFY(editor);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 2));
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_End);
+        ui.typeText(" saved");
+        QVERIFY(!ui.host.model()->source().contains(" saved"));
+        QTest::keySequence(ui.window, QKeySequence::Save);
+        QVERIFY(ui.file.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(ui.file.readAll()).contains("🧪 saved\n"));
+        QVERIFY(!ui.host.model()->dirty());
+    }
+    void blockEditingAndLocalImages()
+    {
+        DesktopUi ui;
+        QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *model = ui.host.model();
+        const auto before = model->source();
+        auto *text = ui.editor("Türkçe açıklama");
+        QVERIFY(text);
+        QCOMPARE(text->objectName(), "blockEditor_b3");
+        (void) ui.window->grabWindow();
+        // Hover over the text shows the gutter of that block, aligned with its first line.
+        ui.hover(text);
+        QTRY_VERIFY(ui.shown("addBlock_b3") && ui.shown("blockGrip_b3"));
+        auto *add = ui.item("addBlock_b3");
+        QVERIFY(qAbs(add->mapToScene(add->boundingRect().center()).y() - ui.at(text, 0).y()) <= 2);
+        // Moving onto the icons keeps them visible.
+        QTest::mouseMove(ui.window, add->mapToScene(add->boundingRect().center()).toPoint());
+        QTest::qWait(50);
+        QVERIFY(ui.shown("addBlock_b3"));
         const auto captureDir = qEnvironmentVariable("FOLUMA_EDITOR_CAPTURE");
         if (!captureDir.isEmpty()) {
             QVERIFY(ui.window->grabWindow().save(captureDir));
         }
-        QVERIFY(ui.click("editTaskBlock_a"));
-        QTRY_VERIFY(ui.item("taskTextEditor") && ui.item("taskTextEditor")->hasActiveFocus());
-        auto *editor = ui.item("taskTextEditor");
-        QVERIFY(editor->property("cursorPosition").toInt() > 2);
-        const auto before = ui.host.model()->source();
+        // A list block is rendered until the caret enters it, then shows its raw Markdown.
+        auto *list = ui.editor("- Kontrol et.");
+        auto *listRich = ui.item("blockRich_b5");
+        QVERIFY(list && listRich && listRich->isVisible());
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(list, 4));
+        QTRY_VERIFY(list->hasActiveFocus() && !listRich->isVisible());
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 3));
+        QTRY_VERIFY(text->hasActiveFocus());
+        QVERIFY(listRich->isVisible());
         QTest::keyClick(ui.window, Qt::Key_End);
         ui.typeText(" edited");
+        QCOMPARE(model->source(), before);
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(model->source().contains("Türkçe açıklama 🧪 edited\n"));
+        QVERIFY(ui.editor("🧪 edited") == text);
         QVERIFY(ui.click("toolbarHeading"));
         QTRY_VERIFY(ui.item("insertSubheading"));
         QVERIFY(ui.click("insertSubheading"));
-        QTRY_VERIFY(editor->property("text").toString().contains("#### Subheading"));
-        QVERIFY(ui.click("applyTaskText"));
-        QTRY_VERIFY(ui.host.model()->source() != before);
-        QVERIFY(ui.host.model()->undo());
-        QCOMPARE(ui.host.model()->source(), before);
+        QTRY_VERIFY(model->source().contains("🧪 edited\n\n#### Subheading\n\n### Ayrıntı"));
+        auto *heading = ui.editor("Subheading");
+        QTRY_VERIFY(heading && heading->hasActiveFocus());
+        QCOMPARE(heading->property("selectedText").toString(), "Subheading");
+        QVERIFY(model->undo());
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), before);
         QImage image(10, 5, QImage::Format_RGB32);
         image.fill(Qt::red);
         const auto path = ui.dir.filePath("test image.png");
@@ -140,44 +334,59 @@ private slots:
         QCOMPARE(ui.host.localTaskImages(markdown, ui.file.fileName()),
                  QList<QUrl>{QUrl::fromLocalFile(QFileInfo(path).canonicalFilePath())});
         QVERIFY(ui.host.localTaskImages("![Remote](https://example.com/a.png)", ui.file.fileName()).isEmpty());
+        QVERIFY(!model->blocks()->insertAfter("b3", markdown, model->revision()).isEmpty());
+        QTRY_VERIFY(ui.item("blockImage_b11") && ui.item("blockImage_b11")->property("status").toInt() == 1);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 
-    void gutterAddsABlockAndDragReordersTasks()
+    void plusInsertsBelowAndGripMovesWithOneUndo()
     {
         DesktopUi ui;
         QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), {1440, 1100}), qPrintable(ui.warnings.join("\n")));
         auto *model = ui.host.model();
+        auto *blocks = model->blocks();
         const auto before = model->source();
-        auto *passage = ui.item("planText_a");
-        QVERIFY(passage);
-        const auto point = passage->mapToScene(QPointF(12, 8)).toPoint();
-        QTest::mouseMove(ui.window, point);
-        QTRY_VERIFY(ui.item("addTaskBlock_a") && ui.item("addTaskBlock_a")->isVisible());
-        QVERIFY(ui.click("addTaskBlock_a"));
-        QTRY_VERIFY(ui.item("addBlockHeading") && ui.item("addBlockHeading")->isVisible());
-        QVERIFY(ui.click("addBlockHeading"));
-        QTRY_VERIFY(ui.item("taskTextEditor"));
-        QCOMPARE(ui.item("taskTextEditor")->property("selectedText").toString(), "### Heading");
-        QVERIFY(ui.click("applyTaskText"));
-        QTRY_VERIFY(model->source().contains("### Heading"));
+        (void) ui.window->grabWindow();
+        ui.hover(ui.editor("Türkçe açıklama"));
+        QTRY_VERIFY(ui.shown("addBlock_b3"));
+        QVERIFY(ui.click("addBlock_b3"));
+        QTRY_VERIFY(ui.item("insertParagraph") && ui.item("insertParagraph")->isVisible());
+        QVERIFY(ui.click("insertParagraph"));
+        QTRY_COMPARE(blocks->idAt(blocks->indexOf("b3") + 1), "b10");
+        auto *created = ui.item("blockEditor_b10");
+        QTRY_VERIFY(created && created->hasActiveFocus());
+        ui.typeText("Yeni paragraf");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(model->source().contains("Türkçe açıklama 🧪\n\nYeni paragraf\n\n### Ayrıntı"));
+        QVERIFY(model->undo());
         QVERIFY(model->undo());
         QCOMPARE(model->source(), before);
 
+        // A paragraph moves from task b into task a; the drop line shows the gap while dragging.
         (void) ui.window->grabWindow();
-        passage = ui.item("planText_a");
-        auto *destination = ui.item("planText_b");
-        QVERIFY(passage && destination);
-        QTest::mouseMove(ui.window, passage->mapToScene(QPointF(12, 8)).toPoint());
-        QTRY_VERIFY(ui.item("taskGrip_a") && ui.item("taskGrip_a")->isVisible());
-        auto *handle = ui.item("taskGrip_a");
-        const auto start = handle->mapToScene(handle->boundingRect().center()).toPoint();
-        const auto finish = destination->mapToScene(QPointF(16, 8)).toPoint();
-        QVERIFY(ui.window->contentItem()->contains(finish));
-        QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, start);
-        QTest::mouseMove(ui.window, (start + finish) / 2);
-        QTest::mouseMove(ui.window, finish);
-        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, finish);
+        auto *source = ui.editor("İkinci açıklama");
+        auto *destination = ui.editor("Türkçe açıklama");
+        QVERIFY(source && destination);
+        ui.hover(source);
+        QTRY_VERIFY(ui.shown("blockGrip_b7"));
+        ui.drag(ui.item("blockGrip_b7"), destination->mapToScene(QPointF(20, 2)).toPoint());
+        QTRY_VERIFY(ui.item("dropIndicator") && ui.item("dropIndicator")->isVisible());
+        QCOMPARE(ui.item("desktopDocument")->findChild<QQuickItem *>("documentScroll")->property("dropIndex").toInt(), 2);
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier,
+                            destination->mapToScene(QPointF(20, 2)).toPoint());
+        QTRY_COMPARE(blocks->idAt(2), "b7");
+        QVERIFY(model->source().contains("<!-- foluma-task:a -->\n\nİkinci açıklama.\n\nTürkçe"));
+        QVERIFY(!ui.item("dropIndicator")->isVisible());
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), before);
+
+        // A task heading drags its whole section.
+        (void) ui.window->grabWindow();
+        ui.hover(ui.editor("İkinci iş"));
+        QTRY_VERIFY(ui.shown("blockGrip_b6"));
+        ui.drag(ui.item("blockGrip_b6"), ui.editor("İlk iş")->mapToScene(QPointF(20, 2)).toPoint());
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier,
+                            ui.editor("İlk iş")->mapToScene(QPointF(20, 2)).toPoint());
         QTRY_COMPARE(model->idAt(0), "b");
         QVERIFY(model->undo());
         QCOMPARE(model->source(), before);
@@ -192,8 +401,8 @@ private slots:
         const auto before = model->source();
         auto *review = ui.host.review();
         const QString quote = "İkinci açıklama.";
-        const QVariantMap anchor{
-            {"taskId", "b"}, {"revision", "0"}, {"start", 0}, {"end", quote.size()}, {"quote", quote}};
+        const QVariantMap anchor{{"blockId", "b7"}, {"taskId", "b"},       {"revision", "0"},
+                                 {"start", 0},        {"end", quote.size()}, {"quote", quote}};
         QVERIFY(review->queueNote(anchor, "Keep this with the second task"));
         QVERIFY(!model->moveTask("a", "a", model->revision()));
         QCOMPARE(model->source(), before);
@@ -393,7 +602,7 @@ private slots:
             QVERIFY(snapshot.save(captureDir + "/outline-" + QString::number(viewport.width()) + ".png"));
         }
         QVERIFY(snapshot.pixelColor((sample * snapshot.devicePixelRatio()).toPoint()).lightness() < 90);
-        auto firstSection = ui.item("planSectionNumber_a");
+        auto firstSection = ui.item("taskNumber_a");
         QVERIFY(firstSection && firstSection->isVisible());
         QCOMPARE(firstSection->property("text").toString(), "01");
         const auto plan = ui.item("desktopDocument");
@@ -440,18 +649,10 @@ private slots:
         const QByteArray bytes("# Plan\n\nFirst paragraph.\n\nSecond **block** with detail.\n");
         QVERIFY2(ui.open(bytes, viewport), qPrintable(ui.warnings.join("\n")));
         const auto review = ui.host.review();
-        auto view = ui.item("planText");
-        QVERIFY(view);
-        auto text = named(view, "documentText");
+        (void) ui.window->grabWindow();
+        auto text = ui.editor("block");
         QVERIFY(text);
-        const auto document = text->property("textDocument").value<QQuickTextDocument *>();
-        QVERIFY(document);
-        const auto cursor = document->textDocument()->find("block");
-        QVERIFY(cursor.hasSelection());
-        QRectF rect;
-        QVERIFY(QMetaObject::invokeMethod(text, "positionToRectangle", Q_RETURN_ARG(QRectF, rect),
-                                          Q_ARG(int, cursor.selectionStart() + 2)));
-        const auto point = text->mapToScene(rect.center()).toPoint();
+        const auto point = ui.at(text, text->property("text").toString().indexOf("block") + 2);
         QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, point);
         QTRY_VERIFY(ui.item("annotationComment") && ui.item("annotationComment")->hasActiveFocus());
         ui.typeText("Please check\nSecond line");
@@ -478,7 +679,9 @@ private slots:
         const auto queued = review->messages().first().toMap();
         QCOMPARE(queued.value("status").toString(), "queued");
         QCOMPARE(queued.value("comment").toString(), "Please check\nSecond line");
-        QCOMPARE(queued.value("anchor").toMap().value("quote").toString(), "Second block with detail.");
+        // The editor shows Markdown source, so the quote is the exact source text of the block.
+        QCOMPARE(queued.value("anchor").toMap().value("quote").toString(), "Second **block** with detail.");
+        QCOMPARE(queued.value("anchor").toMap().value("blockId").toString(), "b3");
         QVERIFY(review->requests().isEmpty());
         QCOMPARE(ui.host.model()->source(), QString::fromUtf8(bytes));
         auto state = ui.item("messageState_0");
@@ -500,12 +703,13 @@ private slots:
         QTRY_COMPARE(review->messages().size(), 1);
         QCOMPARE(review->messages().first().toMap().value("status").toString(), "queued");
         (void) ui.window->grabWindow();
-        const auto revisit = text->mapToScene(rect.center()).toPoint();
+        const auto revisit = point;
         QVERIFY(documentView->mapRectToScene(documentView->boundingRect()).contains(revisit));
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(ui.editor("First paragraph"), 2));
+        QTRY_COMPARE(documentView->property("activeBlock").toMap().value("blockId").toString(), "b2");
+        QTRY_VERIFY(!ui.item("messageState_0")->property("text").toString().contains("Selected block"));
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, revisit);
-        const auto selectedAnchor = queued.value("anchor").toMap();
-        QTRY_COMPARE(documentView->property("activeBlock").toMap().value("revision"), selectedAnchor.value("revision"));
-        QCOMPARE(documentView->property("activeBlock").toMap().value("start"), selectedAnchor.value("start"));
+        QTRY_COMPARE(documentView->property("activeBlock").toMap().value("blockId").toString(), "b3");
         QTRY_VERIFY(ui.item("messageState_0")->property("text").toString().contains("Selected block"));
         QVERIFY(ui.click("sendQueuedNote_0"));
         QTRY_COMPARE(review->messages().first().toMap().value("status").toString(), "local");
@@ -518,7 +722,7 @@ private slots:
         QTest::addColumn<QString>("quote");
         QTest::addColumn<QString>("decision");
         QTest::newRow("accept") << QString("a") << QString("açıklama 🧪") << QString("accepted");
-        QTest::newRow("reject") << QString("b") << QString("açıklama") << QString("rejected");
+        QTest::newRow("reject") << QString("b") << QString("İkinci açıklama") << QString("rejected");
         QTest::newRow("markdown") << QString() << QString("iki sözcük") << QString("local");
     }
     void selectedPassage()
@@ -538,34 +742,42 @@ private slots:
         QVERIFY(ui.click("closeConversation"));
         QTRY_VERIFY(!panel->isVisible());
         (void) ui.window->grabWindow();
-        auto view = ui.item(task.isEmpty() ? "planText" : "planText_" + task);
-        QVERIFY(view && view->isVisible());
-        auto text = named(view, "documentText");
-        QVERIFY(text);
-        const auto document = text->property("textDocument").value<QQuickTextDocument *>();
-        QVERIFY(document);
-        const auto cursor = document->textDocument()->find(quote);
-        QVERIFY(cursor.hasSelection());
+        auto text = ui.editor(quote);
+        QVERIFY(text && text->isVisible());
+        // The anchor uses raw Markdown offsets; the selection itself is made on the rendered text.
+        const auto first = text->property("text").toString().indexOf(quote);
+        const auto last = first + quote.size();
+        auto rich = ui.item("blockRich_" + text->objectName().mid(12));
+        QVERIFY(rich && rich->isVisible());
+        QString shown;
+        QVERIFY(QMetaObject::invokeMethod(rich, "getText", Q_RETURN_ARG(QString, shown), Q_ARG(int, 0),
+                                          Q_ARG(int, rich->property("length").toInt())));
+        const auto shownFirst = shown.indexOf(quote);
         QRectF start, end;
-        QVERIFY(QMetaObject::invokeMethod(text, "positionToRectangle", Q_RETURN_ARG(QRectF, start),
-                                          Q_ARG(int, cursor.selectionStart())));
-        QVERIFY(QMetaObject::invokeMethod(text, "positionToRectangle", Q_RETURN_ARG(QRectF, end),
-                                          Q_ARG(int, cursor.selectionEnd())));
-        const auto from = text->mapToScene(start.center()).toPoint();
-        const auto to = text->mapToScene(end.center()).toPoint();
+        QVERIFY(QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, start), Q_ARG(int, shownFirst)));
+        QVERIFY(QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, end),
+                                          Q_ARG(int, shownFirst + int(quote.size()))));
+        // Start at the left edge of the first glyph and stop at the left edge after the last one.
+        const auto from = rich->mapToScene(QPointF(start.left() + 1, start.center().y())).toPoint();
+        const auto to = rich->mapToScene(QPointF(end.left() - 1 + 2, end.center().y())).toPoint();
         QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, from);
         QTest::mouseMove(ui.window, (from + to) / 2);
         QTest::mouseMove(ui.window, to);
         QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, to);
-        QTRY_COMPARE(text->property("selectedText").toString(), quote);
+        QTRY_COMPARE(rich->property("selectedText").toString(), quote);
+        // Selecting keeps the rendering; only the caret switches a block to raw Markdown.
+        QVERIFY(rich->isVisible());
+        const auto model = ui.host.model();
+        QCOMPARE(model->source(), source);
         QVERIFY(ui.click("addNote"));
         QTRY_VERIFY(panel->isVisible() && composer->hasActiveFocus());
         QVERIFY(ui.item("draftQuote") && ui.item("draftQuote")->isVisible());
         QCOMPARE(ui.item("draftQuote")->property("text").toString(), quote);
         const auto anchor = review->anchor();
         QCOMPARE(anchor.value("taskId").toString(), task);
-        QCOMPARE(anchor.value("start").toInt(), cursor.selectionStart());
-        QCOMPARE(anchor.value("end").toInt(), cursor.selectionEnd());
+        QCOMPARE(anchor.value("start").toInt(), first);
+        QCOMPARE(anchor.value("end").toInt(), last);
+        QCOMPARE(anchor.value("blockId").toString(), text->objectName().mid(12));
         QCOMPARE(anchor.value("revision").toString(), "0");
         QCOMPARE(anchor.value("quote").toString(), quote);
         ui.typeText("Check this");

@@ -1,0 +1,197 @@
+#include "test_helpers.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <foluma/session.hpp>
+
+using namespace foluma;
+namespace
+{
+Edit blockEdit(const Session &s, std::string operation, std::string id, std::string value = {})
+{
+    return {s.state().documentId, std::move(id), std::move(operation), std::move(value)};
+}
+std::string text(const Session &s, std::size_t row)
+{
+    const auto &b = s.state().blocks.at(row);
+    return s.state().source.substr(b.begin, b.end - b.begin);
+}
+std::vector<std::string> ids(const Session &s)
+{
+    std::vector<std::string> result;
+    for (const auto &b : s.state().blocks) {
+        result.push_back(b.id);
+    }
+    return result;
+}
+} // namespace
+
+TEST_CASE("plain Markdown splits into typed top-level blocks")
+{
+    Session s(planCodec(), "# Title\n\nFirst *para*\nline two.\n\n![Alt](a.png)\n\n### Sub\n\n- item\n- item\n");
+    REQUIRE(s.editable());
+    const auto &blocks = s.state().blocks;
+    REQUIRE(blocks.size() == 5);
+    CHECK(blocks[0].type == "heading");
+    CHECK(blocks[0].level == 1);
+    CHECK(blocks[1].type == "paragraph");
+    CHECK(text(s, 1) == "First *para*\nline two.");
+    CHECK(blocks[2].type == "image");
+    CHECK(blocks[3].level == 3);
+    CHECK(blocks[4].type == "markdown");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4", "b5"});
+}
+
+TEST_CASE("plan blocks hide metadata and markers and know their task")
+{
+    Session s(planCodec(), fixture());
+    const auto &blocks = s.state().blocks;
+    REQUIRE(blocks.size() == 9);
+    CHECK(blocks[0].type == "heading");
+    CHECK(blocks[0].taskId.empty());
+    CHECK(blocks[1].type == "task");
+    CHECK(blocks[1].taskId == "a");
+    CHECK(text(s, 1) == "## İlk iş");
+    CHECK(s.state().source.substr(blocks[1].end, blocks[1].tail - blocks[1].end) == "\n<!-- foluma-task:a -->");
+    CHECK(blocks[2].taskId == "a");
+    CHECK(blocks[3].type == "heading");
+    CHECK(blocks[3].taskId == "a");
+    CHECK(blocks[5].type == "task");
+    CHECK(blocks[5].taskId == "b");
+    CHECK(blocks[7].taskId.empty());
+}
+
+TEST_CASE("block ids survive text edits, moves, inserts and undo")
+{
+    const std::string source = "# T\n\nAlpha.\n\nBeta.\n\nGamma.\n";
+    Session s(planCodec(), source);
+    REQUIRE(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4"});
+
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b3", "Beta edited.")}, 0));
+    CHECK(s.state().source == "# T\n\nAlpha.\n\nBeta edited.\n\nGamma.\n");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4"});
+
+    REQUIRE(s.execute({blockEdit(s, "block.move", "b4", "b2")}, 1));
+    CHECK(s.state().source == "# T\n\nGamma.\n\nAlpha.\n\nBeta edited.\n");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b4", "b2", "b3"});
+
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "b4", "New.")}, 2));
+    CHECK(s.state().source == "# T\n\nGamma.\n\nNew.\n\nAlpha.\n\nBeta edited.\n");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b4", "b5", "b2", "b3"});
+
+    REQUIRE(s.execute({blockEdit(s, "block.move", "b4", "b3")}, 3));
+    CHECK(s.state().source == "# T\n\nNew.\n\nAlpha.\n\nBeta edited.\n\nGamma.\n");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b5", "b2", "b3", "b4"});
+
+    REQUIRE(s.execute({blockEdit(s, "block.remove", "b4")}, 4));
+    CHECK(s.state().source == "# T\n\nNew.\n\nAlpha.\n\nBeta edited.\n");
+
+    REQUIRE(s.undo(5));
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b5", "b2", "b3", "b4"});
+    REQUIRE(s.undo(6));
+    REQUIRE(s.undo(7));
+    REQUIRE(s.undo(8));
+    REQUIRE(s.undo(9));
+    CHECK(s.state().source == source);
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4"});
+    // An undone block's id is not handed out again.
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "b4", "Later.")}, 10));
+    CHECK(s.state().blocks.back().id == "b6");
+}
+
+TEST_CASE("block commands keep every other byte and the line break style")
+{
+    const std::string source = "Intro  \r\n\r\n\r\nKeep *this*   \r\n\r\nLast";
+    Session s(planCodec(), source);
+    REQUIRE(s.state().blocks.size() == 3);
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b1", "Changed\nline")}, 0));
+    CHECK(s.state().source == "Changed\r\nline\r\n\r\n\r\nKeep *this*   \r\n\r\nLast");
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "b3", "After last")}, 1));
+    CHECK(s.state().source.ends_with("Last\r\n\r\nAfter last"));
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "", "Appended")}, 2));
+    CHECK(s.state().source.ends_with("After last\r\n\r\nAppended"));
+}
+
+TEST_CASE("empty documents accept a first block")
+{
+    Session s(planCodec(), "");
+    REQUIRE(s.state().blocks.empty());
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "", "# Start")}, 0));
+    CHECK(s.state().source == "# Start\n");
+    CHECK(s.state().blocks.at(0).id == "b1");
+}
+
+TEST_CASE("plan block commands keep task structure valid")
+{
+    Session s(planCodec(), fixture());
+    const auto before = s.state().source;
+    // A paragraph moves from task a to the end of task b and is undone in one step.
+    REQUIRE(s.execute({blockEdit(s, "block.move", "b3", "b7")}, 0));
+    CHECK(plan(s.state()).tasks[0].description.find("Türkçe") == std::string::npos);
+    CHECK(plan(s.state()).tasks[1].description.find("Türkçe") != std::string::npos);
+    CHECK(s.state().blocks.at(6).id == "b3");
+    REQUIRE(s.undo(1));
+    CHECK(s.state().source == before);
+
+    // Inserting after a task heading lands below its hidden marker.
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "b2", "Önce bu.")}, 2));
+    CHECK(s.state().source.find("<!-- foluma-task:a -->\n\nÖnce bu.\n\nTürkçe") != std::string::npos);
+    CHECK(plan(s.state()).tasks[0].description.starts_with("\nÖnce bu."));
+    REQUIRE(s.undo(3));
+
+    // Task headings keep their marker: renaming works, demoting or moving does not.
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b2", "## İlk iş yeniden")}, 4));
+    CHECK(plan(s.state()).tasks[0].title == "İlk iş yeniden");
+    CHECK(s.state().blocks.at(1).id == "b2");
+    CHECK_FALSE(s.execute({blockEdit(s, "block.text", "b2", "### Demoted")}, 5));
+    CHECK_FALSE(s.execute({blockEdit(s, "block.move", "b2", "b8")}, 5));
+    CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b2")}, 5));
+    CHECK_FALSE(s.execute({blockEdit(s, "block.text", "missing", "x")}, 5));
+    CHECK_FALSE(s.execute({{"wrong", "b3", "block.text", std::string("x")}}, 5));
+    CHECK_FALSE(s.execute({blockEdit(s, "block.insertAfter", "b3", "  \n")}, 5));
+    CHECK(s.revision() == 5);
+}
+TEST_CASE("several block removes are one undo step")
+{
+    Session s(planCodec(), fixture());
+    const auto before = s.state().source;
+    REQUIRE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.remove", "b5"),
+                       blockEdit(s, "block.remove", "b4")},
+                      0));
+    CHECK(s.state().source.find("Türkçe") == std::string::npos);
+    CHECK(s.state().source.find("Ayrıntı") == std::string::npos);
+    CHECK(s.state().source.find("Kontrol et.") == std::string::npos);
+    CHECK(s.state().blocks.at(2).id == "b6");
+    REQUIRE(s.undo(1));
+    CHECK(s.state().source == before);
+    // A task in the range, a repeated block or a mixed batch rejects the whole step.
+    CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.remove", "b6")}, 2));
+    CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.remove", "b3")}, 2));
+    CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.move", "b4", "b7")}, 2));
+    CHECK(s.state().source == before);
+    // A delete across blocks: trim the first, drop the middle, merge the rest of the last into the first.
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b3", "Türkçe Kontrol et."), blockEdit(s, "block.remove", "b4"),
+                       blockEdit(s, "block.remove", "b5")},
+                      2));
+    CHECK(s.state().source.find("Türkçe Kontrol et.\n") != std::string::npos);
+    CHECK(s.state().source.find("Ayrıntı") == std::string::npos);
+    REQUIRE(s.undo(3));
+    CHECK(s.state().source == before);
+}
+
+TEST_CASE("checklist items are separate blocks and stay one tight list")
+{
+    Session s(planCodec(), "- [ ] One\n- [x] Two\n  more\n\n* plain\n* list\n");
+    const auto &blocks = s.state().blocks;
+    REQUIRE(blocks.size() == 3);
+    CHECK(blocks[0].type == "check");
+    CHECK(text(s, 0) == "- [ ] One");
+    CHECK(text(s, 1) == "- [x] Two\n  more");
+    CHECK(blocks[2].type == "markdown");
+    // A new item lands right below without a blank line; removing one keeps the rest of the list.
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "b1", "- [ ] Half")}, 0));
+    CHECK(s.state().source == "- [ ] One\n- [ ] Half\n- [x] Two\n  more\n\n* plain\n* list\n");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b4", "b2", "b3"});
+    REQUIRE(s.execute({blockEdit(s, "block.remove", "b1")}, 1));
+    CHECK(s.state().source == "- [ ] Half\n- [x] Two\n  more\n\n* plain\n* list\n");
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b2", "- [ ] Two")}, 2));
+    CHECK(s.state().source == "- [ ] Half\n- [ ] Two\n\n* plain\n* list\n");
+}

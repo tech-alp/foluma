@@ -8,6 +8,7 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopMain.qml
         DesktopDocument.qml
         DesktopNavigation.qml
+        DesktopSettings.qml
         DesktopHeader.qml
         DesktopTool.qml
         DesktopGlyph.qml

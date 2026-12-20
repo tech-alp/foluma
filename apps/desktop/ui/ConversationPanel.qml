@@ -13,10 +13,13 @@ Rectangle {
     required property Material3Theme theme
     property var activeBlock: ({})
     property var revealedAnchor: null
+    // Block ids live for the whole session, so a note stays linked to its block after edits.
     function matches(anchor: var): bool {
-        if (revealedAnchor && anchor.taskId && anchor.taskId === revealedAnchor.taskId && anchor.revision === revealedAnchor.revision && anchor.start === revealedAnchor.start && anchor.end === revealedAnchor.end && anchor.quote === revealedAnchor.quote)
+        if (!anchor.blockId || !anchor.quote)
+            return false;
+        if (revealedAnchor && anchor.blockId === revealedAnchor.blockId && anchor.start === revealedAnchor.start && anchor.end === revealedAnchor.end)
             return true;
-        return !!anchor.quote && anchor.revision === activeBlock.revision && anchor.taskId === activeBlock.taskId && anchor.start < activeBlock.end && anchor.end > activeBlock.start;
+        return anchor.blockId === activeBlock.blockId;
     }
     onActiveBlockChanged: if (visible) {
         const first = messages.findIndex(item => matches(item.anchor));
@@ -51,6 +54,8 @@ Rectangle {
     onMessagesChanged: if (!messages.length)
         requestId = ""
 
+    // Sits in the window's draggable title band.
+    readonly property Item titleControl: closeConversation
     ColumnLayout {
         anchors.fill: parent
         anchors.leftMargin: panel.margin
@@ -59,7 +64,7 @@ Rectangle {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 54
+            Layout.preferredHeight: 48
             spacing: panel.theme.spacingSmall
             DesktopGlyph {
                 symbol: "chat"
