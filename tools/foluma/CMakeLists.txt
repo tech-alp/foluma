@@ -2,8 +2,7 @@ add_executable(foluma_cli main.cpp check.cpp skills.cpp commands.hpp)
 set_target_properties(foluma_cli PROPERTIES OUTPUT_NAME foluma)
 target_link_libraries(foluma_cli PRIVATE foluma_agent_bridge foluma_plan)
 
-# The CLI finds its skills at <exe dir>/../share/foluma/skills. The build tree mirrors that layout with a
-# link to the source skills, so skill edits reach linked agents without a reinstall.
+# The build tree links to source skills, so development edits do not need a reinstall.
 cmake_path(SET foluma_skills_source NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../../skills")
 cmake_path(SET foluma_skills_build NORMALIZE "${CMAKE_CURRENT_BINARY_DIR}/../share/foluma/skills")
 cmake_path(GET foluma_skills_build PARENT_PATH foluma_skills_parent)
@@ -11,5 +10,26 @@ file(MAKE_DIRECTORY "${foluma_skills_parent}")
 file(CREATE_LINK "${foluma_skills_source}" "${foluma_skills_build}" SYMBOLIC COPY_ON_ERROR)
 
 include(GNUInstallDirs)
+set(foluma_skills_install "${CMAKE_INSTALL_DATADIR}/foluma/skills")
+# Relative destinations must stay relative to the executable when --prefix changes.
+if(IS_ABSOLUTE "${foluma_skills_install}")
+    set(foluma_skills_lookup "${CMAKE_INSTALL_FULL_DATADIR}/foluma/skills")
+elseif(IS_ABSOLUTE "${CMAKE_INSTALL_BINDIR}")
+    message(FATAL_ERROR "Foluma requires an absolute CMAKE_INSTALL_DATADIR with an absolute CMAKE_INSTALL_BINDIR")
+else()
+    file(RELATIVE_PATH foluma_skills_lookup "/${CMAKE_INSTALL_BINDIR}" "/${foluma_skills_install}")
+endif()
+target_compile_definitions(
+    foluma_cli
+    PRIVATE
+        "FOLUMA_INSTALLED_SKILLS_DIR=\"${foluma_skills_lookup}\"" "FOLUMA_BUILD_CLI_DIR=\"$<TARGET_FILE_DIR:foluma_cli>\""
+        "FOLUMA_BUILD_SKILLS_DIR=\"${foluma_skills_build}\"")
+# A local install reuses Qt from the configured SDK. Distribution packaging can
+# bundle Qt and set its own relative runtime paths instead.
+if(APPLE AND NOT CMAKE_INSTALL_RPATH)
+    cmake_path(GET Qt6_DIR PARENT_PATH foluma_qt_cmake_dir)
+    cmake_path(GET foluma_qt_cmake_dir PARENT_PATH foluma_qt_lib_dir)
+    set_target_properties(foluma_cli PROPERTIES INSTALL_RPATH "${foluma_qt_lib_dir}")
+endif()
 install(TARGETS foluma_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY "${foluma_skills_source}/" DESTINATION ${CMAKE_INSTALL_DATADIR}/foluma/skills)
+install(DIRECTORY "${foluma_skills_source}/" DESTINATION "${foluma_skills_install}")

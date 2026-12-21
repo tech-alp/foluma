@@ -69,7 +69,7 @@ add_test(
     COMMAND
         foluma_cli
         check
-        "${CMAKE_CURRENT_SOURCE_DIR}/../skills/foluma-plan/references/example.md"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../skills/foluma-plan/references/website-relaunch-example.md"
         "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/explicit-plan-views.md")
 add_test(NAME foluma_cli_check_rejects_plain_markdown COMMAND foluma_cli check "${CMAKE_CURRENT_SOURCE_DIR}/../README.md")
 set_tests_properties(foluma_cli_check_rejects_plain_markdown PROPERTIES WILL_FAIL TRUE)

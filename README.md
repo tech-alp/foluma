@@ -115,17 +115,28 @@ Mevcut Plan Haritası, isteğe bağlı `FOLUMA_BUILD_QANAVA=ON` QuickQanava sunu
 Open a Markdown plan in Foluma. In **Conversation**, click **Copy agent setup**
 and paste the instructions into an existing local agent session (for example,
 Codex or Claude Code). When it starts polling, the panel shows **Agent ready**.
-Foluma does not launch or sign in to an agent. The connection closes when you
-open or reload a document. No TCP port or daemon is required.
+Foluma does not launch or sign in to an agent. Open more Markdown files from
+the **Plans** sidebar to keep them in one window. Not-yet-saved document edits,
+conversation history, and agent connections stay with their own plan while you
+switch. Reloading a plan resets that plan's conversation; closing the window
+ends all connections. No TCP port or daemon is required.
 
-The setup uses the `foluma` CLI built under `tools/foluma`. In a developer build the
-desktop finds the sibling CLI; in a separate installation put it on PATH.
+On macOS, a terminal agent can show its generated plan in the running desktop
+app with `open -a /absolute/path/to/Foluma.app /absolute/path/to/plan.md`.
+Run **Copy agent setup** for the plan you want that agent to review.
+
+For a local installation, build first, then run
+`cmake --install <build-dir> --prefix "$HOME/.local"`. Put `$HOME/.local/bin` on PATH.
+**Copy agent setup** uses the installed CLI when it is on the desktop application's PATH.
+A developer build falls back to its sibling CLI; removing that build removes the fallback.
 The desktop's `--agent-bridge` flag remains available for automation.
 
 Agent skills live in `skills/`. `foluma skills link` links them into `~/.claude/skills` and
-`~/.codex/skills` (`--agent claude,codex`, `--dry-run`; `unlink` and `status` too). The CLI reads
-them from `<exe dir>/../share/foluma/skills`, which the build tree links to `skills/` and
-`cmake --install` copies. It never replaces a folder or link it did not create.
+`~/.agents/skills` for Codex (`--agent claude,codex`, `--dry-run`; `unlink` and `status` too).
+For persistent links, run the installed CLI (for example, `"$HOME/.local/bin/foluma" skills link`).
+It links to the installed skill folders, including their references. The build CLI instead links to
+the build tree for development. A folder or link pointing elsewhere is left untouched, including
+links in the old Codex location `~/.codex/skills`.
 `foluma check FILE.md` validates a plan the way the editor reads it.
 1. Run `foluma poll SESSION` before sending. Foluma keeps drafts and queued notes if no agent is waiting.
 2. Press **Send to Agent** to send the queued notes and optional draft in one request. Read the ordered `notes` array; each note has a `comment` and may include an `anchor` and the task’s current description (`before`).
