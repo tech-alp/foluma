@@ -14,14 +14,22 @@ class ViewerController final : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("The desktop host owns file storage")
     Q_PROPERTY(foluma::quick::PlanListModel *model READ model NOTIFY modelChanged)
-    Q_PROPERTY(ReviewController *review READ review CONSTANT)
+    Q_PROPERTY(ReviewController *review READ review NOTIFY activeAgentSessionChanged)
+    Q_PROPERTY(QStringList agentSessions READ agentSessions NOTIFY agentSessionsChanged)
+    Q_PROPERTY(int activeAgentSession READ activeAgentSession NOTIFY activeAgentSessionChanged)
+    Q_PROPERTY(bool hasConversation READ hasConversation NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList openPlans READ openPlans NOTIFY openPlansChanged)
+    Q_PROPERTY(int activePlan READ activePlan NOTIFY openPlansChanged)
+    Q_PROPERTY(bool workspaceHasPendingChanges READ workspaceHasPendingChanges NOTIFY stateChanged)
+    Q_PROPERTY(bool workspaceHasDocumentEdits READ workspaceHasDocumentEdits NOTIFY stateChanged)
+    Q_PROPERTY(bool workspaceHasConversation READ workspaceHasConversation NOTIFY stateChanged)
     Q_PROPERTY(QString path READ path NOTIFY modelChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QUrl pendingLink READ pendingLink NOTIFY pendingLinkChanged)
     Q_PROPERTY(bool pendingChanges READ pendingChanges NOTIFY stateChanged)
 public:
     explicit ViewerController(QObject *parent = nullptr);
-    foluma::quick::PlanListModel *model() const { return model_.get(); }
+    foluma::quick::PlanListModel *model() const { return current().model.get(); }
     QUrl pendingLink() const { return pendingLink_; }
     Q_INVOKABLE QString imageMarkdown(const QUrl &selected);
     // For a dropped file: copies an image from outside the document folder into images/ next to the
@@ -37,11 +45,23 @@ public:
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();
     Q_INVOKABLE void cancelLink();
-    ReviewController *review() { return &review_; }
-    QString path() const { return path_; }
+    ReviewController *review();
+    QStringList agentSessions() const;
+    int activeAgentSession() const { return current().activeAgentSession; }
+    bool hasConversation() const;
+    Q_INVOKABLE void addAgentSession();
+    Q_INVOKABLE void selectAgentSession(int index);
+    QString path() const { return current().path; }
     QString error() const { return error_; }
-    bool pendingChanges() const { return model_->dirty() || model_->hasDrafts() || review_.hasDrafts(); }
-    bool openPath(const QString &, bool discard = false);
+    bool pendingChanges() const;
+    QVariantList openPlans() const;
+    int activePlan() const { return activePlan_; }
+    Q_INVOKABLE bool selectPlan(int index);
+    bool workspaceHasPendingChanges() const;
+    bool workspaceHasDocumentEdits() const;
+    bool workspaceHasConversation() const;
+    Q_INVOKABLE bool saveAllDocuments();
+    Q_INVOKABLE bool openPath(const QString &);
     Q_INVOKABLE bool openUrl(const QUrl &, bool discard = false);
     Q_INVOKABLE bool reload(bool discard = false);
     Q_INVOKABLE bool save();
@@ -49,17 +69,38 @@ public:
     Q_INVOKABLE void clearError();
 signals:
     void modelChanged();
+    void openPlansChanged();
+    void agentSessionsChanged();
+    void activeAgentSessionChanged();
     void pendingLinkChanged();
     void stateChanged();
     void errorChanged();
 
 private:
     void report(const QString &);
-    void bindModel();
-    std::unique_ptr<foluma::quick::PlanListModel> model_;
-    ReviewController review_;
+    struct OpenPlan
+    {
+        QString path;
+        QByteArray token;
+        std::unique_ptr<quick::PlanListModel> model;
+        ReviewController primaryReview;
+        std::vector<std::unique_ptr<ReviewController>> additionalReviews;
+        int activeAgentSession = 0;
+        bool pendingChanges() const;
+        bool hasConversation() const;
+        bool hasDocumentEdits() const;
+    };
+    const OpenPlan &current() const { return *plans_[activePlan_]; }
+    OpenPlan &current() { return *plans_[activePlan_]; }
+    void bindModel(OpenPlan &);
+    void notifyPlanChanged();
+    static QString normalizedPath(const QString &);
+    std::unique_ptr<OpenPlan> makePlan(std::unique_ptr<quick::PlanListModel>);
+    bool savePlan(OpenPlan &);
+    void connectReview(ReviewController *);
+    std::vector<std::unique_ptr<OpenPlan>> plans_;
+    int activePlan_ = 0;
     QUrl pendingLink_;
-    QString path_, error_;
-    QByteArray token_;
+    QString error_;
 };
 } // namespace foluma::desktop

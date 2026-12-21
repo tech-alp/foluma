@@ -19,6 +19,7 @@ class PlanListModel final : public QAbstractListModel
     QML_UNCREATABLE("The host supplies a shared document Session")
     Q_PROPERTY(bool qanavaAvailable READ qanavaAvailable CONSTANT)
     Q_PROPERTY(QVariantMap graph READ graph NOTIFY sessionChanged)
+    Q_PROPERTY(QString planBlockId READ planBlockId NOTIFY sessionChanged)
     Q_PROPERTY(bool editable READ editable NOTIFY sessionChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY sessionChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY sessionChanged)
@@ -49,6 +50,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
     // True when the document is an editable plan; plain Markdown edits go through blocks().
     bool editable() const { return session_->editable() && session_->state().type == "foluma.plan"; }
+    QString planBlockId() const { return editable() ? QString::fromStdString(session_->state().blockId) : QString{}; }
     bool dirty() const { return session_->dirty(); }
     bool canUndo() const { return session_->canUndo(); }
     bool canRedo() const { return session_->canRedo(); }
@@ -85,6 +87,7 @@ public:
     bool placeKanbanTask(const QString &id, const QString &status, const QString &beforeId, qulonglong expected);
     Q_INVOKABLE bool setStatus(const QString &id, const QString &, qulonglong expected);
     Q_INVOKABLE bool removeTask(const QString &id, qulonglong expected);
+    Q_INVOKABLE bool editKanbanTask(const QString &id, const QString &title, QString description, qulonglong expected);
     Q_INVOKABLE bool moveTask(const QString &id, const QString &neighbour, qulonglong expected);
     Q_INVOKABLE bool setDescription(const QString &id, QString description, qulonglong expected);
     Q_INVOKABLE bool setReviewed(const QString &id, bool, qulonglong expected);

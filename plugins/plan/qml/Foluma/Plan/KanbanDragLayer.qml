@@ -4,6 +4,9 @@ import QtQuick.Layouts
 Item {
     id: root
     required property PlanListModel sourceModel
+    property bool editable: sourceModel.editable
+    onEditableChanged: if (!editable && dragging)
+        cancel(moveController.token)
     property color foreground: textPalette.text
     property color ghostColor: textPalette.base
     property color accentColor: textPalette.highlight
@@ -100,6 +103,8 @@ Item {
         moveController.cancel(token, qsTr("Taşıma iptal edildi."));
     }
     function changeStatus(id: string, status: string): void {
+        if (!editable)
+            return;
         if (sourceModel.setStatus(id, status, sourceModel.revision)) {
             taskFocusRequested(id, status);
             announce(qsTr("Görev %1 sütununa taşındı.").arg(statusLabel(status)));
@@ -176,6 +181,7 @@ Item {
             anchors.fill: parent
             taskId: moveController.taskId
             title: moveController.title
+            description: root.gestureTaskId.length ? root.sourceModel.task(root.gestureTaskId).description || "" : ""
             status: root.previewStatus
             dragLayer: root
             replica: true

@@ -1,6 +1,7 @@
 import QtQuick
+import QtQuick.Templates as T
 
-Rectangle {
+T.Control {
     id: root
     required property KanbanDragLayer dragLayer
     required property string taskId
@@ -9,15 +10,16 @@ Rectangle {
     property Item statusControl
     property color foreground: textPalette.text
     property color hoverColor: textPalette.button
-    property alias font: grip.font
     implicitWidth: 36
     implicitHeight: 36
-    radius: 6
-    color: hover.hovered || activeFocus ? hoverColor : "transparent"
-    border.width: activeFocus ? 2 : 0
-    border.color: dragLayer.accentColor
+    background: Rectangle {
+        radius: 6
+        color: root.visualFocus ? root.hoverColor : "transparent"
+        border.width: root.visualFocus ? 2 : 0
+        border.color: root.dragLayer.accentColor
+    }
     enabled: dragLayer.sourceModel && dragLayer.sourceModel.editable && !dragLayer.controller.pending
-    activeFocusOnTab: true
+    focusPolicy: Qt.TabFocus
     Accessible.role: Accessible.Button
     Accessible.name: qsTr("Taşı: %1").arg(title)
     Accessible.description: qsTr("Başka sütuna sürükleyin. Boşluk veya Enter ile görev durumu alanına geçin.")
@@ -38,11 +40,5 @@ Rectangle {
         text: "⋮⋮"
         color: root.foreground
         font.pixelSize: 20
-    }
-    TapHandler {
-        onTapped: root.focusStatus()
-    }
-    HoverHandler {
-        id: hover
     }
 }

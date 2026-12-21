@@ -1,17 +1,20 @@
 #include "test_helpers.hpp"
 #include <QClipboard>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QImage>
+#include <QInputMethodEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
 #include <QProcess>
 #include <QQmlApplicationEngine>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
@@ -209,6 +212,134 @@ private slots:
         QTRY_VERIFY(ui.shown("documentPlanMap"));
         QVERIFY(ui.item("documentKanban")->mapToScene(QPointF{}).y() <
                 ui.item("documentPlanMap")->mapToScene(QPointF{}).y());
+    }
+    void kanbanGalleryOpensBothToolbarMenus()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("documentKanban"));
+        const auto capture = qEnvironmentVariable("FOLUMA_CAPTURE_KANBAN");
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-board.png"));
+        }
+        QVERIFY(ui.click("kanbanAddTask"));
+        QTRY_VERIFY(ui.shown("kanbanAddMenuDone"));
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-add.png"));
+        }
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("kanbanAddMenuDone"));
+        QVERIFY(ui.click("kanbanBoardSettings"));
+        QTRY_VERIFY(ui.shown("kanbanToggleColumnBorder"));
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-settings.png"));
+        }
+        QVERIFY(ui.click("kanbanToggleColumnBorder"));
+        QTRY_VERIFY(ui.item("documentKanban")->property("showColumnBorder").toBool());
+        QVERIFY(!ui.shown("kanbanProgress-done"));
+        QVERIFY(ui.shown("kanbanToggleProgress"));
+        QVERIFY(ui.click("kanbanToggleProgress"));
+        QTRY_VERIFY(ui.shown("kanbanProgress-done"));
+        const auto *bar = ui.item("kanbanProgress-done");
+        const auto *label = ui.item("kanbanColumnCount-done");
+        const auto *title = ui.item("kanbanColumnTitle-done");
+        const auto *add = ui.item("kanbanAdd-done");
+        const auto sceneY = [](const QQuickItem *item) { return item->mapToScene({0, 0}).y(); };
+        QTRY_VERIFY(sceneY(label) > sceneY(title));
+        QTRY_VERIFY(sceneY(bar) > sceneY(label));
+        QTRY_VERIFY(sceneY(bar) < sceneY(add));
+        QTRY_VERIFY(qAbs(add->mapToScene(add->boundingRect().center()).x() -
+                         title->mapToScene(title->boundingRect().center()).x()) < 2);
+        QCOMPARE(bar->property("value").toDouble(), 2.0);
+        QCOMPARE(bar->property("to").toDouble(), 2.0);
+        QCOMPARE(ui.item("kanbanProgress-todo")->property("value").toDouble(), 0.0);
+        QCOMPARE(ui.item("kanbanProgress-todo")->property("to").toDouble(), 3.0);
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("kanbanToggleProgress"));
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-progress.png"));
+        }
+        QVERIFY(ui.click("kanbanBoardSettings"));
+        QVERIFY(ui.click("kanbanToggleReadOnly"));
+        QTRY_VERIFY(ui.item("documentKanban")->property("readOnly").toBool());
+        QVERIFY(!ui.item("kanbanAddTask")->isEnabled());
+        QVERIFY(ui.click("kanbanToggleReadOnly"));
+        QTRY_VERIFY(ui.item("kanbanAddTask")->isEnabled());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("kanbanToggleProgress"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void kanbanGallerySupportsTypingEditingAndAdding()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *model = ui.host.model();
+        auto *board = ui.item("documentKanban");
+        QVERIFY(board);
+        auto *list = ui.item("kanban-list-todo");
+        QVERIFY(list);
+        QVERIFY(!list->property("interactive").toBool());
+        const auto height = board->height();
+        QTRY_VERIFY(ui.shown("kanban-title-layout"));
+        auto *title = ui.item("kanban-title-layout");
+        const auto point = title->mapToScene({12, 10}).toPoint();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        QTest::mouseDClick(ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        QTRY_VERIFY(ui.shown("kanban-title-editor-layout"));
+        auto *editor = ui.item("kanban-title-editor-layout");
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QCOMPARE(editor->property("text").toString(),
+                 QStringLiteral("Kart düzenini toparla\nUzun kart açıklaması: kenarlardan kırpılmadan akmalı."));
+        const auto textLength = editor->property("text").toString().size();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, textLength - 1));
+        QTRY_VERIFY(editor->property("cursorPosition").toInt() >= textLength - 1);
+        QTest::keyClick(ui.window, Qt::Key_Right);
+        QCOMPARE(editor->property("cursorPosition").toInt(), textLength);
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ShiftModifier);
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ShiftModifier);
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ShiftModifier);
+        for (const char key : std::string_view("ek satir")) {
+            QTest::keyClick(ui.window, static_cast<Qt::Key>(QChar::fromLatin1(key).toUpper().unicode()));
+        }
+        const auto draft = editor->property("text").toString();
+        QVERIFY2(draft.endsWith(QStringLiteral("\n\n\nek satir")), qPrintable(draft));
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!ui.shown("kanban-title-editor-layout"));
+        QVERIFY(model->task("layout").value("description").toString().contains("\n\n\nek satir"));
+        auto *detail = ui.item("kanban-description-layout");
+        QVERIFY(detail);
+        const auto html = detail->property("text").toString();
+        QVERIFY(html.contains("<p>&nbsp;<br/>&nbsp;</p><p>ek satir</p>"));
+        QTRY_VERIFY(board->height() > height);
+        QTRY_VERIFY(list->height() >= list->property("contentHeight").toReal() - 1);
+
+        const auto count = model->rowCount();
+        QVERIFY(ui.click("kanbanAddTask"));
+        QTRY_VERIFY(ui.shown("kanbanAddMenuDone"));
+        QVERIFY(ui.click("kanbanAddMenuDone"));
+        QTRY_VERIFY(ui.shown("kanbanNewTaskTitle"));
+        QTRY_VERIFY(ui.item("kanbanNewTaskTitle")->hasActiveFocus());
+        for (const char key : std::string_view("yeni kart")) {
+            QTest::keyClick(ui.window, static_cast<Qt::Key>(QChar::fromLatin1(key).toUpper().unicode()));
+        }
+        QVERIFY(ui.click("kanbanConfirmNewTask"));
+        QTRY_COMPARE(model->rowCount(), count + 1);
+        const auto added = model->task(model->idAt(count));
+        QCOMPARE(added.value("title").toString(), QStringLiteral("yeni kart"));
+        QCOMPARE(added.value("status").toString(), QStringLiteral("done"));
+
+        const auto beforeAddition = board->height();
+        QVERIFY(ui.click("kanbanAdd-todo"));
+        QTRY_VERIFY(ui.shown("kanbanNewTaskTitle"));
+        QTest::keyClick(ui.window, Qt::Key_A);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(model->rowCount(), count + 2);
+        QTRY_VERIFY(board->height() > beforeAddition);
+        QTRY_VERIFY(list->height() >= list->property("contentHeight").toReal() - 1);
     }
     void settingsChangeAppearance()
     {
@@ -1197,6 +1328,165 @@ private slots:
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 
+    void navigationSearchKeepsShortcutCenteredWhileFocused()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nBody.\n", {1440, 960}));
+        auto *field = ui.item("navigationSearch");
+        auto *shortcut = ui.item("navigationSearchShortcut");
+        QVERIFY(field && shortcut);
+        field->forceActiveFocus();
+        QTRY_VERIFY(field->hasActiveFocus());
+        QVERIFY(shortcut->isVisible());
+        const auto bounds = shortcut->mapRectToItem(field, shortcut->boundingRect());
+        QVERIFY(qAbs(bounds.center().y() - field->height() / 2) <= 1);
+        QVERIFY(bounds.top() >= 0 && bounds.bottom() < field->height());
+        QVERIFY(field->property("rightPadding").toReal() > field->width() - bounds.left());
+        QTest::keyClick(ui.window, Qt::Key_A);
+        QTRY_VERIFY(!shortcut->isVisible());
+    }
+
+    void quickPlanSwitchFindsHeadingsAndPreservesConversations()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Smart Cart\n\nFirst plan.\n", {1440, 960}));
+        auto *first = ui.host.review();
+        first->setConversationDraft("Keep the first conversation");
+        QDir dir(ui.dir.path());
+        QVERIFY(dir.mkdir("Library"));
+        QFile second(dir.filePath("Library/document.md"));
+        QVERIFY(second.open(QIODevice::WriteOnly));
+        const QByteArray markdown = QStringLiteral("# Kütüphane\n\nSecond plan.\n").toUtf8();
+        QCOMPARE(second.write(markdown), markdown.size());
+        second.close();
+        QVERIFY(ui.host.openPath(second.fileName()));
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        QInputMethodEvent firstInput;
+        firstInput.setCommitString(QStringLiteral("Smart Cart"));
+        QCoreApplication::sendEvent(ui.window->activeFocusItem(), &firstInput);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.path(), ui.file.fileName());
+        QCOMPARE(ui.host.review(), first);
+        QCOMPARE(first->conversationDraft(), "Keep the first conversation");
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        QInputMethodEvent input;
+        input.setCommitString(QStringLiteral("Kütüphane"));
+        QCoreApplication::sendEvent(ui.window->activeFocusItem(), &input);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.path(), second.fileName());
+        QCOMPARE(ui.host.openPlans().size(), 2);
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        QTRY_VERIFY(ui.shown("quickPlanResult_0"));
+        QTRY_VERIFY(ui.shown("quickPlanResult_1"));
+        auto *firstResult = ui.item("quickPlanResult_0");
+        auto *secondResult = ui.item("quickPlanResult_1");
+        const auto selectionColor = [](QQuickItem *row) {
+            return QQmlProperty(row->property("background").value<QObject *>(), "color").read().value<QColor>();
+        };
+        QTRY_VERIFY(firstResult->property("highlighted").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Down, Qt::KeypadModifier);
+        QTRY_VERIFY(secondResult->property("highlighted").toBool());
+        QVERIFY(!firstResult->property("highlighted").toBool());
+        QVERIFY(selectionColor(secondResult).alpha() > 0);
+        QCOMPARE(selectionColor(firstResult).alpha(), 0);
+        if (const auto capture = qEnvironmentVariable("FOLUMA_CAPTURE_QUICK_PLAN"); !capture.isEmpty()) {
+            auto *root = ui.window;
+            for (bool dark : {true, false}) {
+                QVERIFY(root->setProperty("darkTheme", dark));
+                QTest::qWait(100);
+                QVERIFY(root->grabWindow().save(capture + (dark ? "-dark.png" : "-light.png")));
+            }
+        }
+        QTest::keyClick(ui.window, Qt::Key_Up, Qt::KeypadModifier);
+        QTRY_VERIFY(firstResult->property("highlighted").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!ui.shown("quickPlanSearch"));
+        QCOMPARE(ui.host.path(), ui.file.fileName());
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        auto focus = ui.window->activeFocusItem();
+        QInputMethodEvent noMatch;
+        noMatch.setCommitString(QStringLiteral("No matching plan xyz"));
+        QCoreApplication::sendEvent(focus, &noMatch);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QVERIFY(ui.shown("quickPlanSearch"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("quickPlanSearch"));
+        QCOMPARE(ui.host.path(), ui.file.fileName());
+    }
+
+    void openingAnotherPlanKeepsTheFirstAgentConnected()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *first = ui.host.review();
+        QVERIFY(first->startAgentBridge());
+        const auto endpoint = first->agentEndpoint();
+        QProcess poll;
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", endpoint});
+        QTRY_VERIFY(first->agentReady());
+
+        QFile second(ui.dir.filePath("second.md"));
+        QVERIFY(second.open(QIODevice::WriteOnly));
+        const QByteArray markdown = "# Second project\n\nIts own Markdown.\n";
+        QCOMPARE(second.write(markdown), markdown.size());
+        second.close();
+        QVERIFY(ui.host.openPath(second.fileName()));
+        QVERIFY(ui.host.review() != first);
+        QCOMPARE(first->agentEndpoint(), endpoint);
+        QVERIFY(first->agentReady());
+        QTRY_VERIFY(ui.shown("openPlan_0"));
+        QTRY_VERIFY(ui.shown("openPlan_1"));
+        QVERIFY(ui.click("openPlan_0"));
+        QCOMPARE(ui.host.path(), ui.file.fileName());
+        QCOMPARE(ui.host.review(), first);
+        QVERIFY(first->agentReady());
+        first->setConversationDraft("Question for first project");
+        QVERIFY(first->sendMessage());
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        QCOMPARE(poll.exitCode(), 0);
+        const auto firstRequest = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+
+        QVERIFY(ui.click("openPlan_1"));
+        auto *secondReview = ui.host.review();
+        QVERIFY(secondReview->startAgentBridge());
+        QCOMPARE(secondReview->messages().size(), 0);
+        QProcess secondPoll;
+        secondPoll.start(QStringLiteral(FOLUMA_CLI), {"poll", secondReview->agentEndpoint()});
+        QTRY_VERIFY(secondReview->agentReady());
+        secondReview->setConversationDraft("Question for second project");
+        QVERIFY(secondReview->sendMessage());
+        QTRY_COMPARE(secondPoll.state(), QProcess::NotRunning);
+        QCOMPARE(secondPoll.exitCode(), 0);
+        const auto secondRequest = QJsonDocument::fromJson(secondPoll.readAllStandardOutput()).object();
+
+        const auto replyTo = [](ReviewController *review, const QJsonObject &request, const QString &answer) {
+            QProcess reply;
+            reply.start(QStringLiteral(FOLUMA_CLI), {"reply", review->agentEndpoint()});
+            QVERIFY(reply.waitForStarted());
+            reply.write(
+                QJsonDocument(QJsonObject{{"requestId", request.value("requestId")}, {"message", answer}}).toJson());
+            reply.closeWriteChannel();
+            QTRY_COMPARE(reply.state(), QProcess::NotRunning);
+            QCOMPARE(reply.exitCode(), 0);
+        };
+        replyTo(first, firstRequest, "Answer for first project");
+        replyTo(secondReview, secondRequest, "Answer for second project");
+        QCOMPARE(ui.host.review()->messages().last().toMap().value("comment").toString(), "Answer for second project");
+        QVERIFY(ui.click("openPlan_0"));
+        QCOMPARE(ui.host.review()->messages().last().toMap().value("comment").toString(), "Answer for first project");
+        QVERIFY(ui.host.openPath(second.fileName()));
+        QCOMPARE(ui.host.openPlans().size(), 2);
+        QCOMPARE(ui.host.review(), secondReview);
+    }
+
     void reopeningRequiresDiscardForQueuedNotes()
     {
         DesktopUi ui;
@@ -1247,6 +1537,114 @@ private slots:
         poll.start(QStringLiteral(FOLUMA_CLI), {"poll", previousEndpoint});
         QTRY_COMPARE(poll.state(), QProcess::NotRunning);
         QCOMPARE(poll.exitCode(), 1);
+    }
+
+    void agentSessionsRouteRepliesToTheirOwnConversation()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *first = ui.host.review();
+        QVERIFY(first->startAgentBridge());
+        first->setConversationDraft("First question");
+        QTRY_VERIFY(ui.shown("addAgentSession"));
+        QVERIFY(ui.click("addAgentSession"));
+        auto *second = ui.host.review();
+        QVERIFY(second != first);
+        QVERIFY(second->startAgentBridge());
+        QVERIFY(first->agentEndpoint() != second->agentEndpoint());
+        QCOMPARE(second->conversationDraft(), QString{});
+        second->setConversationDraft("Second question");
+
+        QProcess firstPoll, secondPoll;
+        firstPoll.start(QStringLiteral(FOLUMA_CLI), {"poll", first->agentEndpoint()});
+        secondPoll.start(QStringLiteral(FOLUMA_CLI), {"poll", second->agentEndpoint()});
+        QTRY_VERIFY(first->agentReady() && second->agentReady());
+        QVERIFY(second->sendMessage());
+        QVERIFY(ui.click("agentSession_0"));
+        QCOMPARE(ui.host.review(), first);
+        QCOMPARE(first->conversationDraft(), "First question");
+        QVERIFY(first->sendMessage());
+        QTRY_COMPARE(firstPoll.state(), QProcess::NotRunning);
+        QTRY_COMPARE(secondPoll.state(), QProcess::NotRunning);
+        QCOMPARE(firstPoll.exitCode(), 0);
+        QCOMPARE(secondPoll.exitCode(), 0);
+        const auto firstRequest = QJsonDocument::fromJson(firstPoll.readAllStandardOutput()).object();
+        const auto secondRequest = QJsonDocument::fromJson(secondPoll.readAllStandardOutput()).object();
+        QVERIFY(!firstRequest.value("requestId").toString().isEmpty());
+        QVERIFY(!secondRequest.value("requestId").toString().isEmpty());
+        QVERIFY(firstRequest.value("requestId") != secondRequest.value("requestId"));
+
+        QProcess secondReply;
+        secondReply.start(QStringLiteral(FOLUMA_CLI), {"reply", second->agentEndpoint()});
+        QVERIFY(secondReply.waitForStarted());
+        secondReply.write(QJsonDocument(QJsonObject{{"requestId", secondRequest.value("requestId")},
+                                                    {"message", "Only in the second conversation"}})
+                              .toJson());
+        secondReply.closeWriteChannel();
+        QTRY_COMPARE(secondReply.state(), QProcess::NotRunning);
+        QCOMPARE(secondReply.exitCode(), 0);
+        QCOMPARE(ui.host.review(), first);
+        QVERIFY(first->messages().last().toMap().value("comment").toString() != "Only in the second conversation");
+        QVERIFY(ui.click("agentSession_1"));
+        QCOMPARE(ui.host.review(), second);
+        QCOMPARE(second->messages().last().toMap().value("comment").toString(), "Only in the second conversation");
+        QVERIFY(ui.host.reload(true));
+        QCOMPARE(ui.host.review(), first);
+        QVERIFY(first->agentEndpoint().isEmpty());
+    }
+
+    void acceptingOneAgentProposalMakesTheOtherStale()
+    {
+        DesktopUi ui;
+        const auto markdown = QByteArray::fromStdString(fixture());
+        QVERIFY(ui.open(markdown, {1440, 960}));
+        auto *model = ui.host.model();
+        auto *first = ui.host.review();
+        ui.host.addAgentSession();
+        auto *second = ui.host.review();
+        const auto content = model->blocks()->block("b3").value("content").toString();
+        QVERIFY(!content.isEmpty());
+        const QVariantMap anchor{
+            {"blockId", "b3"}, {"taskId", "a"},         {"revision", QString::number(model->revision())},
+            {"start", 0},      {"end", content.size()}, {"quote", content}};
+        const auto propose = [&](ReviewController *review, const QString &replacement, QString &id) {
+            QVERIFY(review->startAgentBridge());
+            QVERIFY(review->queueNote(anchor, "Edit this passage"));
+            const auto endpoint = review->agentEndpoint();
+            QProcess poll;
+            poll.start(QStringLiteral(FOLUMA_CLI), {"poll", endpoint});
+            QTRY_VERIFY(review->agentReady());
+            QVERIFY(review->sendMessage());
+            QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+            QCOMPARE(poll.exitCode(), 0);
+            const auto request = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+            const QJsonArray changes{QJsonObject{{"blockId", "b3"}, {"markdown", replacement}}};
+            QProcess reply;
+            reply.start(QStringLiteral(FOLUMA_CLI), {"reply", endpoint});
+            QVERIFY(reply.waitForStarted());
+            reply.write(
+                QJsonDocument(QJsonObject{{"requestId", request.value("requestId")}, {"edits", changes}}).toJson());
+            reply.closeWriteChannel();
+            QTRY_COMPARE(reply.state(), QProcess::NotRunning);
+            QCOMPARE(reply.exitCode(), 0);
+            id = review->messages().last().toMap().value("id").toString();
+            QCOMPARE(review->proposal(id).value("status").toString(), "pending");
+        };
+        QString firstId, secondId;
+        propose(first, "Accepted version.", firstId);
+        propose(second, "Older alternative.", secondId);
+        QVERIFY(!firstId.isEmpty());
+        QVERIFY(!secondId.isEmpty());
+        QCOMPARE(model->source().toUtf8(), markdown);
+        ui.host.selectAgentSession(0);
+        QVERIFY(first->accept(firstId, ""));
+        QCOMPARE(second->proposal(secondId).value("status").toString(), "stale");
+        QVERIFY(!second->accept(secondId, ""));
+        QVERIFY(model->source().contains("Accepted version."));
+        QVERIFY(!model->source().contains("Older alternative."));
+        QFile file(ui.file.fileName());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), markdown);
     }
 
     void agentBatchAndInlineReply()
@@ -1777,10 +2175,15 @@ private slots:
         QVERIFY(QFile::copy(ui.file.fileName(), other));
         QVERIFY(ui.click("conversationComposer"));
         ui.typeText("Unsent");
-        QVERIFY(!ui.host.openPath(other));
-        QVERIFY(ui.host.openPath(other, true));
-        QVERIFY(review->messages().isEmpty() && review->requests().isEmpty());
-        QVERIFY(review->anchor().isEmpty() && review->conversationDraft().isEmpty());
+        QVERIFY(ui.host.openPath(other));
+        QVERIFY(ui.host.review()->messages().isEmpty() && ui.host.review()->requests().isEmpty());
+        QVERIFY(ui.click("openPlan_0"));
+        QCOMPARE(ui.host.review(), review);
+        QTRY_COMPARE(composer->property("text").toString(), "Unsent");
+        QVERIFY(!review->messages().isEmpty());
+        QVERIFY(ui.click("openPlan_1"));
+        QCOMPARE(ui.host.path(), other);
+        QVERIFY(ui.host.review()->anchor().isEmpty() && ui.host.review()->conversationDraft().isEmpty());
         QTRY_VERIFY(composer->property("text").toString().isEmpty());
         QTRY_VERIFY(!ui.item("revealQuote_0"));
         QVERIFY(!ui.item("addNote") || !ui.item("addNote")->isVisible());

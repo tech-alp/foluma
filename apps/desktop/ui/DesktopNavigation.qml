@@ -13,6 +13,8 @@ Rectangle {
     required property string activeTask
     required property Material3Theme theme
     signal navigate(string taskId)
+    signal agentSessionRequested
+    signal planRequested(int index)
     signal openRequested
     signal settingsRequested(Item button)
     color: "transparent"
@@ -20,12 +22,27 @@ Rectangle {
     component OutlineItem: SK.ItemDelegate {
         id: row
         property string sectionNumber: ""
+        property string supportingText: ""
+        height: supportingText ? 56 : 40
+        leftPadding: nav.theme.spacingMedium
+        rightPadding: nav.theme.spacingMedium
         icon.name: sectionNumber ? "" : "material:description"
-        SK.StyleVariation.variations: ["listOneLine"]
-        Accessible.name: text
-        contentItem: Material3ListItemContent {
-            control: row
-            trailingText: row.sectionNumber
+        SK.StyleVariation.variations: [supportingText ? "listTwoLine" : "listOneLine"]
+        Accessible.name: supportingText ? text + ", " + supportingText : text
+        Accessible.selected: highlighted
+        background: Rectangle {
+            radius: height / 2
+            color: row.highlighted ? nav.theme.secondaryContainer : row.hovered ? nav.theme.surfaceContainerHigh : nav.theme.transparent
+            border.width: row.visualFocus ? 1 : 0
+            border.color: nav.theme.primary
+        }
+        contentItem: DesktopNavigationRow {
+            theme: nav.theme
+            title: row.text
+            subtitle: row.supportingText
+            symbol: row.icon.name.replace("material:", "")
+            trailing: row.sectionNumber
+            selected: row.highlighted
         }
     }
 
@@ -59,7 +76,19 @@ Rectangle {
             Layout.fillWidth: true
             SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
             TextFieldSupport.leadingIcon: "material:search"
-            TextFieldSupport.suffix: !text ? (Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K") : ""
+            rightPadding: nav.theme.spacingMedium + (shortcutHint.visible ? shortcutHint.implicitWidth + nav.theme.spacingSmall : 0)
+            Text {
+                id: shortcutHint
+                objectName: "navigationSearchShortcut"
+                anchors.right: parent.right
+                anchors.rightMargin: nav.theme.spacingMedium
+                anchors.verticalCenter: parent.verticalCenter
+                text: Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K"
+                font: nav.theme.labelMedium
+                color: nav.theme.surfaceVariantForeground
+                visible: input.length === 0 && input.preeditText.length === 0
+                Accessible.ignored: true
+            }
             placeholderText: qsTr("Search plan")
             readonly property string query: text.trim().toLocaleLowerCase()
             onTextChanged: outline.contentY = 0
@@ -111,6 +140,22 @@ Rectangle {
             Column {
                 id: list
                 width: outline.width
+                spacing: nav.theme.spacingUnit
+                Repeater {
+                    model: nav.controller.openPlans.length > 1 ? nav.controller.openPlans : []
+                    delegate: OutlineItem {
+                        required property int index
+                        required property var modelData
+                        objectName: "openPlan_" + index
+                        width: list.width
+                        text: modelData.heading || modelData.title
+                        supportingText: modelData.folder ? modelData.folder + " / " + modelData.title : modelData.title
+                        Accessible.description: modelData.path
+                        highlighted: nav.controller.activePlan === index
+                        visible: !input.query || (text + " " + supportingText).toLocaleLowerCase().includes(input.query)
+                        onClicked: nav.planRequested(index)
+                    }
+                }
                 OutlineItem {
                     id: file
                     objectName: "navigateTop"
@@ -118,8 +163,51 @@ Rectangle {
                     text: nav.fileName
                     Accessible.description: nav.fileName
                     highlighted: nav.activeTask === ""
-                    visible: text.toLocaleLowerCase().includes(input.query) || branches.height > 0
+                    visible: nav.controller.openPlans.length <= 1 && (text.toLocaleLowerCase().includes(input.query) || branches.height > 0)
                     onClicked: nav.navigate("")
+                }
+                RowLayout {
+                    width: list.width
+                    visible: !!nav.controller.path && !input.query
+                    SK.Label {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 9
+                        text: qsTr("Agent sessions")
+                        font: nav.theme.labelMedium
+                        color: nav.theme.surfaceVariantForeground
+                    }
+                    SK.Button {
+                        id: addAgent
+                        objectName: "addAgentSession"
+                        icon.name: "material:add"
+                        Accessible.name: qsTr("New agent session")
+                        display: SK.Button.IconOnly
+                        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+                        contentItem: Material3ButtonContent {
+                            control: addAgent
+                        }
+                        onClicked: {
+                            nav.controller.addAgentSession();
+                            nav.agentSessionRequested();
+                        }
+                    }
+                }
+                Repeater {
+                    model: nav.controller.agentSessions
+                    delegate: OutlineItem {
+                        required property int index
+                        required property string modelData
+                        objectName: "agentSession_" + index
+                        width: list.width
+                        visible: !!nav.controller.path && !input.query
+                        icon.name: "material:chat"
+                        text: modelData
+                        highlighted: nav.controller.activeAgentSession === index
+                        onClicked: {
+                            nav.controller.selectAgentSession(index);
+                            nav.agentSessionRequested();
+                        }
+                    }
                 }
                 Column {
                     id: branches
@@ -146,7 +234,7 @@ Rectangle {
                     }
                 }
                 Text {
-                    visible: !file.visible
+                    visible: !!input.query && !nav.controller.openPlans.some(plan => [plan.heading, plan.title, plan.folder].join(" ").toLocaleLowerCase().includes(input.query)) && !nav.controller.model.source.toLocaleLowerCase().includes(input.query)
                     text: qsTr("No matching sections")
                     color: nav.theme.surfaceVariantForeground
                     font: nav.theme.bodyMedium

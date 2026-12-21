@@ -7,6 +7,8 @@ ListView {
     id: view
     property bool kanbanColumnBorder: false
     property bool kanbanProgress: false
+    property real kanbanActionSpacing: 4
+    property color kanbanColumnSurface: codeBackground
     required property PlanListModel sourceModel
     readonly property DocumentBlocks blocks: sourceModel.blocks
     readonly property string revision: String(sourceModel.revision)
@@ -90,12 +92,18 @@ ListView {
         Item {
             readonly property real firstLineCenter: 12
             readonly property Item editor: null
-            height: 460
+            height: kanban.implicitHeight
             KanbanView {
+                id: kanban
+                fitContents: true
                 showColumnBorder: view.kanbanColumnBorder
                 showProgress: view.kanbanProgress
                 onColumnBorderChangedByUser: value => view.kanbanColumnBorder = value
                 onProgressChangedByUser: value => view.kanbanProgress = value
+                headingFont: view.subheadingFont
+                actionSpacing: view.kanbanActionSpacing
+                columnSurface: view.kanbanColumnSurface
+                outline: view.ruleColor
                 objectName: "documentKanban"
                 anchors.fill: parent
                 sourceModel: view.sourceModel

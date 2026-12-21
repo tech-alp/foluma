@@ -4,6 +4,10 @@ import QtQuick.Layouts
 
 ItemDelegate {
     id: root
+    readonly property alias titleLabel: titleLabel
+    property bool hideTitle: false
+    property string detailHtml: ""
+    readonly property alias detailLabel: detailLabel
     property bool dragReplica: false
     property string taskStatus: ""
     property bool keyboardFocused: activeFocus
@@ -16,15 +20,32 @@ ItemDelegate {
             visible: root.highlighted
             Accessible.ignored: true
         }
-        Label {
+        ColumnLayout {
             Layout.fillWidth: true
-            objectName: root.dragReplica ? "dragGhostLiteral" : ""
-            text: root.text
-            textFormat: Text.PlainText
-            font.bold: root.highlighted
-            color: root.palette.text
-            wrapMode: Text.Wrap
-            verticalAlignment: Text.AlignVCenter
+            spacing: 0
+            Label {
+                id: titleLabel
+                Layout.fillWidth: true
+                objectName: root.dragReplica ? "dragGhostLiteral" : ""
+                text: root.text
+                textFormat: Text.PlainText
+                font.bold: root.highlighted
+                color: root.hideTitle ? "transparent" : root.palette.text
+                wrapMode: Text.Wrap
+                verticalAlignment: Text.AlignVCenter
+            }
+            Label {
+                id: detailLabel
+                objectName: root.dragReplica ? "" : root.objectName.replace("kanban-title-", "kanban-description-")
+                Layout.fillWidth: true
+                visible: root.detailHtml.length > 0
+                opacity: root.hideTitle ? 0 : 1
+                text: root.detailHtml
+                textFormat: Text.RichText
+                wrapMode: Text.Wrap
+                color: root.palette.text
+                Accessible.ignored: root.hideTitle
+            }
         }
     }
     Rectangle {
