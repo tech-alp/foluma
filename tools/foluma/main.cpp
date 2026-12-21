@@ -36,11 +36,10 @@ int main(int argc, char **argv)
     const QCommandLineOption agentOption("agent", "skills: agents to use, comma-separated (claude, codex).", "names");
     const QCommandLineOption dryRunOption("dry-run", "skills: show the changes without making them.");
     parser.addOptions({jsonOption, agentOption, dryRunOption});
-    parser.addPositionalArgument(
-        "command",
-        "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans; "
-        "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
-        "reply: read a JSON response from stdin.");
+    parser.addPositionalArgument("command",
+                                 "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans; "
+                                 "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
+                                 "reply: read a JSON response from stdin.");
     parser.addPositionalArgument("SESSION", "Session identifier provided by Foluma.", "[SESSION]");
     parser.process(app); // Handles --help and unknown options, then exits.
 

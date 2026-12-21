@@ -33,15 +33,27 @@ bool foreignFoluma(const QString &target, const QString &name)
 {
     return QDir::cleanPath(target).endsWith("/share/foluma/skills/" + name);
 }
-enum class State { Missing, Linked, OtherFoluma, Broken, Conflict };
+enum class State
+{
+    Missing,
+    Linked,
+    OtherFoluma,
+    Broken,
+    Conflict,
+};
 const char *stateName(State state)
 {
     switch (state) {
-    case State::Missing: return "missing";
-    case State::Linked: return "linked";
-    case State::OtherFoluma: return "other-foluma";
-    case State::Broken: return "broken";
-    case State::Conflict: return "conflict";
+    case State::Missing:
+        return "missing";
+    case State::Linked:
+        return "linked";
+    case State::OtherFoluma:
+        return "other-foluma";
+    case State::Broken:
+        return "broken";
+    case State::Conflict:
+        return "conflict";
     }
     return "";
 }
