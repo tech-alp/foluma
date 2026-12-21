@@ -62,7 +62,7 @@ MarkdownTable readTable(cmark_node *node)
     }
     return table;
 }
-void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
+void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool preserveLineSpacing)
 {
     if (depth > 128) {
         result.html += "[…]";
@@ -70,7 +70,7 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
     }
     auto children = [&] {
         for (auto child = cmark_node_first_child(node); child; child = cmark_node_next(child)) {
-            render(child, result, depth + 1);
+            render(child, result, depth + 1, preserveLineSpacing);
         }
     };
     auto pair = [&](const std::string &open, const std::string &close) {
@@ -83,9 +83,22 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
         return;
     }
     switch (cmark_node_get_type(node)) {
-    case CMARK_NODE_DOCUMENT:
-        children();
+    case CMARK_NODE_DOCUMENT: {
+        int previousEnd = 0;
+        for (auto child = cmark_node_first_child(node); child; child = cmark_node_next(child)) {
+            const auto firstLine = cmark_node_get_start_line(child);
+            if (preserveLineSpacing && previousEnd > 0 && firstLine > previousEnd + 1) {
+                result.html += "<p>";
+                for (auto line = previousEnd + 1; line < firstLine - 1; ++line) {
+                    result.html += "&nbsp;<br/>";
+                }
+                result.html += "&nbsp;</p>";
+            }
+            render(child, result, depth + 1, preserveLineSpacing);
+            previousEnd = cmark_node_get_end_line(child);
+        }
         break;
+    }
     case CMARK_NODE_BLOCK_QUOTE:
         pair("<blockquote>", "</blockquote>");
         break;
@@ -115,7 +128,7 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
         result.html += literal(node);
         break;
     case CMARK_NODE_SOFTBREAK:
-        result.html += '\n';
+        result.html += preserveLineSpacing ? "<br/>" : "\n";
         break;
     case CMARK_NODE_LINEBREAK:
         result.html += "<br/>";
@@ -174,7 +187,7 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
     }
 }
 } // namespace
-RenderedMarkdown renderMarkdown(std::string_view source)
+RenderedMarkdown renderMarkdown(std::string_view source, bool preserveLineSpacing)
 {
     RenderedMarkdown result;
     if (source.size() > 2 * 1024 * 1024) {
@@ -193,7 +206,7 @@ RenderedMarkdown renderMarkdown(std::string_view source)
                 result.code = MarkdownCode{literalText ? literalText : "", info ? info : ""};
             }
         }
-        render(ast.get(), result, 0);
+        render(ast.get(), result, 0, preserveLineSpacing);
     }
     return result;
 }

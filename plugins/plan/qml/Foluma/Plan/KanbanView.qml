@@ -17,6 +17,8 @@ Control {
     property real actionSpacing: 4
     property color columnSurface: palette.window
     property color outline: palette.mid
+    property bool fitContents: false
+    implicitHeight: fitContents ? boardLayout.implicitHeight : 0
     property bool showColumnBorder: false
     property bool showProgress: false
     property bool readOnly: false
@@ -31,6 +33,7 @@ Control {
         if (!editable)
             return;
         addTaskDialog.targetStatus = status;
+        addTaskDialog.saveFailed = false;
         taskTitle.clear();
         addTaskDialog.open();
         taskTitle.forceActiveFocus();
@@ -39,35 +42,59 @@ Control {
     SK.Dialog {
         id: addTaskDialog
         property string targetStatus: "todo"
+        property bool saveFailed: false
+
+        function save(): void {
+            if (!root.editable || !taskTitle.text.trim().length)
+                return;
+            if (root.sourceModel.addTask(taskTitle.text, targetStatus, root.sourceModel.revision)) {
+                close();
+            } else {
+                saveFailed = true;
+                taskTitle.forceActiveFocus();
+            }
+        }
         anchors.centerIn: Overlay.overlay
         width: Math.min(360, Overlay.overlay ? Overlay.overlay.width - 32 : 360)
         modal: true
         title: qsTr("Görev ekle")
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onOpened: {
-            standardButton(Dialog.Ok).text = qsTr("Ekle");
-            standardButton(Dialog.Cancel).text = qsTr("Vazgeç");
-            standardButton(Dialog.Ok).enabled = false;
-            taskTitle.forceActiveFocus();
-        }
-        onAccepted: if (root.editable)
-            root.sourceModel.addTask(taskTitle.text, targetStatus, root.sourceModel.revision)
-        SK.TextField {
-            id: taskTitle
-            width: addTaskDialog.availableWidth
-            objectName: "kanbanNewTaskTitle"
-            placeholderText: qsTr("Görev başlığı")
-            Accessible.name: qsTr("Görev başlığı")
-            maximumLength: 160
-            onTextChanged: {
-                if (addTaskDialog.opened)
-                    addTaskDialog.standardButton(Dialog.Ok).enabled = text.trim().length > 0;
+        onOpened: taskTitle.forceActiveFocus()
+        footer: SK.DialogButtonBox {
+            SK.Button {
+                text: qsTr("Vazgeç")
+                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
+                onClicked: addTaskDialog.reject()
             }
-            onAccepted: if (text.trim().length > 0)
-                addTaskDialog.accept()
+            SK.Button {
+                objectName: "kanbanConfirmNewTask"
+                text: qsTr("Ekle")
+                enabled: root.editable && taskTitle.text.trim().length > 0
+                DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
+                onClicked: addTaskDialog.save()
+            }
+        }
+        contentItem: ColumnLayout {
+            SK.TextField {
+                id: taskTitle
+                Layout.fillWidth: true
+                objectName: "kanbanNewTaskTitle"
+                placeholderText: qsTr("Görev başlığı")
+                Accessible.name: qsTr("Görev başlığı")
+                maximumLength: 160
+                onTextChanged: addTaskDialog.saveFailed = false
+                onAccepted: addTaskDialog.save()
+            }
+            SK.Label {
+                Layout.fillWidth: true
+                visible: addTaskDialog.saveFailed
+                text: qsTr("Görev eklenemedi. Başlığı kontrol edip tekrar deneyin.")
+                wrapMode: Text.Wrap
+                color: palette.text
+            }
         }
     }
     ColumnLayout {
+        id: boardLayout
         anchors.fill: parent
         spacing: 8
         KanbanToolbar {
@@ -100,6 +127,7 @@ Control {
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    fitContents: root.fitContents
                     title: modelData
                     showBorder: root.showColumnBorder
                     showProgress: root.showProgress

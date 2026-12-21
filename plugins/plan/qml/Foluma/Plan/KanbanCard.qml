@@ -21,11 +21,12 @@ SK.Frame {
     readonly property bool beingDragged: dragLayer.dragging && dragLayer.controller.taskId === taskId
     readonly property bool done: status === "done"
     readonly property bool editable: !replica && dragLayer.editable
-    property bool restoringDropFocus: false
-    readonly property bool keyboard: (dragHandle.activeFocus && !restoringDropFocus) || statusCombo.activeFocus || statusCombo.popup.visible
+    readonly property bool keyboard: !editingTitle && (dragHandle.visualFocus || statusCombo.visualFocus || statusCombo.popup.visible)
 
     property bool editingTitle: false
     property var titleRevision
+    property string bodyPrefix: ""
+    property string bodySuffix: ""
 
     onEditableChanged: if (!editable) {
         singleClick.stop();
@@ -47,7 +48,11 @@ SK.Frame {
             return;
         titleRevision = dragLayer.sourceModel.revision;
         const body = description.replace(/\r\n/g, "\n");
-        titleEditor.text = body.length ? title + "\n" + body : title;
+        bodyPrefix = body.match(/^(?:[ \t]*\n)*/)[0];
+        const editableBody = body.slice(bodyPrefix.length);
+        bodySuffix = editableBody.match(/(?:\n[ \t]*)*$/)[0];
+        const content = editableBody.slice(0, editableBody.length - bodySuffix.length);
+        titleEditor.text = content.length ? title + "\n" + content : title;
         editorArea.initialContentHeight = titleEditor.contentHeight;
         editorArea.contentY = 0;
         editingTitle = true;
@@ -76,14 +81,13 @@ SK.Frame {
     opacity: beingDragged && !replica ? 0 : 1
 
     function focusTask(): void {
-        restoringDropFocus = true;
         dragHandle.forceActiveFocus(Qt.OtherFocusReason);
     }
 
     HoverHandler {
         id: hoverState
         cursorShape: cardDrag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-        enabled: !root.replica
+        enabled: !root.replica && !root.editingTitle
     }
     KanbanCardDrag {
         id: cardDrag
@@ -98,6 +102,7 @@ SK.Frame {
         id: cardMarkdown
         source: root.description.trim().length ? root.description : ""
         compact: true
+        preserveLineSpacing: true
         codeBackground: root.palette.alternateBase
         linkColor: root.palette.highlight
     }
@@ -147,18 +152,17 @@ SK.Frame {
             Accessible.name: root.title
             Flickable {
                 id: editorArea
-                parent: titleButton.titleLabel
+                z: 1
                 property real initialContentHeight: 0
                 readonly property real previewHeight: titleButton.titleLabel.height + (titleButton.detailLabel.visible ? titleButton.detailLabel.height : 0)
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                }
+                x: titleButton.leftPadding
+                y: titleButton.topPadding
+                width: titleButton.titleLabel.width
                 height: previewHeight + (root.editingTitle ? Math.max(0, titleEditor.contentHeight - initialContentHeight) : 0)
                 contentHeight: titleEditor.height
                 contentWidth: width
                 boundsBehavior: Flickable.StopAtBounds
+                acceptedButtons: Qt.NoButton
                 clip: true
                 visible: root.editingTitle
                 TextEdit {
@@ -202,7 +206,9 @@ SK.Frame {
                             const title = (lineBreak < 0 ? text : text.slice(0, lineBreak)).trim();
                             if (!root.editable || !title.length)
                                 return;
-                            const body = lineBreak < 0 ? "" : text.slice(lineBreak + 1);
+                            const content = lineBreak < 0 ? "" : text.slice(lineBreak + 1);
+                            const originalBody = root.description.replace(/\r\n/g, "\n");
+                            const body = content.length ? root.bodyPrefix + content + root.bodySuffix : originalBody.trim().length ? "" : originalBody;
                             if (root.dragLayer.sourceModel.editKanbanTask(root.taskId, title, body, root.titleRevision))
                                 root.finishTitleEdit();
                         }
@@ -257,11 +263,10 @@ SK.Frame {
             foreground: root.palette.text
             hoverColor: root.palette.button
             statusControl: statusCombo
-            onActiveFocusChanged: if (!activeFocus)
-                root.restoringDropFocus = false
         }
         SK.ComboBox {
             id: statusCombo
+            focusPolicy: Qt.TabFocus
             objectName: "kanban-status-" + root.taskId
             Layout.preferredWidth: root.keyboard ? 34 : 0
             Layout.preferredHeight: 27
