@@ -19,12 +19,18 @@
 
 namespace foluma::desktop
 {
-ViewerController::ViewerController(QObject *parent) :
-    QObject(parent), model_(std::make_unique<quick::PlanListModel>(
-                         std::make_shared<Session>(planCodec(), "# Foluma\n\nBir plan dosyası açın.\n")))
+ViewerController::ViewerController(QObject *parent) : QObject(parent)
 {
-    connectReview(&primaryReview_);
-    bindModel();
+    plans_.push_back(makePlan(std::make_unique<quick::PlanListModel>(
+        std::make_shared<Session>(planCodec(), "# Foluma\n\nBir plan dosyası açın.\n"))));
+}
+std::unique_ptr<ViewerController::OpenPlan> ViewerController::makePlan(std::unique_ptr<quick::PlanListModel> model)
+{
+    auto plan = std::make_unique<OpenPlan>();
+    plan->model = std::move(model);
+    connectReview(&plan->primaryReview);
+    bindModel(*plan);
+    return plan;
 }
 void ViewerController::connectReview(ReviewController *review)
 {
@@ -34,44 +40,70 @@ void ViewerController::connectReview(ReviewController *review)
 }
 ReviewController *ViewerController::review()
 {
-    return activeAgentSession_ == 0 ? &primaryReview_ : additionalReviews_[activeAgentSession_ - 1].get();
+    return current().activeAgentSession == 0 ? &current().primaryReview
+                                             : current().additionalReviews[current().activeAgentSession - 1].get();
 }
 QStringList ViewerController::agentSessions() const
 {
     QStringList sessions;
-    for (std::size_t index = 0; index <= additionalReviews_.size(); ++index) {
+    for (std::size_t index = 0; index <= current().additionalReviews.size(); ++index) {
         sessions << tr("Agent %1").arg(index + 1);
     }
     return sessions;
 }
-bool ViewerController::hasConversation() const
+bool ViewerController::OpenPlan::hasConversation() const
 {
     const auto hasMessages = [](const ReviewController &review) {
         return review.hasDrafts() || !review.messages().isEmpty();
     };
-    return hasMessages(primaryReview_) ||
-           std::ranges::any_of(additionalReviews_, [&](const auto &review) { return hasMessages(*review); });
+    return hasMessages(primaryReview) ||
+           std::ranges::any_of(additionalReviews, [&](const auto &review) { return hasMessages(*review); });
+}
+bool ViewerController::OpenPlan::hasDocumentEdits() const
+{
+    return model->dirty() || model->hasDrafts();
+}
+bool ViewerController::OpenPlan::pendingChanges() const
+{
+    return hasDocumentEdits() || primaryReview.hasDrafts() ||
+           std::ranges::any_of(additionalReviews, [](const auto &review) { return review->hasDrafts(); });
+}
+bool ViewerController::hasConversation() const
+{
+    return current().hasConversation();
 }
 bool ViewerController::pendingChanges() const
 {
-    return model_->dirty() || model_->hasDrafts() || primaryReview_.hasDrafts() ||
-           std::ranges::any_of(additionalReviews_, [](const auto &review) { return review->hasDrafts(); });
+    return current().pendingChanges();
+}
+bool ViewerController::workspaceHasPendingChanges() const
+{
+    return std::ranges::any_of(plans_, [](const auto &plan) { return plan->pendingChanges(); });
+}
+bool ViewerController::workspaceHasDocumentEdits() const
+{
+    return std::ranges::any_of(plans_, [](const auto &plan) { return plan->hasDocumentEdits(); });
+}
+bool ViewerController::workspaceHasConversation() const
+{
+    return std::ranges::any_of(plans_, [](const auto &plan) { return plan->hasConversation(); });
 }
 void ViewerController::addAgentSession()
 {
     auto next = std::make_unique<ReviewController>();
-    next->reset(model_.get());
+    next->reset(current().model.get());
     connectReview(next.get());
-    additionalReviews_.push_back(std::move(next));
+    current().additionalReviews.push_back(std::move(next));
     emit agentSessionsChanged();
-    selectAgentSession(static_cast<int>(additionalReviews_.size()));
+    selectAgentSession(static_cast<int>(current().additionalReviews.size()));
 }
 void ViewerController::selectAgentSession(int index)
 {
-    if (index < 0 || static_cast<std::size_t>(index) > additionalReviews_.size() || activeAgentSession_ == index) {
+    if (index < 0 || static_cast<std::size_t>(index) > current().additionalReviews.size() ||
+        current().activeAgentSession == index) {
         return;
     }
-    activeAgentSession_ = index;
+    current().activeAgentSession = index;
     emit activeAgentSessionChanged();
 }
 namespace
@@ -100,7 +132,7 @@ QString ViewerController::newPlanMarkdown() const
 }
 QString ViewerController::imageMarkdown(const QUrl &selected)
 {
-    const auto root = QFileInfo(path_).canonicalPath();
+    const auto root = QFileInfo(current().path).canonicalPath();
     const auto image = selected.isLocalFile() ? safeImagePath(root, selected.toLocalFile()) : QString{};
     if (image.isEmpty()) {
         report(tr("Choose an image in the Markdown file’s folder (or a subfolder), up to 20 MiB."));
@@ -126,8 +158,8 @@ QSize ViewerController::imageSize(const QUrl &url) const
 }
 QString ViewerController::importImage(const QUrl &dropped)
 {
-    const auto root = QFileInfo(path_).canonicalPath();
-    if (path_.isEmpty() || root.isEmpty()) {
+    const auto root = QFileInfo(current().path).canonicalPath();
+    if (current().path.isEmpty() || root.isEmpty()) {
         report(tr("Save the document first to insert images."));
         return {};
     }
@@ -165,8 +197,8 @@ QString ViewerController::importClipboardImage()
     if (!hasClipboardImage()) {
         return {};
     }
-    const auto root = QFileInfo(path_).canonicalPath();
-    if (path_.isEmpty() || root.isEmpty()) {
+    const auto root = QFileInfo(current().path).canonicalPath();
+    if (current().path.isEmpty() || root.isEmpty()) {
         report(tr("Save the document first to paste images."));
         return {};
     }
@@ -241,17 +273,61 @@ bool ViewerController::confirmLink()
     }
     return true;
 }
-void ViewerController::bindModel()
+void ViewerController::bindModel(OpenPlan &plan)
 {
-    // Rebind the active conversation before releasing any QML-referenced controllers.
-    auto oldReviews = std::move(additionalReviews_);
-    additionalReviews_.clear();
-    selectAgentSession(0);
-    primaryReview_.reset(model_.get());
+    plan.primaryReview.reset(plan.model.get());
+    connect(plan.model.get(), &quick::PlanListModel::sessionChanged, this, &ViewerController::stateChanged);
+    connect(plan.model.get(), &quick::PlanListModel::draftsChanged, this, &ViewerController::stateChanged);
+    connect(plan.model.get(), &quick::PlanListModel::errorOccurred, this, &ViewerController::report);
+}
+QString ViewerController::normalizedPath(const QString &path)
+{
+    const QFileInfo info(path);
+    const auto canonical = info.canonicalFilePath();
+    return canonical.isEmpty() ? info.absoluteFilePath() : canonical;
+}
+QVariantList ViewerController::openPlans() const
+{
+    QVariantList entries;
+    for (const auto &plan : plans_) {
+        const QFileInfo info(plan->path);
+        QString heading;
+        const auto *blocks = plan->model->blocks();
+        for (int row = 0; row < blocks->rowCount(); ++row) {
+            const auto index = blocks->index(row);
+            if (blocks->data(index, quick::DocumentBlocks::Type).toString() == QStringLiteral("heading") &&
+                blocks->data(index, quick::DocumentBlocks::Level).toInt() == 1) {
+                heading = blocks->data(index, quick::DocumentBlocks::Content).toString().trimmed();
+                if (!heading.isEmpty()) {
+                    break;
+                }
+            }
+        }
+        entries.append(QVariantMap{
+            {"title", info.fileName()}, {"folder", info.dir().dirName()}, {"path", plan->path}, {"heading", heading}});
+    }
+    return entries;
+}
+bool ViewerController::selectPlan(int index)
+{
+    if (index < 0 || static_cast<std::size_t>(index) >= plans_.size()) {
+        return false;
+    }
+    if (activePlan_ != index) {
+        activePlan_ = index;
+        notifyPlanChanged();
+    }
+    return true;
+}
+void ViewerController::notifyPlanChanged()
+{
+    cancelLink();
+    clearError();
+    emit modelChanged();
+    emit activeAgentSessionChanged();
     emit agentSessionsChanged();
-    connect(model_.get(), &quick::PlanListModel::sessionChanged, this, &ViewerController::stateChanged);
-    connect(model_.get(), &quick::PlanListModel::draftsChanged, this, &ViewerController::stateChanged);
-    connect(model_.get(), &quick::PlanListModel::errorOccurred, this, &ViewerController::report);
+    emit openPlansChanged();
+    emit stateChanged();
 }
 void ViewerController::report(const QString &message)
 {
@@ -263,25 +339,30 @@ void ViewerController::clearError()
     error_.clear();
     emit errorChanged();
 }
-bool ViewerController::openPath(const QString &path, bool discard)
+bool ViewerController::openPath(const QString &path)
 {
-    if (pendingChanges() && !discard) {
-        report("Kaydedilmemiş değişiklikler var. Kaydedin veya vazgeçmeyi onaylayın.");
-        return false;
+    const auto key = normalizedPath(path);
+    for (std::size_t i = 0; i < plans_.size(); ++i) {
+        if (!plans_[i]->path.isEmpty() && normalizedPath(plans_[i]->path) == key) {
+            return selectPlan(static_cast<int>(i));
+        }
     }
     try {
-        auto loaded = LocalStore::load(path);
-        auto next =
-            std::make_unique<quick::PlanListModel>(std::make_shared<Session>(planCodec(), loaded.source.toStdString()));
-        // Keep the old model alive until QML has rebound to the new one.
-        auto old = std::move(model_);
-        model_ = std::move(next);
-        bindModel();
-        path_ = QFileInfo(path).absoluteFilePath();
-        token_ = std::move(loaded.token);
-        clearError();
-        emit modelChanged();
-        emit stateChanged();
+        const auto absolute = QFileInfo(path).absoluteFilePath();
+        auto loaded = LocalStore::load(absolute);
+        auto plan = makePlan(std::make_unique<quick::PlanListModel>(
+            std::make_shared<Session>(planCodec(), loaded.source.toStdString())));
+        plan->path = absolute;
+        plan->token = std::move(loaded.token);
+        if (plans_.size() == 1 && current().path.isEmpty() && !pendingChanges() && !hasConversation()) {
+            auto old = std::move(plans_.front());
+            plans_.front() = std::move(plan);
+            notifyPlanChanged();
+        }
+        else {
+            plans_.push_back(std::move(plan));
+            selectPlan(static_cast<int>(plans_.size() - 1));
+        }
         return true;
     }
     catch (const std::exception &error) {
@@ -289,35 +370,73 @@ bool ViewerController::openPath(const QString &path, bool discard)
         return false;
     }
 }
-bool ViewerController::openUrl(const QUrl &url, bool discard)
+bool ViewerController::openUrl(const QUrl &url, bool)
 {
     if (!url.isLocalFile()) {
         report("Yalnız yerel dosyalar açılabilir.");
         return false;
     }
-    return openPath(url.toLocalFile(), discard);
+    return openPath(url.toLocalFile());
 }
 bool ViewerController::reload(bool discard)
 {
-    if (path_.isEmpty()) {
+    if (current().path.isEmpty()) {
         report("Önce bir dosya açın.");
         return false;
     }
-    return openPath(path_, discard);
-}
-bool ViewerController::save()
-{
-    if (path_.isEmpty()) {
-        report("Önce bir dosya açın veya yeni bir konuma kaydedin.");
-        return false;
-    }
-    if (!model_->applyAllNotes()) {
+    if (pendingChanges() && !discard) {
+        report(tr("Unsaved changes. Save or confirm discard before reloading."));
         return false;
     }
     try {
-        auto snapshot = model_->session()->snapshot();
-        token_ = LocalStore::save(path_, QByteArray::fromStdString(snapshot.source), token_);
-        model_->session()->markSaved(snapshot);
+        auto loaded = LocalStore::load(current().path);
+        auto next =
+            std::make_unique<quick::PlanListModel>(std::make_shared<Session>(planCodec(), loaded.source.toStdString()));
+        auto oldModel = std::move(current().model);
+        auto oldReviews = std::move(current().additionalReviews);
+        current().additionalReviews.clear();
+        current().activeAgentSession = 0;
+        current().model = std::move(next);
+        current().token = std::move(loaded.token);
+        bindModel(current());
+        notifyPlanChanged();
+        return true;
+    }
+    catch (const std::exception &error) {
+        report(QString::fromUtf8(error.what()));
+        return false;
+    }
+}
+bool ViewerController::save()
+{
+    return savePlan(current());
+}
+bool ViewerController::saveAllDocuments()
+{
+    for (std::size_t i = 0; i < plans_.size(); ++i) {
+        auto &plan = *plans_[i];
+        if (plan.hasDocumentEdits() && !savePlan(plan)) {
+            const auto why = error_;
+            selectPlan(static_cast<int>(i));
+            report(why);
+            return false;
+        }
+    }
+    return true;
+}
+bool ViewerController::savePlan(OpenPlan &plan)
+{
+    if (plan.path.isEmpty()) {
+        report("Önce bir dosya açın veya yeni bir konuma kaydedin.");
+        return false;
+    }
+    if (!plan.model->applyAllNotes()) {
+        return false;
+    }
+    try {
+        auto snapshot = plan.model->session()->snapshot();
+        plan.token = LocalStore::save(plan.path, QByteArray::fromStdString(snapshot.source), plan.token);
+        plan.model->session()->markSaved(snapshot);
         clearError();
         emit stateChanged();
         return true;
@@ -333,18 +452,28 @@ bool ViewerController::saveAs(const QUrl &url)
         report("Yeni kayıt konumu yerel dosya olmalıdır.");
         return false;
     }
-    if (!model_->applyAllNotes()) {
+    const auto path = normalizedPath(url.toLocalFile());
+    for (const auto &plan : plans_) {
+        if (plan.get() != &current() && !plan->path.isEmpty() && path == normalizedPath(plan->path)) {
+            report(tr("This file is already open in another plan."));
+            return false;
+        }
+    }
+    if (!current().path.isEmpty() && path == normalizedPath(current().path)) {
+        return save();
+    }
+    if (!current().model->applyAllNotes()) {
         return false;
     }
     try {
-        auto snapshot = model_->session()->snapshot();
-        auto path = url.toLocalFile();
+        auto snapshot = current().model->session()->snapshot();
         auto token = LocalStore::save(path, QByteArray::fromStdString(snapshot.source), {});
-        path_ = QFileInfo(path).absoluteFilePath();
-        token_ = std::move(token);
-        model_->session()->markSaved(snapshot);
+        current().path = path;
+        current().token = std::move(token);
+        current().model->session()->markSaved(snapshot);
         clearError();
         emit modelChanged();
+        emit openPlansChanged();
         emit stateChanged();
         return true;
     }

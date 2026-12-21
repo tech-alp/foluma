@@ -73,6 +73,9 @@ bool ReviewController::copyAgentConnection()
 #endif
     auto cli = QStandardPaths::findExecutable(name, {appDir.absolutePath()});
     if (cli.isEmpty()) {
+        cli = QStandardPaths::findExecutable(name);
+    }
+    if (cli.isEmpty()) {
         const QStringList buildLayouts{QStringLiteral("../../tools/foluma"),
                                        QStringLiteral("../../../../../tools/foluma")};
         for (const auto &folder : buildLayouts) {

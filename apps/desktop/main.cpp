@@ -1,27 +1,60 @@
 #include "viewer_controller.hpp"
 #include "viewer_engine.hpp"
 #include <QCommandLineParser>
+#include <QFileOpenEvent>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQuickItem>
 #include <QTimer>
+#include <functional>
+#include <utility>
 #ifdef FOLUMA_WITH_QWINDOWKIT
 #include <QWKQuick/quickwindowagent.h>
 #endif
+namespace
+{
+class FolumaApplication final : public QGuiApplication
+{
+public:
+    using QGuiApplication::QGuiApplication;
+    QStringList pendingFiles;
+    std::function<void(const QString &)> openFile;
+
+protected:
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::FileOpen) {
+            const auto path = static_cast<QFileOpenEvent *>(event)->file();
+            if (!path.isEmpty()) {
+                if (openFile) {
+                    openFile(path);
+                }
+                else {
+                    pendingFiles.append(path);
+                }
+                return true;
+            }
+        }
+        return QGuiApplication::event(event);
+    }
+};
+} // namespace
 int main(int argc, char **argv)
 {
-    QGuiApplication app(argc, argv);
+    FolumaApplication app(argc, argv);
     foluma::desktop::ViewerController controller;
     QCoreApplication::setApplicationName(QStringLiteral("Fomula"));
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addOption({QStringLiteral("agent-bridge"), QStringLiteral("Start the local review bridge.")});
     parser.addOption({QStringLiteral("smoke-test"), QStringLiteral("Open the window briefly, then exit.")});
-    parser.addPositionalArgument(QStringLiteral("plan"), QStringLiteral("Markdown plan to open."),
-                                 QStringLiteral("[plan]"));
+    parser.addPositionalArgument(QStringLiteral("plan"), QStringLiteral("Markdown plans to open."),
+                                 QStringLiteral("[plan...]"));
     parser.process(app);
-    const auto paths = parser.positionalArguments();
-    if (paths.size() > 1 || (!paths.isEmpty() && !controller.openPath(paths.first()))) {
-        return 2;
+    for (const auto &path : parser.positionalArguments()) {
+        if (!controller.openPath(path)) {
+            return 2;
+        }
     }
     if (parser.isSet(QStringLiteral("agent-bridge"))) {
         if (!controller.review()->startAgentBridge()) {
@@ -59,8 +92,9 @@ int main(int argc, char **argv)
 #ifdef Q_OS_MACOS
         // AppKit lays the traffic lights out again on the first frame, so apply the area after it.
         if (auto *area = window->findChild<QQuickItem *>(QStringLiteral("trafficLights"))) {
-            QObject::connect(window, &QQuickWindow::frameSwapped, agent, [agent, area] { agent->setSystemButtonArea(area); },
-                             Qt::SingleShotConnection);
+            QObject::connect(
+                window, &QQuickWindow::frameSwapped, agent, [agent, area] { agent->setSystemButtonArea(area); },
+                Qt::SingleShotConnection);
         }
 #endif
         if (platform != "cocoa") {
@@ -70,8 +104,17 @@ int main(int argc, char **argv)
         }
     }
 #endif
+    auto *windowRoot = engine.rootObjects().first();
+    app.openFile = [windowRoot](const QString &path) {
+        QMetaObject::invokeMethod(windowRoot, "openExternalPlan", Q_ARG(QString, path));
+    };
+    for (const auto &path : std::exchange(app.pendingFiles, {})) {
+        app.openFile(path);
+    }
     if (parser.isSet(QStringLiteral("smoke-test"))) {
         QTimer::singleShot(300, &app, &QCoreApplication::quit);
     }
-    return app.exec();
+    const auto result = app.exec();
+    app.openFile = {};
+    return result;
 }

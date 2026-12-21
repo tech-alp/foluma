@@ -593,8 +593,14 @@ private slots:
         }());
         QCOMPARE(fileItem->property("fileName").toString(), "plan.md");
         const auto point = fileItem->mapToScene(QPointF(fileItem->width() / 2, fileItem->height() / 2)).toPoint();
+        auto *modelBeforeReopen = ui.host.model();
+        const auto revisionBeforeReopen = modelBeforeReopen->revision();
         QTest::mouseDClick(fileItem->window(), Qt::LeftButton, Qt::NoModifier, point);
-        QTRY_COMPARE(ui.host.model()->revision(), 0);
+        QTRY_VERIFY(!open->property("visible").toBool());
+        QCOMPARE(ui.host.model(), modelBeforeReopen);
+        QCOMPARE(ui.host.model()->revision(), revisionBeforeReopen);
+        QVERIFY(ui.host.reload());
+        QCOMPARE(ui.host.model()->revision(), 0);
         QCOMPARE(ui.host.model()->task("drag")["status"].toString(), "done");
         QCOMPARE(ui.host.model()->task("drag")["note"].toString(), expectedNote);
         QVERIFY(ui.host.model()->task("drag")["subtasks"].toList()[2].toMap()["done"].toBool());
