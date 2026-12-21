@@ -1,17 +1,20 @@
 #include "test_helpers.hpp"
 #include <QClipboard>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QImage>
+#include <QInputMethodEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeData>
 #include <QProcess>
 #include <QQmlApplicationEngine>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
@@ -1325,6 +1328,165 @@ private slots:
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 
+    void navigationSearchKeepsShortcutCenteredWhileFocused()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nBody.\n", {1440, 960}));
+        auto *field = ui.item("navigationSearch");
+        auto *shortcut = ui.item("navigationSearchShortcut");
+        QVERIFY(field && shortcut);
+        field->forceActiveFocus();
+        QTRY_VERIFY(field->hasActiveFocus());
+        QVERIFY(shortcut->isVisible());
+        const auto bounds = shortcut->mapRectToItem(field, shortcut->boundingRect());
+        QVERIFY(qAbs(bounds.center().y() - field->height() / 2) <= 1);
+        QVERIFY(bounds.top() >= 0 && bounds.bottom() < field->height());
+        QVERIFY(field->property("rightPadding").toReal() > field->width() - bounds.left());
+        QTest::keyClick(ui.window, Qt::Key_A);
+        QTRY_VERIFY(!shortcut->isVisible());
+    }
+
+    void quickPlanSwitchFindsHeadingsAndPreservesConversations()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Smart Cart\n\nFirst plan.\n", {1440, 960}));
+        auto *first = ui.host.review();
+        first->setConversationDraft("Keep the first conversation");
+        QDir dir(ui.dir.path());
+        QVERIFY(dir.mkdir("Library"));
+        QFile second(dir.filePath("Library/document.md"));
+        QVERIFY(second.open(QIODevice::WriteOnly));
+        const QByteArray markdown = QStringLiteral("# Kütüphane\n\nSecond plan.\n").toUtf8();
+        QCOMPARE(second.write(markdown), markdown.size());
+        second.close();
+        QVERIFY(ui.host.openPath(second.fileName()));
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        QInputMethodEvent firstInput;
+        firstInput.setCommitString(QStringLiteral("Smart Cart"));
+        QCoreApplication::sendEvent(ui.window->activeFocusItem(), &firstInput);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.path(), ui.file.fileName());
+        QCOMPARE(ui.host.review(), first);
+        QCOMPARE(first->conversationDraft(), "Keep the first conversation");
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        QInputMethodEvent input;
+        input.setCommitString(QStringLiteral("Kütüphane"));
+        QCoreApplication::sendEvent(ui.window->activeFocusItem(), &input);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.path(), second.fileName());
+        QCOMPARE(ui.host.openPlans().size(), 2);
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        QTRY_VERIFY(ui.shown("quickPlanResult_0"));
+        QTRY_VERIFY(ui.shown("quickPlanResult_1"));
+        auto *firstResult = ui.item("quickPlanResult_0");
+        auto *secondResult = ui.item("quickPlanResult_1");
+        const auto selectionColor = [](QQuickItem *row) {
+            return QQmlProperty(row->property("background").value<QObject *>(), "color").read().value<QColor>();
+        };
+        QTRY_VERIFY(firstResult->property("highlighted").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Down, Qt::KeypadModifier);
+        QTRY_VERIFY(secondResult->property("highlighted").toBool());
+        QVERIFY(!firstResult->property("highlighted").toBool());
+        QVERIFY(selectionColor(secondResult).alpha() > 0);
+        QCOMPARE(selectionColor(firstResult).alpha(), 0);
+        if (const auto capture = qEnvironmentVariable("FOLUMA_CAPTURE_QUICK_PLAN"); !capture.isEmpty()) {
+            auto *root = ui.window;
+            for (bool dark : {true, false}) {
+                QVERIFY(root->setProperty("darkTheme", dark));
+                QTest::qWait(100);
+                QVERIFY(root->grabWindow().save(capture + (dark ? "-dark.png" : "-light.png")));
+            }
+        }
+        QTest::keyClick(ui.window, Qt::Key_Up, Qt::KeypadModifier);
+        QTRY_VERIFY(firstResult->property("highlighted").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!ui.shown("quickPlanSearch"));
+        QCOMPARE(ui.host.path(), ui.file.fileName());
+
+        QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier);
+        QTRY_VERIFY(ui.shown("quickPlanSearch"));
+        auto focus = ui.window->activeFocusItem();
+        QInputMethodEvent noMatch;
+        noMatch.setCommitString(QStringLiteral("No matching plan xyz"));
+        QCoreApplication::sendEvent(focus, &noMatch);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QVERIFY(ui.shown("quickPlanSearch"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("quickPlanSearch"));
+        QCOMPARE(ui.host.path(), ui.file.fileName());
+    }
+
+    void openingAnotherPlanKeepsTheFirstAgentConnected()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *first = ui.host.review();
+        QVERIFY(first->startAgentBridge());
+        const auto endpoint = first->agentEndpoint();
+        QProcess poll;
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", endpoint});
+        QTRY_VERIFY(first->agentReady());
+
+        QFile second(ui.dir.filePath("second.md"));
+        QVERIFY(second.open(QIODevice::WriteOnly));
+        const QByteArray markdown = "# Second project\n\nIts own Markdown.\n";
+        QCOMPARE(second.write(markdown), markdown.size());
+        second.close();
+        QVERIFY(ui.host.openPath(second.fileName()));
+        QVERIFY(ui.host.review() != first);
+        QCOMPARE(first->agentEndpoint(), endpoint);
+        QVERIFY(first->agentReady());
+        QTRY_VERIFY(ui.shown("openPlan_0"));
+        QTRY_VERIFY(ui.shown("openPlan_1"));
+        QVERIFY(ui.click("openPlan_0"));
+        QCOMPARE(ui.host.path(), ui.file.fileName());
+        QCOMPARE(ui.host.review(), first);
+        QVERIFY(first->agentReady());
+        first->setConversationDraft("Question for first project");
+        QVERIFY(first->sendMessage());
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        QCOMPARE(poll.exitCode(), 0);
+        const auto firstRequest = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+
+        QVERIFY(ui.click("openPlan_1"));
+        auto *secondReview = ui.host.review();
+        QVERIFY(secondReview->startAgentBridge());
+        QCOMPARE(secondReview->messages().size(), 0);
+        QProcess secondPoll;
+        secondPoll.start(QStringLiteral(FOLUMA_CLI), {"poll", secondReview->agentEndpoint()});
+        QTRY_VERIFY(secondReview->agentReady());
+        secondReview->setConversationDraft("Question for second project");
+        QVERIFY(secondReview->sendMessage());
+        QTRY_COMPARE(secondPoll.state(), QProcess::NotRunning);
+        QCOMPARE(secondPoll.exitCode(), 0);
+        const auto secondRequest = QJsonDocument::fromJson(secondPoll.readAllStandardOutput()).object();
+
+        const auto replyTo = [](ReviewController *review, const QJsonObject &request, const QString &answer) {
+            QProcess reply;
+            reply.start(QStringLiteral(FOLUMA_CLI), {"reply", review->agentEndpoint()});
+            QVERIFY(reply.waitForStarted());
+            reply.write(
+                QJsonDocument(QJsonObject{{"requestId", request.value("requestId")}, {"message", answer}}).toJson());
+            reply.closeWriteChannel();
+            QTRY_COMPARE(reply.state(), QProcess::NotRunning);
+            QCOMPARE(reply.exitCode(), 0);
+        };
+        replyTo(first, firstRequest, "Answer for first project");
+        replyTo(secondReview, secondRequest, "Answer for second project");
+        QCOMPARE(ui.host.review()->messages().last().toMap().value("comment").toString(), "Answer for second project");
+        QVERIFY(ui.click("openPlan_0"));
+        QCOMPARE(ui.host.review()->messages().last().toMap().value("comment").toString(), "Answer for first project");
+        QVERIFY(ui.host.openPath(second.fileName()));
+        QCOMPARE(ui.host.openPlans().size(), 2);
+        QCOMPARE(ui.host.review(), secondReview);
+    }
+
     void reopeningRequiresDiscardForQueuedNotes()
     {
         DesktopUi ui;
@@ -2013,10 +2175,15 @@ private slots:
         QVERIFY(QFile::copy(ui.file.fileName(), other));
         QVERIFY(ui.click("conversationComposer"));
         ui.typeText("Unsent");
-        QVERIFY(!ui.host.openPath(other));
-        QVERIFY(ui.host.openPath(other, true));
-        QVERIFY(review->messages().isEmpty() && review->requests().isEmpty());
-        QVERIFY(review->anchor().isEmpty() && review->conversationDraft().isEmpty());
+        QVERIFY(ui.host.openPath(other));
+        QVERIFY(ui.host.review()->messages().isEmpty() && ui.host.review()->requests().isEmpty());
+        QVERIFY(ui.click("openPlan_0"));
+        QCOMPARE(ui.host.review(), review);
+        QTRY_COMPARE(composer->property("text").toString(), "Unsent");
+        QVERIFY(!review->messages().isEmpty());
+        QVERIFY(ui.click("openPlan_1"));
+        QCOMPARE(ui.host.path(), other);
+        QVERIFY(ui.host.review()->anchor().isEmpty() && ui.host.review()->conversationDraft().isEmpty());
         QTRY_VERIFY(composer->property("text").toString().isEmpty());
         QTRY_VERIFY(!ui.item("revealQuote_0"));
         QVERIFY(!ui.item("addNote") || !ui.item("addNote")->isVisible());

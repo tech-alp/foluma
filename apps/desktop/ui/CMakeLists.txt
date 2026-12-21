@@ -8,6 +8,8 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopMain.qml
         DesktopDocument.qml
         DesktopNavigation.qml
+        DesktopNavigationRow.qml
+        QuickPlanSwitcher.qml
         DesktopSettings.qml
         DesktopHeader.qml
         DesktopTool.qml

@@ -24,7 +24,6 @@ SK.ApplicationWindow {
     property int textOffset: 0
     property bool allowClose: false
     property string pendingAction
-    property url pendingUrl
     // Keep the shell and every StyleKit control on the same generated palette.
     readonly property color brandSeed: "#a7e9c8"
     // Chosen in settings and persisted; light and dark use the same seed and scheme.
@@ -56,29 +55,40 @@ SK.ApplicationWindow {
     height: Qt.platform.pluginName === "offscreen" ? 992 : Math.min(992, Screen.desktopAvailableHeight - 60)
     flags: !windowKitAgent && Qt.platform.pluginName === "cocoa" ? Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint : Qt.Window
 
+    function openExternalPlan(path: string): void {
+        if (document.commitActiveEdit())
+            controller.openPath(path);
+    }
+    function switchPlan(index: int): void {
+        if (document.commitActiveEdit())
+            controller.selectPlan(index);
+    }
     function requestAction(action: string, url: url): void {
         pendingAction = action;
-        pendingUrl = url;
-        if (controller.pendingChanges || hasConversation)
+        if (action === "open") {
+            if (document.commitActiveEdit())
+                controller.openUrl(url);
+            return;
+        }
+        const closeWindow = action === "close";
+        if (closeWindow ? (controller.workspaceHasPendingChanges || controller.workspaceHasConversation) : (controller.pendingChanges || hasConversation))
             confirm.open();
         else
             continueAction(false);
     }
     function continueAction(saveFirst: bool): void {
         confirm.close();
-        if (saveFirst && !controller.save())
+        if (saveFirst && !(pendingAction === "close" ? controller.saveAllDocuments() : controller.save()))
             return;
         if (pendingAction === "close") {
             allowClose = true;
             window.close();
         } else if (pendingAction === "reload") {
             controller.reload(true);
-        } else {
-            controller.openUrl(pendingUrl, true);
         }
     }
     onClosing: close => {
-        if (!allowClose && (controller.pendingChanges || hasConversation)) {
+        if (!allowClose && (controller.workspaceHasPendingChanges || controller.workspaceHasConversation)) {
             close.accepted = false;
             requestAction("close", "");
         }
@@ -95,6 +105,20 @@ SK.ApplicationWindow {
         id: settingsPopup
         theme: materialStyle.tokens
         target: window
+    }
+    QuickPlanSwitcher {
+        id: quickPlanSwitcher
+        theme: materialStyle.tokens
+        plans: quickPlanSwitcher.visible ? window.controller.openPlans : []
+        onPlanRequested: index => window.switchPlan(index)
+    }
+    Shortcut {
+        sequence: "Ctrl+P"
+        enabled: window.controller.activePlan >= 0 && !quickPlanSwitcher.visible && !confirm.visible && !settingsPopup.visible
+        onActivated: {
+            if (document.commitActiveEdit())
+                quickPlanSwitcher.open();
+        }
     }
     Shortcut {
         sequences: [StandardKey.Open]
@@ -220,6 +244,7 @@ SK.ApplicationWindow {
                 fileName: window.fileName
                 activeTask: document.activeTask
                 onNavigate: taskId => document.navigate(taskId)
+                onPlanRequested: index => window.switchPlan(index)
                 onAgentSessionRequested: window.showConversation = true
                 onOpenRequested: openDialog.open()
                 onSettingsRequested: settingsPopup.open()
@@ -331,7 +356,7 @@ SK.ApplicationWindow {
             spacing: 20
             SK.Label {
                 Layout.fillWidth: true
-                text: window.hasConversation ? qsTr("Leaving clears the conversation and its drafts. Saving preserves only document changes.") : qsTr("Save your document changes before leaving?")
+                text: (window.pendingAction === "close" ? window.controller.workspaceHasConversation : window.hasConversation) ? qsTr("Closing or reloading clears the affected conversations and their drafts. Saving preserves only document changes.") : qsTr("Save your document changes before leaving?")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
             }
@@ -347,7 +372,7 @@ SK.ApplicationWindow {
                 }
                 SK.Button {
                     text: qsTr("Save document and continue")
-                    visible: window.controller.model.dirty || window.controller.model.hasDrafts
+                    visible: window.pendingAction === "close" ? window.controller.workspaceHasDocumentEdits : (window.controller.model.dirty || window.controller.model.hasDrafts)
                     onClicked: window.continueAction(true)
                 }
             }
