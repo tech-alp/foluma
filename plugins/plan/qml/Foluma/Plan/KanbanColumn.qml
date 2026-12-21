@@ -15,13 +15,16 @@ Item {
     signal addRequested(string status)
     readonly property alias taskList: list
     property bool showBorder: false
+    property bool showProgress: false
+    readonly property int completedCount: status === "done" ? list.count : 0
+    required property color outline
+    required property real inset
     Rectangle {
         anchors.fill: parent
-        visible: root.showBorder
-        radius: 8
+        radius: 12
         color: "transparent"
-        border.color: root.dragLayer.accentColor
-        opacity: 0.45
+        border.width: root.showBorder ? 1 : 0
+        border.color: root.outline
     }
 
     signal taskSelected(string id)
@@ -36,20 +39,45 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
+        anchors.margins: root.inset
         spacing: 8
 
-        SK.Label {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.maximumWidth: root.width
-            text: root.title
-            font.bold: true
-            font.pixelSize: 16
-            elide: Text.ElideRight
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            SK.Label {
+                objectName: "kanbanColumnTitle-" + root.status
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: root.title
+                color: root.dragLayer.foreground
+                font.weight: Font.Bold
+                elide: Text.ElideRight
+            }
+            SK.Label {
+                objectName: "kanbanColumnCount-" + root.status
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("%n görev", "", list.count)
+                color: palette.placeholderText
+            }
         }
-        SK.Label {
-            Layout.alignment: Qt.AlignHCenter
-            text: qsTr("%n görev", "", list.count)
-            color: palette.placeholderText
+        RowLayout {
+            visible: root.showProgress
+            Layout.fillWidth: true
+            spacing: 8
+            SK.Label {
+                text: qsTr("%1 / %2").arg(root.completedCount).arg(list.count)
+                color: root.dragLayer.foreground
+            }
+            SK.ProgressBar {
+                objectName: "kanbanProgress-" + root.status
+                Layout.fillWidth: true
+                from: 0
+                to: Math.max(1, list.count)
+                value: root.completedCount
+                Accessible.name: qsTr("%1 sütununun ilerlemesi").arg(root.title)
+            }
         }
         KanbanTaskList {
             id: list
@@ -105,7 +133,8 @@ Item {
         SK.Button {
             Layout.alignment: Qt.AlignHCenter
             flat: true
-            enabled: root.dragLayer.sourceModel.editable && !root.dragLayer.dragging
+            SK.StyleVariation.variations: ["buttonSmall", "ghost"]
+            enabled: root.dragLayer.editable && !root.dragLayer.dragging
             objectName: "kanbanAdd-" + root.status
             text: qsTr("＋ Görev ekle")
             onClicked: root.addRequested(root.status)

@@ -18,14 +18,15 @@ SK.Frame {
     readonly property var statusValues: ["todo", "doing", "done"]
     readonly property bool beingDragged: dragLayer.dragging && dragLayer.controller.taskId === taskId
     readonly property bool done: status === "done"
-    readonly property bool editable: !replica && dragLayer.sourceModel.editable
-    readonly property bool keyboard: dragHandle.activeFocus || statusCombo.activeFocus || statusCombo.popup.visible
+    readonly property bool editable: !replica && dragLayer.editable
+    property bool restoringDropFocus: false
+    readonly property bool keyboard: (dragHandle.activeFocus && !restoringDropFocus) || statusCombo.activeFocus || statusCombo.popup.visible
 
     signal selected
     signal statusRequested(string value)
     signal deleteRequested
 
-    horizontalPadding: 12
+    horizontalPadding: 8
     verticalPadding: 4
     background: Rectangle {
         radius: 8
@@ -37,6 +38,7 @@ SK.Frame {
     opacity: beingDragged && !replica ? 0 : 1
 
     function focusTask(): void {
+        restoringDropFocus = true;
         dragHandle.forceActiveFocus(Qt.OtherFocusReason);
     }
 
@@ -55,7 +57,7 @@ SK.Frame {
     }
 
     contentItem: RowLayout {
-        spacing: 6
+        spacing: 0
         SK.CheckBox {
             objectName: "kanban-done-" + root.taskId
             Layout.minimumWidth: 24
@@ -69,6 +71,7 @@ SK.Frame {
             objectName: root.replica ? "dragGhostTitle" : "kanban-title-" + root.taskId
             dragReplica: root.replica
             Layout.fillWidth: true
+            Layout.leftMargin: 4
             text: root.title
             background: null
             leftPadding: 0
@@ -88,7 +91,7 @@ SK.Frame {
             visible: root.editable
             enabled: hoverState.hovered
             opacity: enabled ? 1 : 0
-            Layout.preferredWidth: 30
+            Layout.preferredWidth: 24
             Layout.preferredHeight: 30
             display: AbstractButton.IconOnly
             // Material Symbols "delete", drawn here so the plugin needs no icon font.
@@ -128,6 +131,8 @@ SK.Frame {
             foreground: root.palette.text
             hoverColor: root.palette.button
             statusControl: statusCombo
+            onActiveFocusChanged: if (!activeFocus)
+                root.restoringDropFocus = false
         }
         SK.ComboBox {
             id: statusCombo

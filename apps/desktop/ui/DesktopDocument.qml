@@ -528,6 +528,8 @@ Item {
         titleFont: doc.theme.headlineMedium
         headingFont: doc.theme.headlineSmall
         subheadingFont: doc.theme.titleMedium
+        kanbanActionSpacing: doc.theme.spacingUnit
+        kanbanColumnSurface: doc.theme.surfaceContainerLow
         markerFont: doc.theme.labelLarge
         codeFont.family: "Menlo"
         codeFont.pixelSize: doc.bodySize - 2
