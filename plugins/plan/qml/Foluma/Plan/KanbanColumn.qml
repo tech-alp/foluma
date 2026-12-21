@@ -122,6 +122,7 @@ Item {
                     }
                     taskId: slot.taskId
                     title: slot.title
+                    description: slot.description
                     status: slot.status
                     dragLayer: root.dragLayer
                     onSelected: root.taskSelected(taskId)

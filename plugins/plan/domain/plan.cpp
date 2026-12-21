@@ -304,6 +304,7 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
         }
         return source;
     }
+    std::map<std::string, std::string> titles;
     std::map<std::string, std::string> descriptions;
     for (const auto &edit : edits) {
         if (edit.documentId != state.documentId) {
@@ -314,7 +315,15 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
         if (item == tasks.end()) {
             throw std::runtime_error("Unknown task: " + edit.taskId);
         }
-        if (edit.operation == "description") {
+        if (edit.operation == "renameTask") {
+            const auto *title = std::get_if<std::string>(&edit.value);
+            if (!title || title->empty() || title->size() > 640 || !validUtf8(*title) ||
+                title->find_first_of("\r\n") != std::string::npos) {
+                throw std::runtime_error("Invalid task title");
+            }
+            titles[edit.taskId] = *title;
+        }
+        else if (edit.operation == "description") {
             const auto *value = std::get_if<std::string>(&edit.value);
             if (!value || !validUtf8(*value) || value->size() > 65536 || (!value->empty() && value->back() != '\n')) {
                 throw std::runtime_error("Description requires UTF-8 text ending in newline, within 64 KiB");
@@ -375,7 +384,7 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
             throw std::runtime_error("Unknown operation: " + edit.operation);
         }
     }
-    if (metadata == original && descriptions.empty()) {
+    if (metadata == original && titles.empty() && descriptions.empty()) {
         return state.source;
     }
     nlohmann::ordered_json canonical;
@@ -408,6 +417,17 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
         patches.push_back({p.bodyBegin, p.bodyEnd, canonical.dump(2) + "\n"});
     }
     for (const auto &task : p.tasks) {
+        if (auto found = titles.find(task.id); found != titles.end()) {
+            auto begin = state.source.find('#', task.headingBegin);
+            begin = state.source.find_first_of(" \t", begin);
+            begin = task.title.empty() ? state.source.find_first_of("\r\n", begin)
+                                       : state.source.find_first_not_of(" \t", begin);
+            if (begin == std::string::npos || state.source.compare(begin, task.title.size(), task.title) != 0) {
+                throw std::runtime_error("Task heading does not match its title");
+            }
+            // Do not touch heading markers or the following task ID.
+            patches.push_back({begin, begin + task.title.size(), found->second});
+        }
         if (auto found = descriptions.find(task.id); found != descriptions.end()) {
             auto text = found->second;
             // A valid empty EOF section may have an unterminated marker line. Its
@@ -428,10 +448,10 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
     for (const auto &patch : patches) {
         source.replace(patch.begin, patch.end - patch.begin, patch.text);
     }
-    if (descriptions.empty()) {
+    if (titles.empty() && descriptions.empty()) {
         return source;
     }
-    // Reparse before returning any replacement; description text must never change task structure.
+    // Reparse before returning any replacement; card text must never change task structure.
     const auto candidate = planCodec()->parse(source);
     const auto &updated = plan(candidate);
     if (candidate.documentId != state.documentId || candidate.blockId != state.blockId ||
@@ -442,7 +462,8 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
         const auto &before = p.tasks[i];
         const auto &after = updated.tasks[i];
         const auto expected = descriptions.find(before.id);
-        if (after.id != before.id || after.title != before.title ||
+        const auto title = titles.find(before.id);
+        if (after.id != before.id || after.title != (title == titles.end() ? before.title : title->second) ||
             after.description != (expected == descriptions.end() ? before.description : expected->second)) {
             throw std::runtime_error("Description cannot change section structure");
         }

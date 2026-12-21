@@ -274,6 +274,30 @@ bool PlanListModel::setStatus(const QString &id, const QString &value, qulonglon
 {
     return submit({{session_->state().documentId, id.toStdString(), "status", value.toUtf8().toStdString()}}, expected);
 }
+bool PlanListModel::editKanbanTask(const QString &id, const QString &title, QString description, qulonglong expected)
+{
+    const auto current = task(id);
+    const auto documentId = session_->state().documentId;
+    const auto taskId = id.toStdString();
+    std::vector<Edit> edits;
+    if (const auto trimmed = title.trimmed(); trimmed != current["title"].toString()) {
+        edits.push_back({documentId, taskId, "renameTask", trimmed.toStdString()});
+    }
+    const auto original = current["description"].toString();
+    auto normalized = original;
+    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    if (!description.isEmpty() && !description.endsWith(u'\n')) {
+        description += u'\n';
+    }
+    if (description != normalized) {
+        if (original.contains(QStringLiteral("\r\n")) ||
+            (original.isEmpty() && session_->state().source.contains("\r\n"))) {
+            description.replace(u'\n', QStringLiteral("\r\n"));
+        }
+        edits.push_back({documentId, taskId, "description", description.toStdString()});
+    }
+    return edits.empty() || submit(edits, expected);
+}
 bool PlanListModel::removeTask(const QString &id, qulonglong expected)
 {
     return submit({{session_->state().documentId, id.toStdString(), "removeTask", std::string()}}, expected);
