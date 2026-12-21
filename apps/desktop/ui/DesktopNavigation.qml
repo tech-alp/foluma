@@ -13,6 +13,7 @@ Rectangle {
     required property string activeTask
     required property Material3Theme theme
     signal navigate(string taskId)
+    signal agentSessionRequested
     signal openRequested
     signal settingsRequested(Item button)
     color: "transparent"
@@ -120,6 +121,49 @@ Rectangle {
                     highlighted: nav.activeTask === ""
                     visible: text.toLocaleLowerCase().includes(input.query) || branches.height > 0
                     onClicked: nav.navigate("")
+                }
+                RowLayout {
+                    width: list.width
+                    visible: !!nav.controller.path && !input.query
+                    SK.Label {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 9
+                        text: qsTr("Agent sessions")
+                        font: nav.theme.labelMedium
+                        color: nav.theme.surfaceVariantForeground
+                    }
+                    SK.Button {
+                        id: addAgent
+                        objectName: "addAgentSession"
+                        icon.name: "material:add"
+                        Accessible.name: qsTr("New agent session")
+                        display: SK.Button.IconOnly
+                        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+                        contentItem: Material3ButtonContent {
+                            control: addAgent
+                        }
+                        onClicked: {
+                            nav.controller.addAgentSession();
+                            nav.agentSessionRequested();
+                        }
+                    }
+                }
+                Repeater {
+                    model: nav.controller.agentSessions
+                    delegate: OutlineItem {
+                        required property int index
+                        required property string modelData
+                        objectName: "agentSession_" + index
+                        width: list.width
+                        visible: !!nav.controller.path && !input.query
+                        icon.name: "material:chat"
+                        text: modelData
+                        highlighted: nav.controller.activeAgentSession === index
+                        onClicked: {
+                            nav.controller.selectAgentSession(index);
+                            nav.agentSessionRequested();
+                        }
+                    }
                 }
                 Column {
                     id: branches

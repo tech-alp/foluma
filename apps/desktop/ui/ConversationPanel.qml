@@ -52,6 +52,11 @@ Rectangle {
         composer.forceActiveFocus();
         Qt.callLater(history.positionViewAtEnd);
     }
+    onReviewChanged: {
+        requestId = "";
+        connectionCopied = false;
+        showLatest();
+    }
     onMessagesChanged: {
         if (!messages.length) {
             requestId = "";
@@ -81,7 +86,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Conversation")
+                text: panel.controller.agentSessions.length > 1 ? panel.controller.agentSessions[panel.controller.activeAgentSession] : qsTr("Conversation")
                 font: panel.theme.titleMedium
                 color: panel.theme.surfaceForeground
             }
@@ -257,7 +262,8 @@ Rectangle {
                         text: panel.review.conversationDraft
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
-                        onTextChanged: panel.review.conversationDraft = text
+                        onTextChanged: if (activeFocus)
+                            panel.review.conversationDraft = text
                     }
                 }
                 RowLayout {

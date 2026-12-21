@@ -100,6 +100,10 @@ Item {
     }
     Connections {
         target: doc.controller
+        function onActiveAgentSessionChanged(): void {
+            annotation.close();
+            doc.revealedAnchor = null;
+        }
         function onModelChanged(): void {
             annotation.close();
             doc.revealedAnchor = null;

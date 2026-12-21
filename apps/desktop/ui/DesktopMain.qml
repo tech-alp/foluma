@@ -17,7 +17,7 @@ SK.ApplicationWindow {
     readonly property int chromeTop: showCustomWindowControls ? 40 : 8
     readonly property int navWidth: Math.max(198, Math.min(250, Math.round(width * 0.175)))
     readonly property string fileName: controller.path.split("/").pop() || qsTr("No file open")
-    readonly property bool hasConversation: controller.review.hasDrafts || controller.review.messages.length > 0
+    readonly property bool hasConversation: controller.hasConversation
     property bool showNavigation: true
     property bool showConversation: true
     property bool darkTheme: true
@@ -220,6 +220,7 @@ SK.ApplicationWindow {
                 fileName: window.fileName
                 activeTask: document.activeTask
                 onNavigate: taskId => document.navigate(taskId)
+                onAgentSessionRequested: window.showConversation = true
                 onOpenRequested: openDialog.open()
                 onSettingsRequested: settingsPopup.open()
             }

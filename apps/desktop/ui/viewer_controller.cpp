@@ -11,6 +11,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QUuid>
+#include <algorithm>
 #include <markdown_renderer.hpp>
 
 namespace foluma::desktop
@@ -19,10 +20,56 @@ ViewerController::ViewerController(QObject *parent) :
     QObject(parent), model_(std::make_unique<quick::PlanListModel>(
                          std::make_shared<Session>(planCodec(), "# Foluma\n\nBir plan dosyası açın.\n")))
 {
-    connect(&review_, &ReviewController::changed, this, &ViewerController::stateChanged);
-    connect(&review_, &ReviewController::draftsChanged, this, &ViewerController::stateChanged);
-    connect(&review_, &ReviewController::errorOccurred, this, &ViewerController::report);
+    connectReview(&primaryReview_);
     bindModel();
+}
+void ViewerController::connectReview(ReviewController *review)
+{
+    connect(review, &ReviewController::changed, this, &ViewerController::stateChanged);
+    connect(review, &ReviewController::draftsChanged, this, &ViewerController::stateChanged);
+    connect(review, &ReviewController::errorOccurred, this, &ViewerController::report);
+}
+ReviewController *ViewerController::review()
+{
+    return activeAgentSession_ == 0 ? &primaryReview_ : additionalReviews_[activeAgentSession_ - 1].get();
+}
+QStringList ViewerController::agentSessions() const
+{
+    QStringList sessions;
+    for (std::size_t index = 0; index <= additionalReviews_.size(); ++index) {
+        sessions << tr("Agent %1").arg(index + 1);
+    }
+    return sessions;
+}
+bool ViewerController::hasConversation() const
+{
+    const auto hasMessages = [](const ReviewController &review) {
+        return review.hasDrafts() || !review.messages().isEmpty();
+    };
+    return hasMessages(primaryReview_) ||
+           std::ranges::any_of(additionalReviews_, [&](const auto &review) { return hasMessages(*review); });
+}
+bool ViewerController::pendingChanges() const
+{
+    return model_->dirty() || model_->hasDrafts() || primaryReview_.hasDrafts() ||
+           std::ranges::any_of(additionalReviews_, [](const auto &review) { return review->hasDrafts(); });
+}
+void ViewerController::addAgentSession()
+{
+    auto next = std::make_unique<ReviewController>();
+    next->reset(model_.get());
+    connectReview(next.get());
+    additionalReviews_.push_back(std::move(next));
+    emit agentSessionsChanged();
+    selectAgentSession(static_cast<int>(additionalReviews_.size()));
+}
+void ViewerController::selectAgentSession(int index)
+{
+    if (index < 0 || static_cast<std::size_t>(index) > additionalReviews_.size() || activeAgentSession_ == index) {
+        return;
+    }
+    activeAgentSession_ = index;
+    emit activeAgentSessionChanged();
 }
 namespace
 {
@@ -183,7 +230,12 @@ bool ViewerController::confirmLink()
 }
 void ViewerController::bindModel()
 {
-    review_.reset(model_.get());
+    // Rebind the active conversation before releasing any QML-referenced controllers.
+    auto oldReviews = std::move(additionalReviews_);
+    additionalReviews_.clear();
+    selectAgentSession(0);
+    primaryReview_.reset(model_.get());
+    emit agentSessionsChanged();
     connect(model_.get(), &quick::PlanListModel::sessionChanged, this, &ViewerController::stateChanged);
     connect(model_.get(), &quick::PlanListModel::draftsChanged, this, &ViewerController::stateChanged);
     connect(model_.get(), &quick::PlanListModel::errorOccurred, this, &ViewerController::report);
