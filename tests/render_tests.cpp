@@ -15,6 +15,16 @@ TEST_CASE("Markdown projection preserves readable structure and code literals")
     CHECK(result.html.find("<blockquote>") != std::string::npos);
     CHECK(result.html.find("<pre><code>if (a &lt; b) { run(); }\n</code></pre>") != std::string::npos);
 }
+TEST_CASE("Card Markdown preserves typed line spacing without changing standard Markdown")
+{
+    const auto source = "First\nSecond\n\nThird\n\n\n**Fourth**\n";
+    const auto standard = renderMarkdown(source).html;
+    CHECK(standard.find("First\nSecond") != std::string::npos);
+    CHECK(standard.find("&nbsp;") == std::string::npos);
+    const auto card = renderMarkdown(source, true).html;
+    CHECK(card.find("First<br/>Second</p><p>&nbsp;</p><p>Third</p>") != std::string::npos);
+    CHECK(card.find("<p>&nbsp;<br/>&nbsp;</p><p><strong>Fourth</strong></p>") != std::string::npos);
+}
 TEST_CASE("Document HTML and images never become markup or resource references")
 {
     auto result = renderMarkdown(

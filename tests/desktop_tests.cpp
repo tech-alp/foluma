@@ -268,6 +268,76 @@ private slots:
         QTRY_VERIFY(!ui.shown("kanbanToggleProgress"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void kanbanGallerySupportsTypingEditingAndAdding()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *model = ui.host.model();
+        auto *board = ui.item("documentKanban");
+        QVERIFY(board);
+        auto *list = ui.item("kanban-list-todo");
+        QVERIFY(list);
+        QVERIFY(!list->property("interactive").toBool());
+        const auto height = board->height();
+        QTRY_VERIFY(ui.shown("kanban-title-layout"));
+        auto *title = ui.item("kanban-title-layout");
+        const auto point = title->mapToScene({12, 10}).toPoint();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        QTest::mouseDClick(ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        QTRY_VERIFY(ui.shown("kanban-title-editor-layout"));
+        auto *editor = ui.item("kanban-title-editor-layout");
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QCOMPARE(editor->property("text").toString(),
+                 QStringLiteral("Kart düzenini toparla\nUzun kart açıklaması: kenarlardan kırpılmadan akmalı."));
+        const auto textLength = editor->property("text").toString().size();
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, textLength - 1));
+        QTRY_VERIFY(editor->property("cursorPosition").toInt() >= textLength - 1);
+        QTest::keyClick(ui.window, Qt::Key_Right);
+        QCOMPARE(editor->property("cursorPosition").toInt(), textLength);
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ShiftModifier);
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ShiftModifier);
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ShiftModifier);
+        for (const char key : std::string_view("ek satir")) {
+            QTest::keyClick(ui.window, static_cast<Qt::Key>(QChar::fromLatin1(key).toUpper().unicode()));
+        }
+        const auto draft = editor->property("text").toString();
+        QVERIFY2(draft.endsWith(QStringLiteral("\n\n\nek satir")), qPrintable(draft));
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!ui.shown("kanban-title-editor-layout"));
+        QVERIFY(model->task("layout").value("description").toString().contains("\n\n\nek satir"));
+        auto *detail = ui.item("kanban-description-layout");
+        QVERIFY(detail);
+        const auto html = detail->property("text").toString();
+        QVERIFY(html.contains("<p>&nbsp;<br/>&nbsp;</p><p>ek satir</p>"));
+        QTRY_VERIFY(board->height() > height);
+        QTRY_VERIFY(list->height() >= list->property("contentHeight").toReal() - 1);
+
+        const auto count = model->rowCount();
+        QVERIFY(ui.click("kanbanAddTask"));
+        QTRY_VERIFY(ui.shown("kanbanAddMenuDone"));
+        QVERIFY(ui.click("kanbanAddMenuDone"));
+        QTRY_VERIFY(ui.shown("kanbanNewTaskTitle"));
+        QTRY_VERIFY(ui.item("kanbanNewTaskTitle")->hasActiveFocus());
+        for (const char key : std::string_view("yeni kart")) {
+            QTest::keyClick(ui.window, static_cast<Qt::Key>(QChar::fromLatin1(key).toUpper().unicode()));
+        }
+        QVERIFY(ui.click("kanbanConfirmNewTask"));
+        QTRY_COMPARE(model->rowCount(), count + 1);
+        const auto added = model->task(model->idAt(count));
+        QCOMPARE(added.value("title").toString(), QStringLiteral("yeni kart"));
+        QCOMPARE(added.value("status").toString(), QStringLiteral("done"));
+
+        const auto beforeAddition = board->height();
+        QVERIFY(ui.click("kanbanAdd-todo"));
+        QTRY_VERIFY(ui.shown("kanbanNewTaskTitle"));
+        QTest::keyClick(ui.window, Qt::Key_A);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(model->rowCount(), count + 2);
+        QTRY_VERIFY(board->height() > beforeAddition);
+        QTRY_VERIFY(list->height() >= list->property("contentHeight").toReal() - 1);
+    }
     void settingsChangeAppearance()
     {
         DesktopUi ui;

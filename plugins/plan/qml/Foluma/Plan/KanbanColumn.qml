@@ -14,6 +14,8 @@ Item {
 
     signal addRequested(string status)
     readonly property alias taskList: list
+    property bool fitContents: false
+    implicitHeight: columnLayout.implicitHeight + 2 * inset
     property bool showBorder: false
     property bool showProgress: false
     readonly property int completedCount: status === "done" ? list.count : 0
@@ -38,6 +40,7 @@ Item {
     }
 
     ColumnLayout {
+        id: columnLayout
         anchors.fill: parent
         anchors.margins: root.inset
         spacing: 8
@@ -84,7 +87,10 @@ Item {
             Layout.fillWidth: true
             // Fills the column only as far as its cards, so "Add task" sits right below them.
             Layout.fillHeight: true
+            Layout.preferredHeight: root.fitContents ? contentHeight : -1
             Layout.maximumHeight: contentHeight
+            interactive: !root.fitContents
+            edgeScrollEnabled: !root.fitContents
             // Takes nearly all spare height; the spacer below keeps the rest so the header stays on top.
             Layout.verticalStretchFactor: 1000
             spacing: 8

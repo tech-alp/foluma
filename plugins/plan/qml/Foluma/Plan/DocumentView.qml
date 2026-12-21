@@ -151,8 +151,10 @@ ListView {
         Item {
             readonly property real firstLineCenter: 12
             readonly property Item editor: null
-            height: 460
+            height: kanban.implicitHeight
             KanbanView {
+                id: kanban
+                fitContents: true
                 showColumnBorder: view.kanbanColumnBorder
                 showProgress: view.kanbanProgress
                 onColumnBorderChangedByUser: value => view.kanbanColumnBorder = value

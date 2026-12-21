@@ -26,5 +26,5 @@ struct RenderedMarkdown
     std::optional<MarkdownCode> code;
 };
 // Read-only projection. Internal link tokens require a host intent handler.
-RenderedMarkdown renderMarkdown(std::string_view source);
+RenderedMarkdown renderMarkdown(std::string_view source, bool preserveLineSpacing = false);
 } // namespace foluma

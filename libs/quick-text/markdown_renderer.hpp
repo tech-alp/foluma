@@ -18,6 +18,7 @@ class MarkdownRenderer : public QObject
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY renderedChanged)
     Q_PROPERTY(QString html READ html NOTIFY renderedChanged)
     Q_PROPERTY(int paragraphLineHeight READ paragraphLineHeight WRITE setParagraphLineHeight NOTIFY renderedChanged)
+    Q_PROPERTY(bool preserveLineSpacing READ preserveLineSpacing WRITE setPreserveLineSpacing NOTIFY renderedChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY renderedChanged)
     Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY renderedChanged)
     Q_PROPERTY(bool omittedImages READ omittedImages NOTIFY renderedChanged)
@@ -35,6 +36,8 @@ public:
     int paragraphLineHeight() const { return paragraphLineHeight_; }
     void setParagraphLineHeight(int);
     Q_INVOKABLE void applyParagraphSpacing(QQuickTextDocument *) const;
+    bool preserveLineSpacing() const { return preserveLineSpacing_; }
+    void setPreserveLineSpacing(bool);
     bool compact() const { return compact_; }
     void setCompact(bool);
     bool dark() const { return dark_; }
@@ -62,6 +65,7 @@ private:
     RenderedMarkdown rendered_;
     int paragraphLineHeight_ = 100;
     bool compact_ = false;
+    bool preserveLineSpacing_ = false;
     bool dark_ = false;
     QColor codeBackground_{"#e9eceb"}, linkColor_{"#006b63"};
 };

@@ -55,6 +55,7 @@ ListView {
     onContentYChanged: updatePlaceholder()
     readonly property real placeholderHeight: dragLayer.previewSize.height
     readonly property int motionDuration: dragLayer.motionEnabled ? 160 : 0
+    property bool edgeScrollEnabled: true
     property real edgeScrollVelocity: 0
     objectName: "kanban-list-" + columnStatus
     clip: true
@@ -104,7 +105,7 @@ ListView {
     }
     FrameAnimation {
         id: scrollDriver
-        running: root.visible && root.dragLayer.dragging && root.dragLayer.hoverStatus === root.columnStatus
+        running: root.edgeScrollEnabled && root.visible && root.dragLayer.dragging && root.dragLayer.hoverStatus === root.columnStatus
         onTriggered: root.advanceScroll(frameTime)
         onRunningChanged: if (!running) {
             root.edgeScrollVelocity = 0;

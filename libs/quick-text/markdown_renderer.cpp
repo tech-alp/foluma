@@ -29,7 +29,16 @@ void MarkdownRenderer::setSource(const QString &source)
         return;
     }
     source_ = source;
-    rendered_ = renderMarkdown(source.toUtf8().toStdString());
+    rendered_ = renderMarkdown(source.toUtf8().toStdString(), preserveLineSpacing_);
+    emit renderedChanged();
+}
+void MarkdownRenderer::setPreserveLineSpacing(bool value)
+{
+    if (preserveLineSpacing_ == value) {
+        return;
+    }
+    preserveLineSpacing_ = value;
+    rendered_ = renderMarkdown(source_.toUtf8().toStdString(), value);
     emit renderedChanged();
 }
 void MarkdownRenderer::setCodeBackground(const QColor &value)
