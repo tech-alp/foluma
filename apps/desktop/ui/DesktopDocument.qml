@@ -89,9 +89,18 @@ Item {
     function insertBlock(markdown: string): void {
         page.insertAfter(insertTarget, markdown);
     }
-    function openInsertMenu(target: string, button: Item): void {
+    function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
+        if (!fromDraft && !page.commitActiveEdit())
+            return;
         insertTarget = target;
-        insertMenu.popup(button, 0, button.height);
+        insertMenu.fromDraft = fromDraft;
+        page.commandMenuActive = fromDraft;
+        commandSearch.clear();
+        insertMenu.current = 0;
+        const at = button.mapToItem(doc, 0, button.height);
+        insertMenu.x = Math.max(0, Math.min(at.x, doc.width - insertMenu.width));
+        insertMenu.y = Math.max(0, at.y + insertMenu.height <= doc.height ? at.y : at.y - button.height - insertMenu.height);
+        insertMenu.open();
     }
     function headingMarkdown(sub: bool): string {
         // Plan sections use level 2, so plan headings start one level lower.
@@ -166,7 +175,7 @@ Item {
                 objectName: "toolbarAddBlock"
                 symbol: "add"
                 hint: qsTr("Add block")
-                onClicked: doc.openInsertMenu(page.activeBlockId, addBlockTool)
+                onClicked: doc.openInsertMenu(page.activeBlockId, addBlockTool, false)
             }
             EditorTool {
                 id: headingTool
@@ -306,27 +315,174 @@ Item {
             onTriggered: doc.insertBlock(doc.headingMarkdown(true))
         }
     }
-    SK.Menu {
+    SK.Popup {
         id: insertMenu
-        SK.MenuItem {
-            objectName: "insertParagraph"
-            text: qsTr("Paragraph")
-            onTriggered: doc.insertBlock(qsTr("Text"))
+        parent: doc
+        width: Math.min(320, doc.width)
+        height: Math.min(365, doc.height)
+        padding: 12
+        focus: true
+        closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
+        property bool fromDraft: false
+        property int current: 0
+        readonly property var actions: {
+            const turn = qsTr("Turn into");
+            const add = qsTr("Insert below");
+            const type = doc.blocks.block(doc.insertTarget).blockType;
+            const entries = [];
+            if (fromDraft || ["paragraph", "heading", "check"].includes(type)) {
+                entries.push({
+                    label: qsTr("Body text"),
+                    group: turn,
+                    prefix: ""
+                }, {
+                    label: qsTr("Title"),
+                    group: turn,
+                    prefix: "# "
+                }, {
+                    label: qsTr("Heading"),
+                    group: turn,
+                    prefix: doc.isPlan ? "### " : "## "
+                }, {
+                    label: qsTr("Subheading"),
+                    group: turn,
+                    prefix: doc.isPlan ? "#### " : "### "
+                }, {
+                    label: qsTr("To-do list"),
+                    group: turn,
+                    prefix: "- [ ] "
+                }, {
+                    label: qsTr("Bulleted list"),
+                    group: turn,
+                    prefix: "- "
+                }, {
+                    label: qsTr("Numbered list"),
+                    group: turn,
+                    prefix: "1. "
+                }, {
+                    label: qsTr("Quote"),
+                    group: turn,
+                    prefix: "> "
+                });
+            }
+            entries.push({
+                id: "insertParagraph",
+                label: qsTr("Paragraph"),
+                group: add,
+                markdown: qsTr("Text")
+            }, {
+                label: qsTr("Code block"),
+                group: add,
+                markdown: "```text\n" + qsTr("Code") + "\n```"
+            });
+            if (doc.controller.path)
+                entries.push({
+                    label: qsTr("Image…"),
+                    group: add,
+                    image: true
+                });
+            const plan = doc.controller.model.planBlockId;
+            if (plan && !(doc.blocks.block(doc.insertTarget).taskId || "")) {
+                for (const [key, label] of [["kanban", qsTr("Kanban")], ["plan-map", qsTr("Plan Map")]]) {
+                    if (!doc.controller.model.source.includes("{{" + key + " "))
+                        entries.push({
+                            label,
+                            group: add,
+                            markdown: '{{' + key + ' source="' + plan + '"}}\n{{/' + key + '}}'
+                        });
+                }
+            } else if (!doc.controller.model.editable && !doc.controller.model.diagnostic) {
+                entries.push({
+                    label: qsTr("New plan"),
+                    group: add,
+                    plan: true
+                });
+            }
+            if (!fromDraft) {
+                const firstInsert = entries.findIndex(item => item.group === add);
+                entries.push(...entries.splice(0, firstInsert));
+            }
+            const query = commandSearch.text.trim().toLowerCase();
+            return entries.filter(item => item.label.toLowerCase().includes(query));
         }
-        SK.MenuItem {
-            objectName: "addBlockHeading"
-            text: qsTr("Heading")
-            onTriggered: doc.insertBlock(doc.headingMarkdown(false))
+        function run(entry): void {
+            if (!entry)
+                return;
+            if (entry.prefix !== undefined) {
+                if (fromDraft) {
+                    page.draftPrefix = entry.prefix;
+                } else {
+                    const target = doc.blocks.block(doc.insertTarget);
+                    if (doc.blocks.replaceRange(doc.insertTarget, entry.prefix + target.content, [], doc.controller.model.revision))
+                        page.focusTextAt(doc.insertTarget, -1);
+                }
+            } else {
+                if (fromDraft) {
+                    fromDraft = false;
+                    page.closeDraft();
+                }
+                if (entry.image)
+                    imageChooser.open();
+                else
+                    doc.insertBlock(entry.plan ? doc.controller.newPlanMarkdown() : entry.markdown);
+            }
+            close();
         }
-        SK.MenuItem {
-            objectName: "addBlockSubheading"
-            text: qsTr("Subheading")
-            onTriggered: doc.insertBlock(doc.headingMarkdown(true))
+        onOpened: commandSearch.forceActiveFocus()
+        onClosed: {
+            page.commandMenuActive = false;
+            if (fromDraft && page.draftAfterId)
+                page.restoreDraftFocus(page.draftAfterId);
         }
-        SK.MenuItem {
-            text: qsTr("Image…")
-            enabled: !!doc.controller.path
-            onTriggered: imageChooser.open()
+        contentItem: ColumnLayout {
+            SK.TextField {
+                id: commandSearch
+                objectName: "blockCommandSearch"
+                Layout.fillWidth: true
+                placeholderText: qsTr("Enter a type…")
+                onTextChanged: {
+                    insertMenu.current = 0;
+                    commands.positionViewAtBeginning();
+                }
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                        const count = insertMenu.actions.length;
+                        if (count) {
+                            insertMenu.current = (insertMenu.current + count + (event.key === Qt.Key_Up ? -1 : 1)) % count;
+                            commands.positionViewAtIndex(insertMenu.current, ListView.Contain);
+                        }
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                        insertMenu.run(insertMenu.actions[insertMenu.current]);
+                        event.accepted = true;
+                    }
+                }
+            }
+            ListView {
+                id: commands
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                model: insertMenu.actions
+                section.property: "group"
+                section.delegate: Text {
+                    required property string section
+                    topPadding: 6
+                    bottomPadding: 4
+                    color: doc.theme.surfaceVariantForeground
+                    text: section
+                }
+                delegate: SK.Button {
+                    required property var modelData
+                    required property int index
+                    objectName: modelData.id || ""
+                    width: ListView.view.width
+                    text: modelData.label
+                    highlighted: insertMenu.current === index
+                    focusPolicy: Qt.NoFocus
+                    onClicked: insertMenu.run(modelData)
+                }
+            }
         }
     }
     SK.Menu {
@@ -344,6 +500,7 @@ Item {
     Plan.DocumentView {
         id: page
         objectName: "documentScroll"
+        onBlockCommandsRequested: (target, anchor) => doc.openInsertMenu(target, anchor, true)
         anchors.fill: parent
         anchors.topMargin: titleRow.height
         topMargin: 29
@@ -520,7 +677,7 @@ Item {
                     }
                     onClicked: {
                         page.activeBlockId = gutterRow.blockId;
-                        doc.openInsertMenu(gutterRow.blockId, addButton);
+                        doc.openInsertMenu(gutterRow.blockId, addButton, false);
                     }
                 }
                 Item {
@@ -618,7 +775,7 @@ Item {
                 visible: doc.blocks.editable
                 symbol: "add"
                 text: qsTr("Add block")
-                onClicked: doc.openInsertMenu("", this)
+                onClicked: doc.openInsertMenu("", this, false)
             }
             // A document that cannot be parsed stays visible as read-only Markdown.
             Loader {

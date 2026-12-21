@@ -23,6 +23,7 @@ public:
     explicit ViewerController(QObject *parent = nullptr);
     foluma::quick::PlanListModel *model() const { return model_.get(); }
     QUrl pendingLink() const { return pendingLink_; }
+    Q_INVOKABLE QString newPlanMarkdown() const;
     Q_INVOKABLE QString imageMarkdown(const QUrl &selected);
     // For a dropped file: copies an image from outside the document folder into images/ next to the
     // Markdown file (never overwriting), then returns its Markdown. Empty and reported on failure.

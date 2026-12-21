@@ -7,6 +7,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImageReader>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMimeData>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -38,6 +41,16 @@ QString safeImagePath(const QString &root, const QString &path)
                : QString{};
 }
 } // namespace
+QString ViewerController::newPlanMarkdown() const
+{
+    const QJsonObject metadata{{"schemaVersion", 1},
+                               {"documentId", "plan-" + QUuid::createUuid().toString(QUuid::Id128)},
+                               {"blockId", "main"},
+                               {"type", "foluma.plan"},
+                               {"title", tr("Untitled plan")},
+                               {"tasks", QJsonArray{}}};
+    return QStringLiteral("```foluma\n%1```").arg(QString::fromUtf8(QJsonDocument(metadata).toJson()));
+}
 QString ViewerController::imageMarkdown(const QUrl &selected)
 {
     const auto root = QFileInfo(path_).canonicalPath();

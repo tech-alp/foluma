@@ -37,6 +37,10 @@ BlockSweep {
         return true;
     }
 
+    function focusDraft(): void {
+        if (draft.item)
+            draft.item.editor.forceActiveFocus(Qt.OtherFocusReason);
+    }
     function focusTextOffset(offset: int): void {
         const editor = body.item?.editor;
         if (!editor)
@@ -156,11 +160,12 @@ BlockSweep {
         y: Math.max(body.height, 28) + 8
         width: body.width
         sourceComponent: FocusScope {
+            readonly property alias editor: draftEditor
             height: Math.max(draftEditor.implicitHeight, 28) + 8
             Text {
                 objectName: "paragraphDraftPlaceholder"
                 visible: draftEditor.activeFocus && !draftEditor.text
-                text: qsTr("Write something…")
+                text: view.draftPrefix ? qsTr("Write here…") : qsTr("Write something, or press '/' for types…")
                 color: view.muted
                 font: view.bodyFont
             }
@@ -175,7 +180,7 @@ BlockSweep {
                 wrapMode: TextEdit.Wrap
                 onTextChanged: view.draftText = text
                 onActiveFocusChanged: {
-                    if (!activeFocus && draft.active)
+                    if (!activeFocus && draft.active && !view.commandMenuActive)
                         view.closeDraft();
                 }
                 Keys.onShortcutOverride: event => {
@@ -185,7 +190,10 @@ BlockSweep {
                 Keys.onPressed: event => {
                     if (inputMethodComposing)
                         return;
-                    if (event.matches(StandardKey.Paste) && view.hasImageToPaste() && !text && view.pasteImage(block.blockId)) {
+                    if (event.key === Qt.Key_Slash && !text && event.modifiers === Qt.NoModifier) {
+                        view.blockCommandsRequested(block.blockId, draftEditor);
+                        event.accepted = true;
+                    } else if (event.matches(StandardKey.Paste) && view.hasImageToPaste() && !text && view.pasteImage(block.blockId)) {
                         view.closeDraft();
                         view.focusTextAt(block.blockId, -1);
                         event.accepted = true;
@@ -685,8 +693,7 @@ BlockSweep {
                         return;
                     // Cocoa can mark dedicated arrow keys as keypad events, even without a modifier held.
                     const navigationModifiers = event.modifiers & ~Qt.KeypadModifier;
-                    if (navigationModifiers === Qt.NoModifier && !inputMethodComposing &&
-                            (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete)) {
+                    if (navigationModifiers === Qt.NoModifier && !inputMethodComposing && (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete)) {
                         const direction = event.key === Qt.Key_Backspace ? -1 : 1;
                         const whole = length > 0 && selectionStart === 0 && selectionEnd === length;
                         const edge = selectionStart === selectionEnd && cursorPosition === (direction < 0 ? 0 : length);
@@ -768,14 +775,12 @@ BlockSweep {
                     if (readOnly || inputMethodComposing)
                         return;
                     const modifiers = event.modifiers & ~Qt.KeypadModifier;
-                    if (modifiers === Qt.NoModifier && !area.code && !area.table &&
-                            (singleLine || block.blockType === "paragraph")) {
+                    if (modifiers === Qt.NoModifier && !area.code && !area.table && (singleLine || block.blockType === "paragraph")) {
                         if (!singleLine && cursorPosition > 0 && cursorPosition < length) {
                             const left = getText(0, selectionStart);
                             const right = getText(selectionEnd, length);
                             const row = block.index;
-                            if (left.trim() && right.trim() &&
-                                    view.blocks.setContent(block.blockId, left + "\n\n" + right, view.sourceModel.revision)) {
+                            if (left.trim() && right.trim() && view.blocks.setContent(block.blockId, left + "\n\n" + right, view.sourceModel.revision)) {
                                 loadModelText();
                                 view.focusTextAt(view.blocks.idAt(row + 1), 0);
                                 event.accepted = true;

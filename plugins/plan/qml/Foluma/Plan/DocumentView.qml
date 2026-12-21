@@ -58,14 +58,24 @@ ListView {
     property string activeBlockId
     property string draftAfterId
     property string draftText
+    property string draftPrefix
+    property bool commandMenuActive
+    signal blockCommandsRequested(string target, Item anchor)
+    function restoreDraftFocus(id: string): void {
+        const row = blocks.indexOf(id);
+        const target = row < 0 ? null : itemAtIndex(row);
+        if (target)
+            target.focusDraft();
+    }
     function closeDraft(): string {
         const id = draftAfterId;
         if (!id)
             return "";
         const text = draftText;
-        if (text.trim() && !blocks.insertAfter(id, text, sourceModel.revision))
+        if (text.trim() && !blocks.insertAfter(id, draftPrefix + text, sourceModel.revision))
             return "";
         draftText = "";
+        draftPrefix = "";
         draftAfterId = "";
         return id;
     }

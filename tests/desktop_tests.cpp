@@ -1242,6 +1242,70 @@ private slots:
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 
+    void slashMenuFiltersAndTransformsWithoutSavingTheCommand()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First paragraph.\n\nSecond paragraph.\n", {1440, 960}));
+        auto *first = ui.editor("First paragraph.");
+        QVERIFY(first);
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 16);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTest::keyClick(ui.window, Qt::Key_Slash);
+        QTRY_VERIFY(ui.shown("blockCommandSearch"));
+        ui.typeText("heading");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!ui.shown("blockCommandSearch"));
+        ui.typeText("Inserted heading");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(ui.host.model()->source(),
+                     QString("First paragraph.\n\n## Inserted heading\n\nSecond paragraph.\n"));
+    }
+
+    void slashMenuCreatesAValidEmptyPlan()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First paragraph.\n", {1440, 960}));
+        auto *first = ui.editor("First paragraph.");
+        QVERIFY(first);
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 16);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTest::keyClick(ui.window, Qt::Key_Slash);
+        QTRY_VERIFY(ui.shown("blockCommandSearch"));
+        ui.typeText("new plan");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.host.model()->editable());
+        QCOMPARE(ui.host.model()->taskCount(), 0);
+        QVERIFY(ui.host.model()->undo());
+        QCOMPARE(ui.host.model()->source(), "First paragraph.\n");
+    }
+
+    void slashMenuInsertsViewsUsingTheCurrentPlanId()
+    {
+        DesktopUi ui;
+        auto markdown = QByteArray::fromStdString(fixture());
+        markdown.replace(R"("blockId":"main")", R"("blockId":"release")");
+        QVERIFY(ui.open(markdown, {1440, 960}));
+        auto *model = ui.host.model();
+        const auto original = model->source();
+        auto *title = ui.item("blockEditor_b1");
+        QVERIFY(title);
+        title->forceActiveFocus();
+        title->setProperty("cursorPosition", title->property("text").toString().size());
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTest::keyClick(ui.window, Qt::Key_Slash);
+        QTRY_VERIFY(ui.shown("blockCommandSearch"));
+        ui.typeText("kanban");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(model->source().contains("{{kanban source=\"" + model->planBlockId() + "\"}}"));
+        QVERIFY(model->editable());
+        const auto inserted = model->blocks()->block(model->blocks()->idAt(1));
+        QCOMPARE(inserted.value("blockType").toString(), "kanban");
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), original);
+    }
+
     void plusInsertsBelowAndGripMovesWithOneUndo()
     {
         DesktopUi ui;
