@@ -1,4 +1,5 @@
 #include "agent_bridge.hpp"
+#include "commands.hpp"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -8,13 +9,14 @@
 #include <cstdio>
 #include <foluma/plan.hpp>
 
-namespace
-{
-int writeJson(const QJsonObject &object)
+int foluma::cli::writeJson(const QJsonObject &object)
 {
     const auto output = QJsonDocument(object).toJson(QJsonDocument::Compact) + '\n';
     return std::fwrite(output.constData(), 1, output.size(), stdout) == size_t(output.size()) ? 0 : 1;
 }
+namespace
+{
+using foluma::cli::writeJson;
 int fail(const QString &message, int code)
 {
     std::fputs(qUtf8Printable(message + '\n'), stderr);
@@ -30,15 +32,37 @@ int main(int argc, char **argv)
     QCommandLineParser parser;
     parser.setApplicationDescription("Exchange review messages with a local Foluma session.");
     parser.addHelpOption();
-    const QCommandLineOption jsonOption("json", "Output capabilities as JSON.");
-    parser.addOption(jsonOption);
+    const QCommandLineOption jsonOption("json", "Output capabilities, check and skills results as JSON.");
+    const QCommandLineOption agentOption("agent", "skills: agents to use, comma-separated (claude, codex).", "names");
+    const QCommandLineOption dryRunOption("dry-run", "skills: show the changes without making them.");
+    parser.addOptions({jsonOption, agentOption, dryRunOption});
     parser.addPositionalArgument(
         "command",
-        "capabilities: list supported blocks; poll: wait for feedback; reply: read a JSON response from stdin.");
+        "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans; "
+        "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
+        "reply: read a JSON response from stdin.");
     parser.addPositionalArgument("SESSION", "Session identifier provided by Foluma.", "[SESSION]");
     parser.process(app); // Handles --help and unknown options, then exits.
 
     const auto args = parser.positionalArguments();
+    if (!args.isEmpty() && args[0] == "check") {
+        if (args.size() < 2) {
+            QCommandLineParser::showMessageAndExit(QCommandLineParser::MessageType::Error,
+                                                   "Expected 'check FILE...'. See --help.\n", 2);
+        }
+        return foluma::cli::check(args.mid(1), parser.isSet(jsonOption));
+    }
+    if (!args.isEmpty() && args[0] == "skills") {
+        if (args.size() != 2 || !QStringList{"link", "unlink", "status"}.contains(args[1])) {
+            QCommandLineParser::showMessageAndExit(QCommandLineParser::MessageType::Error,
+                                                   "Expected 'skills link|unlink|status'. See --help.\n", 2);
+        }
+        auto agents = parser.value(agentOption).split(',', Qt::SkipEmptyParts);
+        for (auto &agent : agents) {
+            agent = agent.trimmed();
+        }
+        return foluma::cli::skills(args[1], agents, parser.isSet(dryRunOption), parser.isSet(jsonOption));
+    }
     if (args == QStringList{"capabilities"}) {
         QJsonArray plugins;
         for (const auto &plugin : foluma::builtInPlugins().plugins()) {

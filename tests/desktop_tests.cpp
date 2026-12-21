@@ -1212,6 +1212,189 @@ private slots:
         QVERIFY(!ui.host.pendingChanges());
     }
 
+    void agentPairingFromConversation()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *review = ui.host.review();
+        QTRY_VERIFY(ui.shown("agentConnectionStatus"));
+        QVERIFY(review->agentEndpoint().isEmpty());
+        const auto clipboard = QGuiApplication::clipboard();
+        const auto previousText = clipboard->text();
+        QVERIFY(ui.click("copyAgentConnection"));
+        const auto instruction = clipboard->text();
+        clipboard->setText(previousText);
+        QVERIFY(!review->agentEndpoint().isEmpty());
+        QVERIFY(instruction.contains(QStringLiteral("poll ") + review->agentEndpoint()));
+        QVERIFY(instruction.contains(QStringLiteral("reply ") + review->agentEndpoint()));
+        QCOMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent not connected");
+
+        QProcess poll;
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", review->agentEndpoint()});
+        QVERIFY(poll.waitForStarted());
+        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent ready");
+        poll.terminate();
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent not connected");
+
+        const auto previousEndpoint = review->agentEndpoint();
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", previousEndpoint});
+        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent ready");
+        QVERIFY(ui.host.reload(true));
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        QVERIFY(!review->agentReady());
+        QVERIFY(review->agentEndpoint().isEmpty());
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", previousEndpoint});
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        QCOMPARE(poll.exitCode(), 1);
+    }
+
+    void agentBatchAndInlineReply()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *review = ui.host.review();
+        QVERIFY(review->startAgentBridge());
+        const auto endpoint = review->agentEndpoint();
+        const auto before = ui.host.model()->source();
+        const QVariantMap anchor{{"taskId", "a"}, {"revision", "0"}, {"start", 0}, {"end", 4}, {"quote", "Task"}};
+        QVERIFY(review->queueNote(anchor, "First note"));
+        QVERIFY(review->queueNote(anchor, "Second note"));
+        QVERIFY(!review->sendMessage());
+        QCOMPARE(review->messages().size(), 2);
+        QCOMPARE(review->messages().first().toMap().value("status").toString(), "queued");
+
+        QProcess poll;
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", endpoint});
+        QVERIFY(poll.waitForStarted());
+        bool sent = false;
+        QTRY_VERIFY(sent || (sent = review->sendMessage()));
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        QCOMPARE(poll.exitCode(), 0);
+        const auto request = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+        const auto notes = request.value("notes").toArray();
+        QCOMPARE(notes.size(), 2);
+        QCOMPARE(notes.first().toObject().value("comment").toString(), "First note");
+        QCOMPARE(notes.last().toObject().value("comment").toString(), "Second note");
+
+        QProcess reply;
+        reply.start(QStringLiteral(FOLUMA_CLI), {"reply", endpoint});
+        QVERIFY(reply.waitForStarted());
+        const QJsonObject answer{{"requestId", request.value("requestId")}, {"message", "Hello from the agent"}};
+        reply.write(QJsonDocument(answer).toJson());
+        reply.closeWriteChannel();
+        QTRY_COMPARE(reply.state(), QProcess::NotRunning);
+        QCOMPARE(reply.exitCode(), 0);
+        QCOMPARE(review->messages().size(), 3);
+        const auto agent = review->messages().last().toMap();
+        QVERIFY(agent.value("fromAgent").toBool());
+        QCOMPARE(agent.value("comment").toString(), "Hello from the agent");
+        QTRY_VERIFY(ui.item("conversationText_2"));
+        QCOMPARE(ui.item("conversationText_2")->property("text").toString(), "Hello from the agent");
+        QVERIFY(review->requests().isEmpty());
+        QCOMPARE(ui.host.model()->source(), before);
+    }
+
+    void agentBatchEditsAreReviewedAndAppliedTogether()
+    {
+        DesktopUi ui;
+        const auto input = QByteArray::fromStdString(fixture());
+        QVERIFY(ui.open(input, {1440, 960}));
+        auto *model = ui.host.model();
+        auto *review = ui.host.review();
+        QVERIFY(review->startAgentBridge());
+        const auto before = model->source();
+        const auto endpoint = review->agentEndpoint();
+        const auto disk = [&] {
+            QFile file(ui.file.fileName());
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+        };
+        const auto beforeDisk = disk();
+        QString heading, paragraph;
+        for (int row = 0; row < model->blocks()->rowCount(); ++row) {
+            const auto id = model->blocks()->idAt(row);
+            const auto block = model->blocks()->block(id);
+            if (block.value("taskId").toString() == "a" && block.value("blockType").toString() == "task") {
+                heading = id;
+            }
+            if (block.value("taskId").toString() == "b" && block.value("blockType").toString() == "paragraph") {
+                paragraph = id;
+            }
+        }
+        QVERIFY(!heading.isEmpty());
+        QVERIFY(!paragraph.isEmpty());
+        const QJsonArray edits{QJsonObject{{"blockId", heading}, {"markdown", "# Task A"}},
+                               QJsonObject{{"blockId", paragraph}, {"markdown", "An expanded explanation."}}};
+        for (const bool accept : {false, true}) {
+            QProcess poll;
+            poll.start(QStringLiteral(FOLUMA_CLI), {"poll", endpoint});
+            QVERIFY(poll.waitForStarted());
+            for (const auto &id : {heading, paragraph}) {
+                const auto block = model->blocks()->block(id);
+                const auto content = block.value("content").toString();
+                QVERIFY(!content.isEmpty());
+                QVERIFY(review->queueNote({{"blockId", id},
+                                           {"taskId", block.value("taskId")},
+                                           {"revision", QString::number(model->revision())},
+                                           {"start", 0},
+                                           {"end", content.size()},
+                                           {"quote", content}},
+                                          "Edit this block"));
+            }
+            bool sent = false;
+            QTRY_VERIFY(sent || (sent = review->sendMessage()));
+            QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+            QCOMPARE(poll.exitCode(), 0);
+            const auto request = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+            QCOMPARE(request.value("blocks").toArray().size(), 2);
+            QCOMPARE(request.value("notes").toArray().size(), 2);
+            const auto replyWith = [&](const QJsonArray &patch, int code) {
+                QProcess reply;
+                reply.start(QStringLiteral(FOLUMA_CLI), {"reply", endpoint});
+                QVERIFY(reply.waitForStarted());
+                reply.write(
+                    QJsonDocument(QJsonObject{{"requestId", request.value("requestId")}, {"edits", patch}}).toJson());
+                reply.closeWriteChannel();
+                QTRY_COMPARE(reply.state(), QProcess::NotRunning);
+                QCOMPARE(reply.exitCode(), code);
+            };
+            auto bad = edits;
+            bad.append(QJsonObject{{"blockId", "unknown"}, {"markdown", "Unrelated text"}});
+            replyWith(bad, 1);
+            QCOMPARE(model->source(), before);
+            replyWith(edits, 0);
+            QCOMPARE(model->source(), before);
+            QCOMPARE(disk(), beforeDisk);
+            const auto id = review->messages().last().toMap().value("id").toString();
+            QCOMPARE(review->proposal(id).value("changes").toList().size(), 2);
+            const auto index = QString::number(review->messages().size() - 1);
+            const auto reviewButton = QStringLiteral("viewConversationSuggestion_") + index;
+            const auto acceptButton = QStringLiteral("acceptProposal_") + index;
+            const auto rejectButton = QStringLiteral("rejectProposal_") + index;
+            QTRY_VERIFY(ui.shown(reviewButton));
+            QVERIFY(ui.click(reviewButton));
+            if (accept) {
+                QTRY_VERIFY(ui.shown(acceptButton));
+                QVERIFY(QMetaObject::invokeMethod(ui.item(acceptButton), "clicked"));
+                QTRY_VERIFY(model->source().contains("\n# Task A\n<!-- foluma-task:a -->"));
+                QVERIFY(model->source().contains("An expanded explanation."));
+                QCOMPARE(model->task("a").value("title").toString(), "Task A");
+                QCOMPARE(disk(), beforeDisk);
+                QVERIFY(model->undo());
+                QCOMPARE(model->source(), before);
+                QVERIFY(model->redo());
+                QVERIFY(ui.host.save());
+                QVERIFY(disk().contains("An expanded explanation."));
+            }
+            else {
+                QTRY_VERIFY(ui.shown(rejectButton));
+                QVERIFY(QMetaObject::invokeMethod(ui.item(rejectButton), "clicked"));
+                QCOMPARE(review->proposal(id).value("status").toString(), "rejected");
+                QCOMPARE(model->source(), before);
+            }
+        }
+    }
+
     void agentRoundTripRequiresApproval()
     {
         DesktopUi ui;

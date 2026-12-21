@@ -22,6 +22,7 @@ public:
     bool dirty() const { return state_.source != savedSource_; }
     bool canUndo() const { return cursor_ > 0; }
     bool canRedo() const { return cursor_ < history_.size(); }
+    Result preview(const std::vector<Edit> &, std::uint64_t expectedRevision) const;
     Result execute(const std::vector<Edit> &, std::uint64_t expectedRevision);
     Result undo(std::uint64_t expectedRevision);
     Result redo(std::uint64_t expectedRevision);

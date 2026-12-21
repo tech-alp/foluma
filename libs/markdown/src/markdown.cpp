@@ -319,15 +319,12 @@ State MarkdownCodec::parse(std::string source) const
             headings.push_back(n);
         }
     }
-    const std::regex heading(R"(^ {0,3}##[ \t]+(.*)$)");
+    const std::regex heading(R"(^ {0,3}#{1,2}[ \t]+(.*)$)");
     const auto &marker = taskMarker;
     std::set<std::string> ids;
     for (std::size_t i = 0; i < headings.size(); ++i) {
         auto node = headings[i];
         int line = cmark_node_get_start_line(node);
-        if (cmark_node_get_heading_level(node) != 2) {
-            continue;
-        }
         auto header = owned.line(line);
         std::smatch title;
         if (!std::regex_match(header, title, heading)) {

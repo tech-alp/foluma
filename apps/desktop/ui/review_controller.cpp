@@ -1,5 +1,13 @@
 #include "review_controller.hpp"
 #include "agent_bridge.hpp"
+#include <QClipboard>
+#include <QDir>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSet>
+#include <QStandardPaths>
 #include <QUuid>
 #include <algorithm>
 
@@ -44,18 +52,68 @@ QString ReviewController::agentEndpoint() const
 {
     return bridge_ ? bridge_->endpoint() : QString{};
 }
+bool ReviewController::agentReady() const
+{
+    return bridge_ && bridge_->ready();
+}
+bool ReviewController::agentBusy() const
+{
+    return bridge_ && bridge_->busy();
+}
+bool ReviewController::copyAgentConnection()
+{
+    if (!model_ || !startAgentBridge()) {
+        return failConversation(tr("Could not start the local agent connection."));
+    }
+    const QDir appDir(QCoreApplication::applicationDirPath());
+#ifdef Q_OS_WIN
+    const auto name = QStringLiteral("foluma.exe");
+#else
+    const auto name = QStringLiteral("foluma");
+#endif
+    auto cli = QStandardPaths::findExecutable(name, {appDir.absolutePath()});
+    if (cli.isEmpty()) {
+        const QStringList buildLayouts{QStringLiteral("../../tools/foluma"),
+                                       QStringLiteral("../../../../../tools/foluma")};
+        for (const auto &folder : buildLayouts) {
+            cli = QStandardPaths::findExecutable(name, {appDir.absoluteFilePath(folder)});
+            if (!cli.isEmpty()) {
+                break;
+            }
+        }
+    }
+    if (cli.isEmpty()) {
+        cli = name;
+    }
+    // Commands name the CLI; a plain separate path works with any shell.
+    const auto instruction =
+        tr("Connect to my local Foluma review session. Use this CLI executable (resolve it on PATH if only a name is "
+           "shown): %1\n"
+           "Run the CLI with arguments: poll %2\n"
+           "When a request arrives, read its notes and editable Markdown blocks. Send JSON on stdin to the CLI with "
+           "arguments: reply %2\n"
+           "Use the original requestId and either a message string or an edits array of blockId and full replacement "
+           "Markdown. Preserve task markers. Propose edits only; never write the plan file yourself. Poll again after "
+           "replying, until I stop or the session closes.")
+            .arg(QDir::cleanPath(cli), agentEndpoint());
+    QGuiApplication::clipboard()->setText(instruction);
+    conversationError_.clear();
+    emit draftsChanged();
+    return true;
+}
 bool ReviewController::startAgentBridge()
 {
     if (bridge_) {
         return true;
     }
     auto bridge = std::make_unique<agent::AgentBridge>(
-        [this](const QJsonObject &reply, QString &why) { return receiveAgentReply(reply, why); });
+        [this](const QJsonObject &reply, QString &why) { return receiveAgentReply(reply, why); },
+        [this] { emit agentConnectionChanged(); });
     if (!bridge->listen()) {
         return false;
     }
     bridge_ = std::move(bridge);
-    notify();
+    emit agentConnectionChanged();
     return true;
 }
 void ReviewController::invalidateAgentRequests()
@@ -79,25 +137,94 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
         why = tr("Unknown or expired review request");
         return false;
     }
-    if (!reply.value("replacement").isString()) {
-        why = tr("Reply requires a replacement string");
+    const auto text = reply.value("message").toString();
+    const auto replacement = reply.value("replacement");
+    const auto edits = reply.value("edits");
+    if (reply.contains("message") &&
+        (!reply.value("message").isString() || text.trimmed().isEmpty() || !text.isValidUtf16() ||
+         text.contains(QChar::Null) || text.toUtf8().size() > 16384)) {
+        why = tr("Agent message must be 1–16384 UTF-8 bytes");
         return false;
     }
-    const auto after = reply.value("replacement").toString();
-    if (!after.isValidUtf16() || after.contains(QChar::Null)) {
-        why = tr("Invalid replacement text");
+    if ((!replacement.isUndefined() && (!replacement.isString() || !edits.isUndefined())) ||
+        (replacement.isUndefined() && edits.isUndefined() && text.isEmpty())) {
+        why = tr("Reply requires a message or one edit format");
         return false;
     }
-    const auto result = queue_->submit(request->second, after.toUtf8().toStdString());
-    if (!result) {
-        why = QString::fromUtf8(result.error);
-        return false;
+    if (!edits.isUndefined()) {
+        const auto entries = edits.toArray();
+        if (entries.isEmpty() || entries.size() > 100) {
+            why = tr("Send 1–100 block edits");
+            return false;
+        }
+        const auto session = model_->session();
+        const auto revision = request->second.legacy.revision;
+        if (session->revision() != revision) {
+            why = tr("The document changed; request a new suggestion");
+            return false;
+        }
+        BatchProposal batch{revision, {}, {}};
+        QSet<QString> seen;
+        for (const auto &entry : entries) {
+            const auto operation = entry.toObject();
+            const auto blockId = operation.value("blockId").toString();
+            const auto value = operation.value("markdown");
+            const auto markdown = value.toString();
+            const auto target = request->second.blocks.value(blockId).toMap();
+            if (target.isEmpty() || seen.contains(blockId) || !value.isString() || markdown.trimmed().isEmpty() ||
+                !markdown.isValidUtf16() || markdown.contains(QChar::Null) || markdown.toUtf8().size() > 65536) {
+                why = tr("Each edit must replace a different block included in the request");
+                return false;
+            }
+            seen.insert(blockId);
+            if (target.value("markdown").toString() != markdown) {
+                batch.edits.push_back({session->state().documentId, blockId.toStdString(), "block.text",
+                                       markdown.toUtf8().toStdString()});
+                batch.changes.push_back(
+                    QVariantMap{{"blockId", blockId}, {"before", target.value("markdown")}, {"after", markdown}});
+            }
+        }
+        const auto preview = session->preview(batch.edits, revision);
+        if (!preview || !preview.changed) {
+            why = preview.error.empty() ? tr("The suggestion makes no changes") : QString::fromUtf8(preview.error);
+            return false;
+        }
+        batchProposals_.emplace(id, std::move(batch));
+    }
+    if (replacement.isString()) {
+        if (request->second.legacy.taskId.empty()) {
+            why = tr("This request has no single task to replace");
+            return false;
+        }
+        const auto after = replacement.toString();
+        if (!after.isValidUtf16() || after.contains(QChar::Null)) {
+            why = tr("Invalid replacement text");
+            return false;
+        }
+        const auto result = queue_->submit(request->second.legacy, after.toUtf8().toStdString());
+        if (!result) {
+            why = QString::fromUtf8(result.error);
+            return false;
+        }
+        for (auto &message : messages_) {
+            if (message.agentRequestId == id && !message.anchor.value("taskId").toString().isEmpty()) {
+                message.proposalIndex = queue_->entries().size() - 1;
+                break;
+            }
+        }
     }
     for (auto &message : messages_) {
         if (message.agentRequestId == id) {
-            message.proposalIndex = queue_->entries().size() - 1;
-            break;
+            message.agentRequestId.clear();
         }
+    }
+    if (!text.isEmpty() || !edits.isUndefined()) {
+        Message message{text.isEmpty() ? tr("Suggested document changes") : text, {}, std::nullopt};
+        message.fromAgent = true;
+        if (!edits.isUndefined()) {
+            message.batchId = id;
+        }
+        messages_.push_back(std::move(message));
     }
     agentRequests_.erase(request);
     notify();
@@ -111,10 +238,13 @@ void ReviewController::reset(quick::PlanListModel *model)
     conversationDraft_.clear();
     conversationError_.clear();
     anchor_.clear();
+    // A user paired an agent with the previous document, not with the next one.
     if (bridge_) {
-        bridge_->reset();
+        bridge_ = nullptr;
+        emit agentConnectionChanged();
     }
     agentRequests_.clear();
+    batchProposals_.clear();
     messages_.clear();
     queue_ = std::make_unique<ReviewQueue>(model->session(), std::make_shared<ExampleReviewProvider>());
     modelConnection_ =
@@ -216,25 +346,9 @@ bool ReviewController::deliver(Message &message)
     }
     const auto taskId = message.anchor.value("taskId").toString();
     if (bridge_) {
-        if (taskId.isEmpty()) {
-            return failConversation(tr("Select text in a task to send a review request."));
-        }
-        ReviewRequest request;
-        const auto result = queue_->prepare(taskId.toStdString(), message.comment.toStdString(),
-                                            message.anchor.value("quote").toString().toStdString(), request);
-        if (!result) {
-            return failConversation(QString::fromUtf8(result.error));
-        }
-        message.agentRequestId = QUuid::createUuid().toString(QUuid::Id128);
-        agentRequests_.emplace(message.agentRequestId, request);
-        bridge_->enqueue({{"requestId", message.agentRequestId},
-                          {"taskId", taskId},
-                          {"revision", QString::number(request.revision)},
-                          {"comment", message.comment},
-                          {"quote", QString::fromUtf8(request.quote)},
-                          {"before", QString::fromUtf8(request.beforeDescription)}});
+        return deliverAgent({&message});
     }
-    else if (!taskId.isEmpty()) {
+    if (!taskId.isEmpty()) {
         const auto result = queue_->request(taskId.toStdString(), message.comment.toStdString(),
                                             message.anchor.value("quote").toString().toStdString());
         if (!result) {
@@ -244,6 +358,77 @@ bool ReviewController::deliver(Message &message)
         message.proposalIndex = queue_->entries().size() - 1;
     }
     message.queued = false;
+    return true;
+}
+bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
+{
+    if (!bridge_->ready()) {
+        return failConversation(tr("Agent not connected or busy. Your notes are kept."));
+    }
+    QJsonArray notes;
+    QVariantMap blocks;
+    QString taskId;
+    bool multipleTasks = false;
+    const Message *primary = messages.front();
+    for (const auto *message : messages) {
+        if (!validComment(message->comment) || (!message->anchor.isEmpty() && !validAnchor(message->anchor))) {
+            return false;
+        }
+        const auto task = message->anchor.value("taskId").toString();
+        if (!task.isEmpty() && taskId.isEmpty()) {
+            taskId = task;
+            primary = message;
+        }
+        else if (!task.isEmpty() && taskId != task) {
+            multipleTasks = true;
+        }
+        QJsonObject note{{"comment", message->comment}, {"anchor", QJsonObject::fromVariantMap(message->anchor)}};
+        if (!task.isEmpty()) {
+            note.insert("before", model_->task(task).value("description").toString());
+        }
+        const auto first = message->anchor.value("blockId").toString();
+        const auto last = message->anchor.value("endBlockId").toString();
+        const auto startRow = model_->blocks()->indexOf(first);
+        const auto endRow = last.isEmpty() ? startRow : model_->blocks()->indexOf(last);
+        for (int row = startRow; row >= 0 && row <= endRow; ++row) {
+            const auto blockId = model_->blocks()->idAt(row);
+            if (!blocks.contains(blockId)) {
+                blocks.insert(blockId, model_->blocks()->block(blockId));
+            }
+        }
+        notes.append(note);
+    }
+    ReviewRequest request;
+    request.revision = model_->revision();
+    if (!taskId.isEmpty() && !multipleTasks) {
+        const auto result = queue_->prepare(taskId.toStdString(), primary->comment.toStdString(),
+                                            primary->anchor.value("quote").toString().toStdString(), request);
+        if (!result) {
+            return failConversation(QString::fromUtf8(result.error));
+        }
+    }
+    const auto id = QUuid::createUuid().toString(QUuid::Id128);
+    QJsonArray targets;
+    for (auto it = blocks.cbegin(); it != blocks.cend(); ++it) {
+        targets.append(QJsonObject::fromVariantMap(it.value().toMap()));
+    }
+    const QJsonObject payload{{"requestId", id},
+                              {"blocks", targets},
+                              {"taskId", QString::fromStdString(request.taskId)},
+                              {"revision", QString::number(request.revision)},
+                              {"comment", primary->comment},
+                              {"quote", QString::fromStdString(request.quote)},
+                              {"before", QString::fromStdString(request.beforeDescription)},
+                              {"notes", notes}};
+    if (QJsonDocument(payload).toJson(QJsonDocument::Compact).size() + 1 > agent::maxFrame) {
+        return failConversation(tr("This batch is too large. Send fewer notes."));
+    }
+    agentRequests_.emplace(id, AgentRequest{request, std::move(blocks)});
+    for (auto *message : messages) {
+        message->agentRequestId = id;
+        message->queued = false;
+    }
+    bridge_->enqueue(payload);
     return true;
 }
 bool ReviewController::queueNote(const QVariantMap &anchor, const QString &comment)
@@ -295,14 +480,31 @@ void ReviewController::removeQueuedNote(int index)
 }
 bool ReviewController::sendMessage()
 {
-    if (messages_.size() >= 100) {
+    Message message{conversationDraft_, anchor_, std::nullopt};
+    const bool hasText = !message.comment.trimmed().isEmpty();
+    if (hasText && messages_.size() >= 100) {
         return failConversation(tr("This conversation has reached its limit of 100 messages."));
     }
-    Message message{conversationDraft_, anchor_, std::nullopt};
-    if (!deliver(message)) {
+    if (bridge_) {
+        std::vector<Message *> batch;
+        for (auto &queued : messages_) {
+            if (queued.queued) {
+                batch.push_back(&queued);
+            }
+        }
+        if (hasText) {
+            batch.push_back(&message);
+        }
+        if (batch.empty() || !deliverAgent(batch)) {
+            return false;
+        }
+    }
+    else if (!deliver(message)) {
         return false;
     }
-    messages_.push_back(std::move(message));
+    if (hasText) {
+        messages_.push_back(std::move(message));
+    }
     conversationDraft_.clear();
     conversationError_.clear();
     anchor_.clear();
@@ -318,13 +520,20 @@ QVariantList ReviewController::messages() const
         if (!message.agentRequestId.isEmpty()) {
             status = message.stale ? QStringLiteral("stale") : QStringLiteral("waiting");
         }
+        if (!message.batchId.isEmpty()) {
+            id = message.batchId;
+            status = proposal(id).value("status").toString();
+        }
         if (message.proposalIndex) {
             const auto &proposal = queue_->entries().at(*message.proposalIndex);
             id = QString::number(proposal.request.id);
             status = statusName(queue_->status(proposal));
         }
-        result.push_back(
-            QVariantMap{{"id", id}, {"comment", message.comment}, {"anchor", message.anchor}, {"status", status}});
+        result.push_back(QVariantMap{{"id", id},
+                                     {"comment", message.comment},
+                                     {"anchor", message.anchor},
+                                     {"status", status},
+                                     {"fromAgent", message.fromAgent}});
     }
     return result;
 }
@@ -373,6 +582,13 @@ QVariantList ReviewController::requests() const
 }
 QVariantMap ReviewController::proposal(const QString &id) const
 {
+    if (const auto batch = batchProposals_.find(id); batch != batchProposals_.end()) {
+        const auto &value = batch->second;
+        const auto status = value.status == ReviewStatus::Pending && value.revision != model_->revision()
+                                ? ReviewStatus::Stale
+                                : value.status;
+        return {{"id", id}, {"status", statusName(status)}, {"changes", value.changes}};
+    }
     if (!queue_) {
         return {};
     }
@@ -398,6 +614,19 @@ QVariantMap ReviewController::proposal(const QString &id) const
 }
 bool ReviewController::accept(const QString &id, const QString &expectedTaskId)
 {
+    if (const auto found = batchProposals_.find(id); found != batchProposals_.end()) {
+        auto &batch = found->second;
+        if (proposal(id).value("status").toString() != "pending" || model_->hasDrafts()) {
+            return report({false, "Proposal is resolved or stale, or the document has pending drafts"});
+        }
+        // Session notifies observers synchronously; prevent reentrant reapplication.
+        batch.status = ReviewStatus::Accepted;
+        const auto result = model_->session()->execute(batch.edits, batch.revision);
+        if (!result || !result.changed) {
+            batch.status = ReviewStatus::Pending;
+        }
+        return report(result);
+    }
     if (!queue_ || !model_ || expectedTaskId.isEmpty() || proposal(id).value("taskId").toString() != expectedTaskId ||
         model_->task(expectedTaskId).isEmpty()) {
         emit errorOccurred(tr("Öneri seçili göreve ait değil; hedefi yeniden seçin."));
@@ -413,6 +642,14 @@ bool ReviewController::accept(const QString &id, const QString &expectedTaskId)
 }
 bool ReviewController::reject(const QString &id)
 {
+    if (const auto found = batchProposals_.find(id); found != batchProposals_.end()) {
+        if (proposal(id).value("status").toString() != "pending") {
+            return report({false, "Proposal is resolved or stale"});
+        }
+        found->second.status = ReviewStatus::Rejected;
+        notify();
+        return true;
+    }
     if (!queue_) {
         return false;
     }

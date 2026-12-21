@@ -26,7 +26,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         objectName: "messageState_" + message.index
-        text: message.linked ? (message.queued ? qsTr("Selected block · Queued") : qsTr("Selected block")) : message.queued ? qsTr("Queued · Not sent") : qsTr("You")
+        text: message.modelData.fromAgent ? qsTr("Agent") : message.linked ? (message.queued ? qsTr("Selected block · Queued") : qsTr("Selected block")) : message.queued ? qsTr("Queued · Not sent") : qsTr("You")
         color: message.linked ? message.theme.primary : message.theme.surfaceVariantForeground
         font: message.theme.labelLarge
     }
@@ -54,6 +54,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         visible: !message.editing
+        objectName: "conversationText_" + message.index
         text: message.modelData.comment
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
@@ -146,29 +147,40 @@ ColumnLayout {
     SK.Button {
         SK.StyleVariation.variations: ["buttonSmall", "outlined"]
         visible: !!message.modelData.id
-        text: message.controller.review.agentEndpoint ? qsTr("View suggestion") : qsTr("View local demo suggestion")
+        text: message.proposal.changes ? qsTr("Review %1 changes").arg(message.proposal.changes.length) : message.controller.review.agentEndpoint ? qsTr("View suggestion") : qsTr("View local demo suggestion")
         objectName: "viewConversationSuggestion_" + message.index
         onClicked: message.reviewRequested()
     }
     Text {
-        visible: message.expanded && !!message.modelData.id
+        visible: message.expanded && !!message.modelData.id && !message.proposal.changes
         Layout.fillWidth: true
         text: (message.proposal.before || "") + "\n→\n" + (message.proposal.after || "")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: message.theme.surfaceVariantForeground
     }
+    Repeater {
+        model: message.expanded ? (message.proposal.changes || []) : []
+        delegate: Text {
+            required property var modelData
+            Layout.fillWidth: true
+            text: modelData.before + "\n→\n" + modelData.after
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: message.theme.surfaceVariantForeground
+        }
+    }
     RowLayout {
         visible: message.expanded && message.modelData.status === "pending"
         SK.Button {
             SK.StyleVariation.variations: ["buttonSmall", "filled"]
-            objectName: "acceptProposal"
+            objectName: message.proposal.changes ? "acceptProposal_" + message.index : "acceptProposal"
             text: qsTr("Accept")
-            onClicked: message.controller.review.accept(message.modelData.id, message.modelData.anchor.taskId)
+            onClicked: message.controller.review.accept(message.modelData.id, message.modelData.anchor.taskId || "")
         }
         SK.Button {
             SK.StyleVariation.variations: ["buttonSmall", "ghost"]
-            objectName: "rejectProposal"
+            objectName: message.proposal.changes ? "rejectProposal_" + message.index : "rejectProposal"
             text: qsTr("Reject")
             onClicked: message.controller.review.reject(message.modelData.id)
         }

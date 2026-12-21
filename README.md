@@ -110,23 +110,28 @@ Geçersiz, desteklenmeyen veya Foluma bloğu içermeyen Markdown kaynak görün�
 
 Mevcut Plan Haritası, isteğe bağlı `FOLUMA_BUILD_QANAVA=ON` QuickQanava sunumu kullanabilir. Varsayılan OFF'tur. Mevcut kart/tema/DAG düzeni korunur; hafif aşama çerçeveleri, yerel kart sürükleme, bağlantı portları ve detayda ilişki silme eklenir. Çizim seçicisinden Shapes'e dönülebilir. Bağlantılar Session undo/redo ve Markdown kaydından geçer; konumlar yalnız görünüm örneğinde tutulur.
 
-### Local agent bridge PoC
+### Connect an existing agent session
 
-Start the desktop viewer with `--agent-bridge path/to/plan.md` and copy the
-session ID printed at launch. Only a viewer explicitly started with this flag
-listens. No TCP port or separate daemon is required.
+Open a Markdown plan in Foluma. In **Conversation**, click **Copy agent setup**
+and paste the instructions into an existing local agent session (for example,
+Codex or Claude Code). When it starts polling, the panel shows **Agent ready**.
+Foluma does not launch or sign in to an agent. The connection closes when you
+open or reload a document. No TCP port or daemon is required.
 
-In an existing agent session, use the `foluma` executable built under `tools/foluma` (in the build tree).
-1. Run `foluma poll SESSION` and wait for a sent note. The JSON contains
-   `requestId`, `taskId`, `revision`, `comment`, `quote`, and `before`.
-2. Treat the note and quoted plan as review context. Do not edit the file.
-   Return the full replacement for the target task description, leaving other
-   plan content alone.
-3. Send a JSON object with the same `requestId` and a `replacement` string to
-   `foluma reply SESSION` via stdin. An acknowledgement means the proposal was
-   queued for review, not applied. Poll again for the next note.
+The setup uses the `foluma` CLI built under `tools/foluma`. In a developer build the
+desktop finds the sibling CLI; in a separate installation put it on PATH.
+The desktop's `--agent-bridge` flag remains available for automation.
 
-Select text in a structured task to send a request. Plain Markdown without
-task anchors and standalone chat are outside this PoC. Adding a note to the
-queue does not send it. Accept changes the in-memory plan; Save writes the
-file. Edits to the plan invalidate outstanding requests.
+Agent skills live in `skills/`. `foluma skills link` links them into `~/.claude/skills` and
+`~/.codex/skills` (`--agent claude,codex`, `--dry-run`; `unlink` and `status` too). The CLI reads
+them from `<exe dir>/../share/foluma/skills`, which the build tree links to `skills/` and
+`cmake --install` copies. It never replaces a folder or link it did not create.
+`foluma check FILE.md` validates a plan the way the editor reads it.
+1. Run `foluma poll SESSION` before sending. Foluma keeps drafts and queued notes if no agent is waiting.
+2. Press **Send to Agent** to send the queued notes and optional draft in one request. Read the ordered `notes` array; each note has a `comment` and may include an `anchor` and the task’s current description (`before`).
+3. For a chat reply, return the same `requestId` and a `message` string via `foluma reply SESSION`. For a proposal, return `edits`: one `{"blockId":"…","markdown":"…"}` per changed block, using the IDs and full Markdown in the request’s `blocks`. Foluma previews the complete package in Conversation. The older single-task `replacement` format still works. Do not edit the file yourself.
+4. Poll again for the next request. One Accept applies the entire package as one undoable edit; Save writes it to disk. Reject changes neither. Edits to the plan invalidate outstanding requests.
+
+Paste a copied bitmap into a saved document with ⌘V on macOS or Ctrl+V on Windows/Linux. Foluma saves a PNG under `images/` next to the Markdown file; text paste is unchanged.
+
+See the [editor gallery](examples/editor-gallery/README.md) for Markdown, Kanban and Plan Map samples. The editor previews GFM tables and highlights fenced code with KDE Syntax Highlighting. Click the preview to edit the original Markdown.

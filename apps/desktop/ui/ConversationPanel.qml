@@ -32,6 +32,7 @@ Rectangle {
     readonly property bool stale: !!quote.quote && quote.revision !== String(controller.model.revision)
     readonly property int margin: width > 500 ? theme.spacingLarge : theme.spacingMedium
     property string requestId: ""
+    property bool connectionCopied: false
     signal closeRequested
     signal revealQuote(var anchor)
     color: panel.theme.surfaceContainerLow
@@ -51,8 +52,15 @@ Rectangle {
         composer.forceActiveFocus();
         Qt.callLater(history.positionViewAtEnd);
     }
-    onMessagesChanged: if (!messages.length)
-        requestId = ""
+    onMessagesChanged: {
+        if (!messages.length) {
+            requestId = "";
+            return;
+        }
+        const last = messages[messages.length - 1];
+        if (last.fromAgent && last.status !== "waiting")
+            showLatest();
+    }
 
     // Sits in the window's draggable title band.
     readonly property Item titleControl: closeConversation
@@ -89,6 +97,38 @@ Rectangle {
 
                 Accessible.name: qsTr("Close conversation")
                 onClicked: panel.closeRequested()
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: panel.theme.spacingSmall
+            Text {
+                objectName: "agentConnectionStatus"
+                Layout.fillWidth: true
+                text: panel.review.agentReady ? qsTr("Agent ready") : panel.review.agentBusy ? qsTr("Waiting for agent") : qsTr("Agent not connected")
+                font: panel.theme.bodyMedium
+                color: panel.review.agentReady ? panel.theme.primary : panel.theme.surfaceVariantForeground
+                elide: Text.ElideRight
+            }
+            SK.Button {
+                id: connectAgent
+                objectName: "copyAgentConnection"
+                text: panel.connectionCopied ? qsTr("Copied") : qsTr("Copy agent setup")
+                Accessible.name: qsTr("Copy instructions for the agent")
+                contentItem: Material3ButtonContent {
+                    control: connectAgent
+                }
+                onClicked: {
+                    if (panel.review.copyAgentConnection()) {
+                        panel.connectionCopied = true;
+                        copiedTimer.restart();
+                    }
+                }
+            }
+            Timer {
+                id: copiedTimer
+                interval: 2500
+                onTriggered: panel.connectionCopied = false
             }
         }
         ListView {
@@ -249,7 +289,7 @@ Rectangle {
                         display: panel.width >= 390 ? SK.Button.TextBesideIcon : SK.Button.IconOnly
                         Accessible.name: qsTr("Send to Agent")
 
-                        enabled: !!composer.text.trim() && !panel.stale
+                        enabled: !panel.stale && (!!composer.text.trim() || (!!panel.review.agentEndpoint && panel.messages.some(row => row.status === "queued")))
                         onClicked: panel.send()
                     }
                 }

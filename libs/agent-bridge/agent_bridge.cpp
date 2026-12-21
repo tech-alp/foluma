@@ -23,7 +23,8 @@ void error(QLocalSocket *socket, const QString &message)
     respond(socket, {{"error", message}});
 }
 } // namespace
-AgentBridge::AgentBridge(Reply reply) : reply_(std::move(reply))
+AgentBridge::AgentBridge(Reply reply, std::function<void()> stateChanged) :
+    reply_(std::move(reply)), stateChanged_(std::move(stateChanged))
 {
     server_.setSocketOptions(QLocalServer::UserAccessOption);
     QObject::connect(&server_, &QLocalServer::newConnection, &server_, [this] {
@@ -31,6 +32,7 @@ AgentBridge::AgentBridge(Reply reply) : reply_(std::move(reply))
             QObject::connect(socket, &QLocalSocket::disconnected, socket, [this, socket] {
                 if (listener_ == socket) {
                     listener_.clear();
+                    notifyStateChanged();
                 }
                 socket->deleteLater();
             });
@@ -56,6 +58,12 @@ AgentBridge::~AgentBridge()
         socket->abort();
     }
 }
+void AgentBridge::notifyStateChanged() const
+{
+    if (stateChanged_) {
+        stateChanged_();
+    }
+}
 bool AgentBridge::listen()
 {
     return server_.listen("foluma-" + QUuid::createUuid().toString(QUuid::Id128));
@@ -69,6 +77,11 @@ void AgentBridge::reset()
         listener_.clear();
         error(socket, "Document session changed; poll again");
     }
+    notifyStateChanged();
+}
+bool AgentBridge::ready() const
+{
+    return listener_ && inFlight_.isEmpty() && pending_.isEmpty();
 }
 void AgentBridge::enqueue(const QJsonObject &request)
 {
@@ -84,6 +97,7 @@ void AgentBridge::dispatch()
     listener_.clear();
     inFlight_ = pending_.dequeue();
     respond(socket, inFlight_);
+    notifyStateChanged();
 }
 void AgentBridge::read(QLocalSocket *socket)
 {
@@ -107,6 +121,7 @@ void AgentBridge::read(QLocalSocket *socket)
         else {
             listener_ = socket;
             dispatch();
+            notifyStateChanged();
         }
     }
     else if (command == "reply") {
@@ -121,6 +136,7 @@ void AgentBridge::read(QLocalSocket *socket)
         }
         inFlight_ = {};
         respond(socket, {{"accepted", true}});
+        notifyStateChanged();
     }
     else {
         error(socket, "Unknown command");

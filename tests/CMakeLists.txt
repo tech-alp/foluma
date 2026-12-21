@@ -63,6 +63,23 @@ target_compile_definitions(foluma_review_ui_tests PRIVATE FOLUMA_FIXTURES="${CMA
 add_test(NAME foluma_review_ui COMMAND foluma_review_ui_tests)
 set_tests_properties(foluma_review_ui PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
 
+# CLI: the skill's example must stay a valid plan, and skill links only replace Foluma's own links.
+add_test(NAME foluma_cli_check
+         COMMAND foluma_cli check "${CMAKE_CURRENT_SOURCE_DIR}/../skills/foluma-plan/references/example.md"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/explicit-plan-views.md")
+add_test(NAME foluma_cli_check_rejects_plain_markdown COMMAND foluma_cli check "${CMAKE_CURRENT_SOURCE_DIR}/../README.md")
+set_tests_properties(foluma_cli_check_rejects_plain_markdown PROPERTIES WILL_FAIL TRUE)
+set(cli_home "${CMAKE_CURRENT_BINARY_DIR}/cli-home")
+set(cli_env ${CMAKE_COMMAND} -E env HOME=${cli_home} --unset=CLAUDE_CONFIG_DIR --unset=CODEX_HOME)
+add_test(NAME foluma_cli_home_reset COMMAND ${CMAKE_COMMAND} -E rm -rf "${cli_home}")
+add_test(NAME foluma_cli_skills_link COMMAND ${cli_env} $<TARGET_FILE:foluma_cli> skills link --agent claude,codex)
+add_test(NAME foluma_cli_skills_status COMMAND ${cli_env} $<TARGET_FILE:foluma_cli> skills status --agent claude,codex)
+add_test(NAME foluma_cli_skills_unlink COMMAND ${cli_env} $<TARGET_FILE:foluma_cli> skills unlink --agent claude,codex)
+set_tests_properties(foluma_cli_home_reset PROPERTIES FIXTURES_SETUP cli_home_clean)
+set_tests_properties(foluma_cli_skills_link PROPERTIES FIXTURES_REQUIRED cli_home_clean FIXTURES_SETUP cli_links)
+set_tests_properties(foluma_cli_skills_status PROPERTIES FIXTURES_REQUIRED cli_links)
+set_tests_properties(foluma_cli_skills_unlink PROPERTIES FIXTURES_CLEANUP cli_links)
+
 if(TARGET foluma_desktop)
     qt_add_executable(foluma_desktop_tests desktop_tests.cpp)
     target_link_libraries(foluma_desktop_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::Test)

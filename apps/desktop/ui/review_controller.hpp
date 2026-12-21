@@ -24,7 +24,9 @@ class ReviewController final : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("The host owns the review queue and provider")
-    Q_PROPERTY(QString agentEndpoint READ agentEndpoint NOTIFY changed)
+    Q_PROPERTY(QString agentEndpoint READ agentEndpoint NOTIFY agentConnectionChanged)
+    Q_PROPERTY(bool agentReady READ agentReady NOTIFY agentConnectionChanged)
+    Q_PROPERTY(bool agentBusy READ agentBusy NOTIFY agentConnectionChanged)
     Q_PROPERTY(int version READ version NOTIFY changed)
     Q_PROPERTY(bool hasDrafts READ hasDrafts NOTIFY draftsChanged)
     Q_PROPERTY(QVariantList requests READ requests NOTIFY changed)
@@ -37,6 +39,9 @@ public:
     bool startAgentBridge();
     ~ReviewController() override;
     QString agentEndpoint() const;
+    bool agentReady() const;
+    bool agentBusy() const;
+    Q_INVOKABLE bool copyAgentConnection();
     void reset(quick::PlanListModel *);
     int version() const { return version_; }
     bool hasDrafts() const;
@@ -62,6 +67,7 @@ public:
 signals:
     void changed();
     void draftsChanged();
+    void agentConnectionChanged();
     void errorOccurred(const QString &message);
 
 private:
@@ -73,12 +79,27 @@ private:
         bool queued = false;
         QString agentRequestId;
         bool stale = false;
+        bool fromAgent = false;
+        QString batchId;
+    };
+    struct BatchProposal
+    {
+        std::uint64_t revision;
+        std::vector<Edit> edits;
+        QVariantList changes;
+        ReviewStatus status = ReviewStatus::Pending;
+    };
+    struct AgentRequest
+    {
+        ReviewRequest legacy;
+        QVariantMap blocks;
     };
     bool receiveAgentReply(const QJsonObject &, QString &);
     void invalidateAgentRequests();
     bool validAnchor(const QVariantMap &anchor);
     bool validComment(const QString &comment);
     bool deliver(Message &message);
+    bool deliverAgent(const std::vector<Message *> &messages);
     void notify();
     bool failConversation(const QString &);
     bool report(const Result &);
@@ -90,7 +111,8 @@ private:
     QVariantMap anchor_;
     std::vector<Message> messages_;
     int version_ = 0;
-    std::map<QString, ReviewRequest> agentRequests_;
+    std::map<QString, AgentRequest> agentRequests_;
+    std::map<QString, BatchProposal> batchProposals_;
     std::unique_ptr<agent::AgentBridge> bridge_;
 };
 } // namespace foluma::desktop

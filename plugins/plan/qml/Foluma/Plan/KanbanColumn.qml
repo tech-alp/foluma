@@ -57,6 +57,8 @@ Item {
             // Fills the column only as far as its cards, so "Add task" sits right below them.
             Layout.fillHeight: true
             Layout.maximumHeight: contentHeight
+            // Takes nearly all spare height; the spacer below keeps the rest so the header stays on top.
+            Layout.verticalStretchFactor: 1000
             spacing: 8
             columnStatus: root.status
             dragLayer: root.dragLayer
@@ -107,6 +109,10 @@ Item {
             objectName: "kanbanAdd-" + root.status
             text: qsTr("＋ Görev ekle")
             onClicked: root.addRequested(root.status)
+        }
+        Item {
+            Layout.fillHeight: true
+            Layout.verticalStretchFactor: 1
         }
     }
 }

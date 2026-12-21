@@ -34,6 +34,18 @@ Result Session::check(std::uint64_t expected) const
     }
     return {};
 }
+Result Session::preview(const std::vector<Edit> &edits, std::uint64_t expected) const
+{
+    if (auto result = check(expected); !result) {
+        return result;
+    }
+    try {
+        return {codec_->apply(state_, edits).source != state_.source, {}};
+    }
+    catch (const std::exception &error) {
+        return {false, error.what()};
+    }
+}
 Result Session::execute(const std::vector<Edit> &edits, std::uint64_t expected)
 {
     if (auto result = check(expected); !result) {
