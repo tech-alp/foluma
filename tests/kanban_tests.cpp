@@ -206,6 +206,8 @@ private slots:
         QTRY_COMPARE(ui.model.task("a")["status"].toString(), "doing");
         QTRY_VERIFY(named(list, "drag-handle-a"));
         QTRY_VERIFY(named(list, "drag-handle-a")->hasActiveFocus());
+        QCOMPARE(named(list, "drag-handle-a")->opacity(), 0.0);
+        QCOMPARE(named(list, "kanban-status-a")->opacity(), 0.0);
         QCOMPARE(ui.model.revision(), 1);
         QVERIFY(!list->property("showPlaceholder").toBool());
         QVERIFY(ui.item("kanbanDrag")->property("announcement").toString().contains("Yapılıyor"));
@@ -284,13 +286,47 @@ private slots:
         ui.release(target);
         QTRY_COMPARE(ui.model.task("a")["status"].toString(), "done");
     }
+    void boardToolbarExposesIconActionsInOrder()
+    {
+        Board ui;
+        QVERIFY(ui.root);
+        const auto add = ui.item("kanbanAddTask");
+        const auto settings = ui.item("kanbanBoardSettings");
+        QVERIFY(add && add->isVisible());
+        QVERIFY(settings && settings->isVisible());
+        QCOMPARE(add->property("text").toString(), QString());
+        QCOMPARE(settings->property("text").toString(), QString());
+        QVERIFY(ui.center("kanbanAddTask").x() < ui.center("kanbanBoardSettings").x());
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, ui.center("kanbanAddTask"));
+        QTRY_VERIFY(named(ui.window.contentItem(), "kanbanAddMenuDone"));
+        const auto done = named(ui.window.contentItem(), "kanbanAddMenuDone");
+        QTRY_VERIFY(done->isVisible());
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier,
+                          done->mapToScene(done->boundingRect().center()).toPoint());
+        QTRY_VERIFY(ui.window.activeFocusItem());
+        QTRY_COMPARE(ui.window.activeFocusItem()->objectName(), QStringLiteral("kanbanNewTaskTitle"));
+        QTest::keyClick(&ui.window, Qt::Key_T);
+        QTest::keyClick(&ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.model.done()->rowCount(), 1);
+        if (qEnvironmentVariableIsSet("FOLUMA_CAPTURE_KANBAN_TOOLBAR")) {
+            ui.capture("notes-kanban-toolbar");
+        }
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, ui.center("kanbanBoardSettings"));
+        QTRY_COMPARE(ui.window.activeFocusItem()->objectName(), QStringLiteral("kanbanToggleProgress"));
+        QTest::keyClick(&ui.window, Qt::Key_Tab);
+        QTRY_COMPARE(ui.window.activeFocusItem()->objectName(), QStringLiteral("kanbanToggleColumnBorder"));
+        QTest::keyClick(&ui.window, Qt::Key_Space);
+        const auto board = ui.item("kanbanView");
+        QVERIFY(board);
+        QTRY_VERIFY(board->property("showColumnBorder").toBool());
+    }
     void addTaskPreservesExistingDescriptionAndUndo()
     {
         Board ui;
         QVERIFY(ui.root);
         const auto original = ui.model.source();
         const auto previousDescription = ui.model.task("b")["description"];
-        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, ui.center("kanbanAddTask"));
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, ui.center("kanbanAdd-todo"));
         QTRY_VERIFY(ui.window.activeFocusItem());
         QTRY_COMPARE(ui.window.activeFocusItem()->objectName(), QStringLiteral("kanbanNewTaskTitle"));
         for (const auto key : {Qt::Key_T, Qt::Key_E, Qt::Key_S, Qt::Key_T}) {

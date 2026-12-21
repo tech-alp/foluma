@@ -57,6 +57,9 @@ qt_add_qml_module(
     TaskButton.qml
     KanbanDragLayer.qml
     KanbanDragHandle.qml
-    KanbanDropTarget.qml)
+    KanbanDropTarget.qml
+    RESOURCES
+    icons/kanban-add.svg
+    icons/kanban-settings.svg)
 target_include_directories(foluma_plan_quick PUBLIC ../../../quick)
 target_link_libraries(foluma_plan_quick PUBLIC foluma_plan foluma_text_quick foluma_text_quickplugin Qt6::Qml Qt6::Quick)

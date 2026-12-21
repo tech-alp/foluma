@@ -210,6 +210,64 @@ private slots:
         QVERIFY(ui.item("documentKanban")->mapToScene(QPointF{}).y() <
                 ui.item("documentPlanMap")->mapToScene(QPointF{}).y());
     }
+    void kanbanGalleryOpensBothToolbarMenus()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("documentKanban"));
+        const auto capture = qEnvironmentVariable("FOLUMA_CAPTURE_KANBAN");
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-board.png"));
+        }
+        QVERIFY(ui.click("kanbanAddTask"));
+        QTRY_VERIFY(ui.shown("kanbanAddMenuDone"));
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-add.png"));
+        }
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("kanbanAddMenuDone"));
+        QVERIFY(ui.click("kanbanBoardSettings"));
+        QTRY_VERIFY(ui.shown("kanbanToggleColumnBorder"));
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-settings.png"));
+        }
+        QVERIFY(ui.click("kanbanToggleColumnBorder"));
+        QTRY_VERIFY(ui.item("documentKanban")->property("showColumnBorder").toBool());
+        QVERIFY(!ui.shown("kanbanProgress-done"));
+        QVERIFY(ui.shown("kanbanToggleProgress"));
+        QVERIFY(ui.click("kanbanToggleProgress"));
+        QTRY_VERIFY(ui.shown("kanbanProgress-done"));
+        const auto *bar = ui.item("kanbanProgress-done");
+        const auto *label = ui.item("kanbanColumnCount-done");
+        const auto *title = ui.item("kanbanColumnTitle-done");
+        const auto *add = ui.item("kanbanAdd-done");
+        const auto sceneY = [](const QQuickItem *item) { return item->mapToScene({0, 0}).y(); };
+        QTRY_VERIFY(sceneY(label) > sceneY(title));
+        QTRY_VERIFY(sceneY(bar) > sceneY(label));
+        QTRY_VERIFY(sceneY(bar) < sceneY(add));
+        QTRY_VERIFY(qAbs(add->mapToScene(add->boundingRect().center()).x() -
+                         title->mapToScene(title->boundingRect().center()).x()) < 2);
+        QCOMPARE(bar->property("value").toDouble(), 2.0);
+        QCOMPARE(bar->property("to").toDouble(), 2.0);
+        QCOMPARE(ui.item("kanbanProgress-todo")->property("value").toDouble(), 0.0);
+        QCOMPARE(ui.item("kanbanProgress-todo")->property("to").toDouble(), 3.0);
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("kanbanToggleProgress"));
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(capture + "-progress.png"));
+        }
+        QVERIFY(ui.click("kanbanBoardSettings"));
+        QVERIFY(ui.click("kanbanToggleReadOnly"));
+        QTRY_VERIFY(ui.item("documentKanban")->property("readOnly").toBool());
+        QVERIFY(!ui.item("kanbanAddTask")->isEnabled());
+        QVERIFY(ui.click("kanbanToggleReadOnly"));
+        QTRY_VERIFY(ui.item("kanbanAddTask")->isEnabled());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("kanbanToggleProgress"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void settingsChangeAppearance()
     {
         DesktopUi ui;
