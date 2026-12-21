@@ -37,6 +37,15 @@ BlockSweep {
         return true;
     }
 
+    function focusTextOffset(offset: int): void {
+        const editor = body.item?.editor;
+        if (!editor)
+            return;
+        editor.forceActiveFocus(Qt.OtherFocusReason);
+        editor.deselect();
+        editor.cursorPosition = offset < 0 ? editor.length : Math.min(offset, editor.length);
+    }
+
     function renderedOffset(raw: int): int {
         return body.item.renderedAt(raw);
     }
@@ -110,7 +119,7 @@ BlockSweep {
     objectName: "block_" + blockId
     x: view.contentInset
     width: view.blockWidth
-    height: Math.max(body.height, 28) + 8
+    height: Math.max(body.height, 28) + 8 + (draft.active ? draft.height : 0)
     opacity: view.dragBlockId === blockId ? 0.4 : 1
 
     // Covers the gutter too, so the pointer can travel from the text to the icons.
@@ -137,6 +146,67 @@ BlockSweep {
         onLoaded: {
             if (block.blockType === "view-source") {
                 item.sourceMarkdown = Qt.binding(() => block.markdown);
+            }
+        }
+    }
+    Loader {
+        id: draft
+        active: view.draftAfterId === block.blockId
+        x: body.x
+        y: Math.max(body.height, 28) + 8
+        width: body.width
+        sourceComponent: FocusScope {
+            height: Math.max(draftEditor.implicitHeight, 28) + 8
+            Text {
+                objectName: "paragraphDraftPlaceholder"
+                visible: draftEditor.activeFocus && !draftEditor.text
+                text: qsTr("Write something…")
+                color: view.muted
+                font: view.bodyFont
+            }
+            TextEdit {
+                id: draftEditor
+                objectName: "paragraphDraftEditor"
+                width: parent.width
+                font: view.bodyFont
+                color: view.foreground
+                selectByMouse: true
+                textFormat: TextEdit.PlainText
+                wrapMode: TextEdit.Wrap
+                onTextChanged: view.draftText = text
+                onActiveFocusChanged: {
+                    if (!activeFocus && draft.active)
+                        view.closeDraft();
+                }
+                Keys.onShortcutOverride: event => {
+                    if (event.matches(StandardKey.Paste) && view.hasImageToPaste())
+                        event.accepted = true;
+                }
+                Keys.onPressed: event => {
+                    if (inputMethodComposing)
+                        return;
+                    if (event.matches(StandardKey.Paste) && view.hasImageToPaste() && !text && view.pasteImage(block.blockId)) {
+                        view.closeDraft();
+                        view.focusTextAt(block.blockId, -1);
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Escape || (!text && event.key === Qt.Key_Backspace)) {
+                        if (view.closeDraft())
+                            view.focusTextAt(block.blockId, -1);
+                        event.accepted = true;
+                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && event.modifiers === Qt.NoModifier) {
+                        if (text.trim()) {
+                            const row = view.blocks.indexOf(block.blockId);
+                            if (view.closeDraft())
+                                view.draftAfterId = view.blocks.idAt(row + 1);
+                        }
+                        event.accepted = true;
+                    }
+                }
+                Component.onCompleted: {
+                    text = view.draftText;
+                    forceActiveFocus(Qt.OtherFocusReason);
+                    Qt.callLater(() => view.showBlock(block.blockId));
+                }
             }
         }
     }
@@ -196,6 +266,8 @@ BlockSweep {
                 TapHandler {
                     enabled: view.blocks.editable
                     onTapped: {
+                        view.clearRange();
+                        view.clearSelection();
                         view.selectedImageId = block.blockId;
                         view.activeBlockId = block.blockId;
                         view.forceActiveFocus();
@@ -613,6 +685,16 @@ BlockSweep {
                         return;
                     // Cocoa can mark dedicated arrow keys as keypad events, even without a modifier held.
                     const navigationModifiers = event.modifiers & ~Qt.KeypadModifier;
+                    if (navigationModifiers === Qt.NoModifier && !inputMethodComposing &&
+                            (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete)) {
+                        const direction = event.key === Qt.Key_Backspace ? -1 : 1;
+                        const whole = length > 0 && selectionStart === 0 && selectionEnd === length;
+                        const edge = selectionStart === selectionEnd && cursorPosition === (direction < 0 ? 0 : length);
+                        if ((whole || edge) && commit() && view.eraseParagraphBoundary(block.blockId, direction, whole)) {
+                            event.accepted = true;
+                            return;
+                        }
+                    }
                     const horizontal = event.key === Qt.Key_Left || event.key === Qt.Key_Right;
                     if (navigationModifiers === Qt.ShiftModifier && horizontal && !inputMethodComposing) {
                         const direction = event.key === Qt.Key_Left ? -1 : 1;
@@ -664,9 +746,16 @@ BlockSweep {
                     }
                     if (!event.matches(StandardKey.Paste) || !view.hasImageToPaste())
                         return;
-                    commit();
-                    if (text === block.content)
+                    const before = getText(0, cursorPosition).replace(/\s+$/, "");
+                    const after = getText(cursorPosition, length).replace(/^\s+/, "");
+                    if (block.blockType === "paragraph" && before && after) {
+                        if (view.pasteImage(block.blockId, before, after)) {
+                            loadModelText();
+                            cursorPosition = length;
+                        }
+                    } else if (commit()) {
                         view.pasteImage(block.blockId);
+                    }
                     event.accepted = true;
                 }
                 Keys.onEscapePressed: {
@@ -675,14 +764,36 @@ BlockSweep {
                     focus = false;
                     view.forceActiveFocus(Qt.OtherFocusReason);
                 }
-                Keys.onReturnPressed: event => {
-                    if (singleLine || (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
+                function enter(event): void {
+                    if (readOnly || inputMethodComposing)
+                        return;
+                    const modifiers = event.modifiers & ~Qt.KeypadModifier;
+                    if (modifiers === Qt.NoModifier && !area.code && !area.table &&
+                            (singleLine || block.blockType === "paragraph")) {
+                        if (!singleLine && cursorPosition > 0 && cursorPosition < length) {
+                            const left = getText(0, selectionStart);
+                            const right = getText(selectionEnd, length);
+                            const row = block.index;
+                            if (left.trim() && right.trim() &&
+                                    view.blocks.setContent(block.blockId, left + "\n\n" + right, view.sourceModel.revision)) {
+                                loadModelText();
+                                view.focusTextAt(view.blocks.idAt(row + 1), 0);
+                                event.accepted = true;
+                                return;
+                            }
+                        }
+                        if (commit())
+                            view.draftAfterId = block.blockId;
+                        event.accepted = true;
+                    } else if (singleLine || (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
                         commit();
                         event.accepted = true;
                     } else {
                         event.accepted = false;
                     }
                 }
+                Keys.onReturnPressed: event => enter(event)
+                Keys.onEnterPressed: event => enter(event)
                 HoverHandler {
                     cursorShape: Qt.IBeamCursor
                 }

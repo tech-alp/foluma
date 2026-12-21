@@ -371,10 +371,14 @@ Item {
         codeFont.family: "Menlo"
         codeFont.pixelSize: doc.bodySize - 2
         hasImageToPaste: () => doc.controller.hasClipboardImage()
-        pasteImage: after => {
+        pasteImage: (after, beforeText, afterText) => {
             const markdown = doc.controller.importClipboardImage();
-            if (markdown)
-                page.insertAfter(after, markdown);
+            if (!markdown)
+                return false;
+            // One document edit keeps both text fragments and the image in one undo step.
+            if (beforeText !== undefined && afterText !== undefined)
+                return doc.blocks.setContent(after, beforeText + "\n\n" + markdown + "\n\n" + afterText, doc.controller.model.revision);
+            return !!page.insertAfter(after, markdown);
         }
         acceptsImage: url => !!doc.controller.path && doc.controller.isImageFile(url)
         onImagesDropped: (urls, index) => {

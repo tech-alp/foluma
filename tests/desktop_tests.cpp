@@ -408,7 +408,7 @@ private slots:
         auto *model = ui.host.model();
         auto *editor = ui.editor("First");
         QVERIFY(editor);
-        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 2));
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 5));
         QTRY_VERIFY(editor->hasActiveFocus());
         QImage image(40, 20, QImage::Format_RGB32);
         image.fill(Qt::red);
@@ -433,6 +433,59 @@ private slots:
         QTest::keyClick(ui.window, Qt::Key_Escape);
         QVERIFY(model->source().contains("plain paste"));
         QVERIFY(!model->source().contains("![Image]"));
+    }
+
+    void clipboardImageSplitsParagraphAtCaret()
+    {
+        DesktopUi ui;
+        const QString source = QString::fromStdString(fixture());
+        QVERIFY(ui.open(source.toUtf8(), {1440, 960}));
+        auto *model = ui.host.model();
+        auto *editor = ui.editor("Türkçe açıklama");
+        QVERIFY(editor);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 7));
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QCOMPARE(editor->property("cursorPosition").toInt(), 7);
+
+        QImage image(42, 22, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(image);
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_VERIFY2(model->source().contains("Türkçe\n\n![Image](images/clipboard-"),
+                     qPrintable(ui.host.error() + '\n' + model->source()));
+        QVERIFY(model->source().contains(")\n\naçıklama 🧪\n\n### Ayrıntı"));
+        const auto assets = ui.host.localTaskImages(model->source(), ui.file.fileName());
+        QCOMPARE(assets.size(), 1);
+        QCOMPARE(QImage(assets.first().toLocalFile()).size(), image.size());
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), source);
+    }
+
+    void clipboardImageKeepsHeadingsWhole_data()
+    {
+        QTest::addColumn<QString>("heading");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("heading") << QString("Yayın hazırlığı") << QString("# Yayın hazırlığı\n\n![Image]");
+        QTest::newRow("task") << QString("İlk iş") << QString("## İlk iş\n<!-- foluma-task:a -->\n\n![Image]");
+    }
+
+    void clipboardImageKeepsHeadingsWhole()
+    {
+        QFETCH(QString, heading);
+        QFETCH(QString, expected);
+        DesktopUi ui;
+        const auto source = QByteArray::fromStdString(fixture());
+        QVERIFY(ui.open(source, {1440, 960}));
+        auto *editor = ui.editor(heading);
+        QVERIFY(editor);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(editor, 2));
+        QTRY_VERIFY(editor->hasActiveFocus());
+        QImage image(42, 22, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QGuiApplication::clipboard()->setImage(image);
+        QTest::keySequence(ui.window, QKeySequence::Paste);
+        QTRY_VERIFY2(ui.host.model()->source().contains(expected), qPrintable(ui.host.error()));
+        QCOMPARE(ui.host.localTaskImages(ui.host.model()->source(), ui.file.fileName()).size(), 1);
     }
 
     void clipboardImagePastesAtDocumentEnd()
@@ -638,6 +691,76 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(), marker);
     }
 
+    void enterOpensDraftAndBackspaceReturnsToPreviousText()
+    {
+        const QByteArray original("First paragraph.\n\nSecond paragraph.\n");
+        DesktopUi ui;
+        QVERIFY(ui.open(original, {1440, 960}));
+        auto *first = ui.editor("First paragraph.");
+        QVERIFY(first);
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 16);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.shown("paragraphDraftPlaceholder"));
+        auto *draft = ui.item("paragraphDraftEditor");
+        QVERIFY(draft && draft->hasActiveFocus());
+        QCOMPARE(ui.host.model()->source(), QString(original));
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QTRY_VERIFY(first->hasActiveFocus());
+        QCOMPARE(first->property("cursorPosition").toInt(), 16);
+        QCOMPARE(ui.host.model()->source(), QString(original));
+
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.shown("paragraphDraftPlaceholder"));
+        for (const QChar letter : QString("New paragraph.")) {
+            QKeyEvent input(QEvent::KeyPress, 0, Qt::NoModifier, QString(letter));
+            QCoreApplication::sendEvent(ui.window, &input);
+        }
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(ui.host.model()->source(), QString("First paragraph.\n\nNew paragraph.\n\nSecond paragraph.\n"));
+    }
+
+    void deleteAtParagraphBoundaryMergesAndKeepsCaret()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {1440, 960}));
+        auto *first = ui.editor("First.");
+        QVERIFY(first);
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 6);
+        QTest::keyClick(ui.window, Qt::Key_Delete);
+        QTRY_COMPARE(ui.host.model()->source(), QString("First.Second.\n"));
+        QTRY_COMPARE(first->property("cursorPosition").toInt(), 6);
+        QVERIFY(first->hasActiveFocus());
+        QVERIFY(ui.host.model()->undo());
+        QTRY_VERIFY(ui.editor("Second."));
+        auto *second = ui.editor("Second.");
+        second->forceActiveFocus();
+        second->setProperty("cursorPosition", 0);
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QTRY_COMPARE(ui.host.model()->source(), QString("First.Second.\n"));
+        QTRY_VERIFY(first->hasActiveFocus());
+        QCOMPARE(first->property("cursorPosition").toInt(), 6);
+    }
+
+    void deletingASelectedParagraphKeepsTheNeighbor()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {1440, 960}));
+        auto *first = ui.editor("First.");
+        auto *second = ui.editor("Second.");
+        QVERIFY(first && second);
+        second->forceActiveFocus();
+        second->setProperty("cursorPosition", 6);
+        QTest::keyClick(ui.window, Qt::Key_Home);
+        QTest::keyClick(ui.window, Qt::Key_End, Qt::ShiftModifier);
+        QTRY_COMPARE(second->property("selectedText").toString(), QString("Second."));
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QTRY_COMPARE(ui.host.model()->source(), QString("First.\n"));
+        QTRY_VERIFY(first->hasActiveFocus());
+        QCOMPARE(first->property("cursorPosition").toInt(), 6);
+    }
+
     void deletingMultipleBlocksThroughTheEndPreservesUnselectedText()
     {
         const QByteArray source("# Title\n\nFirst paragraph.\n\nSecond paragraph.\n\nThird paragraph.\n");
@@ -717,6 +840,18 @@ private slots:
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, centre());
         QTRY_VERIFY(ui.shown("imageFrame_b2"));
         QTest::keyClick(ui.window, Qt::Key_Delete);
+        QTRY_COMPARE(model->source(), QString("Intro\n\nOutro\n"));
+        QVERIFY(model->undo());
+        QTRY_VERIFY(ui.item("blockImage_b2"));
+        auto *restored = ui.item("blockImage_b2");
+        QTRY_COMPARE(restored->property("status").toInt(), 1);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier,
+                          restored->mapToScene(QPointF(restored->width() / 2, restored->height() / 2)).toPoint());
+        QTRY_VERIFY(ui.shown("imageFrame_b2") && ui.shown("imageToolbar"));
+        // Let the toolbar complete its deferred Material geometry before removing its parent.
+        QCoreApplication::processEvents();
+        (void) ui.window->grabWindow();
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
         QTRY_COMPARE(model->source(), QString("Intro\n\nOutro\n"));
         QVERIFY(model->undo());
         QCOMPARE(model->source(), QString(original));

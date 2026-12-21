@@ -50,12 +50,61 @@ ListView {
     // Host check for a dragged file; true when it can be dropped as an image.
     property var acceptsImage: url => false
     property var hasImageToPaste: () => false
-    property var pasteImage: after => {}
+    property var pasteImage: (after, beforeText, afterText) => false
     // First image of a file drag over the view, shown as a preview under the pointer.
     property url imageDrag
     property var noteCounts: ({})
 
     property string activeBlockId
+    property string draftAfterId
+    property string draftText
+    function closeDraft(): string {
+        const id = draftAfterId;
+        if (!id)
+            return "";
+        const text = draftText;
+        if (text.trim() && !blocks.insertAfter(id, text, sourceModel.revision))
+            return "";
+        draftText = "";
+        draftAfterId = "";
+        return id;
+    }
+    function focusTextAt(id: string, offset: int): void {
+        const row = blocks.indexOf(id);
+        if (row < 0)
+            return;
+        positionViewAtIndex(row, ListView.Contain);
+        forceLayout();
+        const target = itemAtIndex(row);
+        if (target)
+            target.focusTextOffset(offset);
+    }
+    function eraseParagraphBoundary(id: string, direction: int, whole: bool): bool {
+        const row = blocks.indexOf(id);
+        const other = blocks.idAt(row + direction);
+        const current = blocks.block(id);
+        const neighbor = blocks.block(other);
+        if (current.blockType !== "paragraph")
+            return false;
+        if (whole) {
+            if (!blocks.remove([id], sourceModel.revision))
+                return false;
+            const remainingRow = Math.min(row, count - 1);
+            const target = blocks.idAt(remainingRow);
+            focusTextAt(target, remainingRow < row ? -1 : 0);
+            return true;
+        }
+        if (neighbor.blockType !== "paragraph")
+            return false;
+        const left = direction < 0 ? neighbor : current;
+        const right = direction < 0 ? current : neighbor;
+        const leftId = direction < 0 ? other : id;
+        const rightId = direction < 0 ? id : other;
+        if (!blocks.replaceRange(leftId, left.content + right.content, [rightId], sourceModel.revision))
+            return false;
+        focusTextAt(leftId, left.content.length);
+        return true;
+    }
     property string focusBlockId
     property var selection: ({})
     property var reveal: null
@@ -436,6 +485,8 @@ ListView {
         positionViewAtBeginning();
     }
     function commitActiveEdit(): bool {
+        if (draftAfterId)
+            return !!closeDraft();
         const row = blocks.indexOf(activeBlockId);
         const item = row < 0 ? null : itemAtIndex(row);
         return !item || item.commitEdit();
