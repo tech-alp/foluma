@@ -14,52 +14,59 @@ namespace
 {
 struct Agent
 {
-    QString name, configDir;
+    QString name, configDir, skillsDir;
 };
 QList<Agent> knownAgents()
 {
     const auto home = QDir::homePath();
     const auto claude = qEnvironmentVariable("CLAUDE_CONFIG_DIR", home + "/.claude");
     const auto codex = qEnvironmentVariable("CODEX_HOME", home + "/.codex");
-    return {{"claude", claude}, {"codex", codex}};
+    return {{"claude", claude, claude + "/skills"}, {"codex", codex, home + "/.agents/skills"}};
 }
-// Install and build trees share the layout <exe dir>/../share/foluma/skills.
 QString skillsDir()
 {
-    return QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../share/foluma/skills");
+    const QDir executableDir(QCoreApplication::applicationDirPath());
+    const auto buildDir = QFileInfo(QStringLiteral(FOLUMA_BUILD_CLI_DIR)).canonicalFilePath();
+    if (!buildDir.isEmpty() && executableDir.canonicalPath() == buildDir) {
+        return QStringLiteral(FOLUMA_BUILD_SKILLS_DIR);
+    }
+    return QDir::cleanPath(executableDir.absoluteFilePath(QStringLiteral(FOLUMA_INSTALLED_SKILLS_DIR)));
 }
-// A link that some Foluma installation or build tree made; link and unlink may replace or remove it.
-bool foreignFoluma(const QString &target, const QString &name)
+enum class State
 {
-    return QDir::cleanPath(target).endsWith("/share/foluma/skills/" + name);
-}
-enum class State { Missing, Linked, OtherFoluma, Broken, Conflict };
+    Missing,
+    Linked,
+    Broken,
+    Conflict,
+};
 const char *stateName(State state)
 {
     switch (state) {
-    case State::Missing: return "missing";
-    case State::Linked: return "linked";
-    case State::OtherFoluma: return "other-foluma";
-    case State::Broken: return "broken";
-    case State::Conflict: return "conflict";
+    case State::Missing:
+        return "missing";
+    case State::Linked:
+        return "linked";
+    case State::Broken:
+        return "broken";
+    case State::Conflict:
+        return "conflict";
     }
     return "";
 }
-State stateOf(const QString &link, const QString &source, const QString &name)
+State stateOf(const QString &link, const QString &source)
 {
     const QFileInfo info(link);
     if (!info.isSymLink()) {
         return info.exists() ? State::Conflict : State::Missing;
     }
     const auto target = info.symLinkTarget();
-    if (!foreignFoluma(target, name)) {
+    if (QDir::cleanPath(target) != QDir::cleanPath(source)) {
         return State::Conflict;
     }
     if (!QFileInfo::exists(target)) {
         return State::Broken;
     }
-    return QFileInfo(target).canonicalFilePath() == QFileInfo(source).canonicalFilePath() ? State::Linked
-                                                                                          : State::OtherFoluma;
+    return State::Linked;
 }
 } // namespace
 
@@ -79,7 +86,8 @@ int skills(const QString &action, const QStringList &requested, bool dryRun, boo
     QList<Agent> agents;
     for (const auto &agent : knownAgents()) {
         // Without --agent only installed agents are touched; a named agent gets its folder created.
-        if (requested.isEmpty() ? QFileInfo::exists(agent.configDir) : requested.contains(agent.name)) {
+        if (requested.isEmpty() ? QFileInfo::exists(agent.configDir) || QFileInfo::exists(agent.skillsDir)
+                                : requested.contains(agent.name)) {
             agents << agent;
         }
     }
@@ -97,11 +105,11 @@ int skills(const QString &action, const QStringList &requested, bool dryRun, boo
     bool ok = true;
     QJsonArray rows;
     for (const auto &agent : agents) {
-        const auto dir = agent.configDir + "/skills";
+        const auto &dir = agent.skillsDir;
         for (const auto &name : names) {
             const auto source = root + "/" + name;
             const auto link = dir + "/" + name;
-            const auto before = stateOf(link, source, name);
+            const auto before = stateOf(link, source);
             auto after = before;
             QString note;
             if (action == "link" && before != State::Linked) {
