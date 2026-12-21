@@ -14,7 +14,10 @@ class ViewerController final : public QObject
     QML_ELEMENT
     QML_UNCREATABLE("The desktop host owns file storage")
     Q_PROPERTY(foluma::quick::PlanListModel *model READ model NOTIFY modelChanged)
-    Q_PROPERTY(ReviewController *review READ review CONSTANT)
+    Q_PROPERTY(ReviewController *review READ review NOTIFY activeAgentSessionChanged)
+    Q_PROPERTY(QStringList agentSessions READ agentSessions NOTIFY agentSessionsChanged)
+    Q_PROPERTY(int activeAgentSession READ activeAgentSession NOTIFY activeAgentSessionChanged)
+    Q_PROPERTY(bool hasConversation READ hasConversation NOTIFY stateChanged)
     Q_PROPERTY(QString path READ path NOTIFY modelChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QUrl pendingLink READ pendingLink NOTIFY pendingLinkChanged)
@@ -38,10 +41,15 @@ public:
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();
     Q_INVOKABLE void cancelLink();
-    ReviewController *review() { return &review_; }
+    ReviewController *review();
+    QStringList agentSessions() const;
+    int activeAgentSession() const { return activeAgentSession_; }
+    bool hasConversation() const;
+    Q_INVOKABLE void addAgentSession();
+    Q_INVOKABLE void selectAgentSession(int index);
     QString path() const { return path_; }
     QString error() const { return error_; }
-    bool pendingChanges() const { return model_->dirty() || model_->hasDrafts() || review_.hasDrafts(); }
+    bool pendingChanges() const;
     bool openPath(const QString &, bool discard = false);
     Q_INVOKABLE bool openUrl(const QUrl &, bool discard = false);
     Q_INVOKABLE bool reload(bool discard = false);
@@ -50,6 +58,8 @@ public:
     Q_INVOKABLE void clearError();
 signals:
     void modelChanged();
+    void agentSessionsChanged();
+    void activeAgentSessionChanged();
     void pendingLinkChanged();
     void stateChanged();
     void errorChanged();
@@ -57,8 +67,11 @@ signals:
 private:
     void report(const QString &);
     void bindModel();
+    void connectReview(ReviewController *);
     std::unique_ptr<foluma::quick::PlanListModel> model_;
-    ReviewController review_;
+    ReviewController primaryReview_;
+    std::vector<std::unique_ptr<ReviewController>> additionalReviews_;
+    int activeAgentSession_ = 0;
     QUrl pendingLink_;
     QString path_, error_;
     QByteArray token_;

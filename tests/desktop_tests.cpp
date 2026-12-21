@@ -1448,6 +1448,114 @@ private slots:
         QCOMPARE(poll.exitCode(), 1);
     }
 
+    void agentSessionsRouteRepliesToTheirOwnConversation()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *first = ui.host.review();
+        QVERIFY(first->startAgentBridge());
+        first->setConversationDraft("First question");
+        QTRY_VERIFY(ui.shown("addAgentSession"));
+        QVERIFY(ui.click("addAgentSession"));
+        auto *second = ui.host.review();
+        QVERIFY(second != first);
+        QVERIFY(second->startAgentBridge());
+        QVERIFY(first->agentEndpoint() != second->agentEndpoint());
+        QCOMPARE(second->conversationDraft(), QString{});
+        second->setConversationDraft("Second question");
+
+        QProcess firstPoll, secondPoll;
+        firstPoll.start(QStringLiteral(FOLUMA_CLI), {"poll", first->agentEndpoint()});
+        secondPoll.start(QStringLiteral(FOLUMA_CLI), {"poll", second->agentEndpoint()});
+        QTRY_VERIFY(first->agentReady() && second->agentReady());
+        QVERIFY(second->sendMessage());
+        QVERIFY(ui.click("agentSession_0"));
+        QCOMPARE(ui.host.review(), first);
+        QCOMPARE(first->conversationDraft(), "First question");
+        QVERIFY(first->sendMessage());
+        QTRY_COMPARE(firstPoll.state(), QProcess::NotRunning);
+        QTRY_COMPARE(secondPoll.state(), QProcess::NotRunning);
+        QCOMPARE(firstPoll.exitCode(), 0);
+        QCOMPARE(secondPoll.exitCode(), 0);
+        const auto firstRequest = QJsonDocument::fromJson(firstPoll.readAllStandardOutput()).object();
+        const auto secondRequest = QJsonDocument::fromJson(secondPoll.readAllStandardOutput()).object();
+        QVERIFY(!firstRequest.value("requestId").toString().isEmpty());
+        QVERIFY(!secondRequest.value("requestId").toString().isEmpty());
+        QVERIFY(firstRequest.value("requestId") != secondRequest.value("requestId"));
+
+        QProcess secondReply;
+        secondReply.start(QStringLiteral(FOLUMA_CLI), {"reply", second->agentEndpoint()});
+        QVERIFY(secondReply.waitForStarted());
+        secondReply.write(QJsonDocument(QJsonObject{{"requestId", secondRequest.value("requestId")},
+                                                    {"message", "Only in the second conversation"}})
+                              .toJson());
+        secondReply.closeWriteChannel();
+        QTRY_COMPARE(secondReply.state(), QProcess::NotRunning);
+        QCOMPARE(secondReply.exitCode(), 0);
+        QCOMPARE(ui.host.review(), first);
+        QVERIFY(first->messages().last().toMap().value("comment").toString() != "Only in the second conversation");
+        QVERIFY(ui.click("agentSession_1"));
+        QCOMPARE(ui.host.review(), second);
+        QCOMPARE(second->messages().last().toMap().value("comment").toString(), "Only in the second conversation");
+        QVERIFY(ui.host.reload(true));
+        QCOMPARE(ui.host.review(), first);
+        QVERIFY(first->agentEndpoint().isEmpty());
+    }
+
+    void acceptingOneAgentProposalMakesTheOtherStale()
+    {
+        DesktopUi ui;
+        const auto markdown = QByteArray::fromStdString(fixture());
+        QVERIFY(ui.open(markdown, {1440, 960}));
+        auto *model = ui.host.model();
+        auto *first = ui.host.review();
+        ui.host.addAgentSession();
+        auto *second = ui.host.review();
+        const auto content = model->blocks()->block("b3").value("content").toString();
+        QVERIFY(!content.isEmpty());
+        const QVariantMap anchor{
+            {"blockId", "b3"}, {"taskId", "a"},         {"revision", QString::number(model->revision())},
+            {"start", 0},      {"end", content.size()}, {"quote", content}};
+        const auto propose = [&](ReviewController *review, const QString &replacement, QString &id) {
+            QVERIFY(review->startAgentBridge());
+            QVERIFY(review->queueNote(anchor, "Edit this passage"));
+            const auto endpoint = review->agentEndpoint();
+            QProcess poll;
+            poll.start(QStringLiteral(FOLUMA_CLI), {"poll", endpoint});
+            QTRY_VERIFY(review->agentReady());
+            QVERIFY(review->sendMessage());
+            QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+            QCOMPARE(poll.exitCode(), 0);
+            const auto request = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+            const QJsonArray changes{QJsonObject{{"blockId", "b3"}, {"markdown", replacement}}};
+            QProcess reply;
+            reply.start(QStringLiteral(FOLUMA_CLI), {"reply", endpoint});
+            QVERIFY(reply.waitForStarted());
+            reply.write(
+                QJsonDocument(QJsonObject{{"requestId", request.value("requestId")}, {"edits", changes}}).toJson());
+            reply.closeWriteChannel();
+            QTRY_COMPARE(reply.state(), QProcess::NotRunning);
+            QCOMPARE(reply.exitCode(), 0);
+            id = review->messages().last().toMap().value("id").toString();
+            QCOMPARE(review->proposal(id).value("status").toString(), "pending");
+        };
+        QString firstId, secondId;
+        propose(first, "Accepted version.", firstId);
+        propose(second, "Older alternative.", secondId);
+        QVERIFY(!firstId.isEmpty());
+        QVERIFY(!secondId.isEmpty());
+        QCOMPARE(model->source().toUtf8(), markdown);
+        ui.host.selectAgentSession(0);
+        QVERIFY(first->accept(firstId, ""));
+        QCOMPARE(second->proposal(secondId).value("status").toString(), "stale");
+        QVERIFY(!second->accept(secondId, ""));
+        QVERIFY(model->source().contains("Accepted version."));
+        QVERIFY(!model->source().contains("Older alternative."));
+        QFile file(ui.file.fileName());
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QCOMPARE(file.readAll(), markdown);
+    }
+
     void agentBatchAndInlineReply()
     {
         DesktopUi ui;
