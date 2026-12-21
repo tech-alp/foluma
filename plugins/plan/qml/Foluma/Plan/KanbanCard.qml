@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
 import QtQuick.Shapes
+import Foluma.Text as Rich
 
 // A compact card: done checkbox, title and a delete button that appears on hover.
 // The drag handle and status box stay in the tab order for keyboard users and
@@ -12,6 +13,7 @@ SK.Frame {
     id: root
     required property string taskId
     required property string title
+    property string description: ""
     required property string status
     required property KanbanDragLayer dragLayer
     property bool replica: false
@@ -21,6 +23,42 @@ SK.Frame {
     readonly property bool editable: !replica && dragLayer.editable
     property bool restoringDropFocus: false
     readonly property bool keyboard: (dragHandle.activeFocus && !restoringDropFocus) || statusCombo.activeFocus || statusCombo.popup.visible
+
+    property bool editingTitle: false
+    property var titleRevision
+
+    onEditableChanged: if (!editable) {
+        singleClick.stop();
+        editingTitle = false;
+    }
+    onBeingDraggedChanged: if (beingDragged)
+        singleClick.stop()
+
+    Timer {
+        id: singleClick
+        interval: Qt.application.styleHints.mouseDoubleClickInterval
+        onTriggered: if (!root.dragLayer.dragging && !root.editingTitle)
+            root.selected()
+    }
+
+    function startTitleEdit(): void {
+        singleClick.stop();
+        if (!editable || dragLayer.dragging)
+            return;
+        titleRevision = dragLayer.sourceModel.revision;
+        const body = description.replace(/\r\n/g, "\n");
+        titleEditor.text = body.length ? title + "\n" + body : title;
+        editorArea.initialContentHeight = titleEditor.contentHeight;
+        editorArea.contentY = 0;
+        editingTitle = true;
+        titleEditor.forceActiveFocus();
+        titleEditor.select(0, title.length);
+    }
+
+    function finishTitleEdit(): void {
+        editingTitle = false;
+        titleButton.forceActiveFocus(Qt.OtherFocusReason);
+    }
 
     signal selected
     signal statusRequested(string value)
@@ -49,11 +87,19 @@ SK.Frame {
     }
     KanbanCardDrag {
         id: cardDrag
-        enabled: root.editable && dragHandle.enabled
+        enabled: root.editable && dragHandle.enabled && !root.editingTitle
         card: root
         focusItem: dragHandle
         dragLayer: root.dragLayer
         taskId: root.taskId
+    }
+
+    Rich.MarkdownRenderer {
+        id: cardMarkdown
+        source: root.description.trim().length ? root.description : ""
+        compact: true
+        codeBackground: root.palette.alternateBase
+        linkColor: root.palette.highlight
     }
 
     contentItem: RowLayout {
@@ -68,21 +114,101 @@ SK.Frame {
             onClicked: root.statusRequested(checked ? "done" : "todo")
         }
         TaskButton {
+            id: titleButton
+            hideTitle: root.editingTitle
+            focusPolicy: Qt.TabFocus
             objectName: root.replica ? "dragGhostTitle" : "kanban-title-" + root.taskId
             dragReplica: root.replica
             Layout.fillWidth: true
             Layout.leftMargin: 4
             text: root.title
+            detailHtml: cardMarkdown.source.length ? cardMarkdown.html : ""
             background: null
             leftPadding: 0
             rightPadding: 0
             topPadding: 4
             bottomPadding: 4
-            Layout.preferredHeight: Math.max(30, contentItem.implicitHeight + topPadding + bottomPadding)
+            Layout.preferredHeight: Math.max(30, contentItem.implicitHeight + topPadding + bottomPadding, root.editingTitle ? editorArea.height + topPadding + bottomPadding : 0)
             opacity: root.done ? 0.55 : 1
             palette.text: root.palette.text
-            onClicked: root.selected()
+            onClicked: {
+                if (!root.editable)
+                    root.selected();
+                else
+                    singleClick.restart();
+            }
+            onDoubleClicked: root.startTitleEdit()
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_F2 && root.editable) {
+                    event.accepted = true;
+                    root.startTitleEdit();
+                }
+            }
             Accessible.name: root.title
+            Flickable {
+                id: editorArea
+                parent: titleButton.titleLabel
+                property real initialContentHeight: 0
+                readonly property real previewHeight: titleButton.titleLabel.height + (titleButton.detailLabel.visible ? titleButton.detailLabel.height : 0)
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    top: parent.top
+                }
+                height: previewHeight + (root.editingTitle ? Math.max(0, titleEditor.contentHeight - initialContentHeight) : 0)
+                contentHeight: titleEditor.height
+                contentWidth: width
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                visible: root.editingTitle
+                TextEdit {
+                    id: titleEditor
+                    width: editorArea.width
+                    height: Math.max(editorArea.height, contentHeight)
+                    onCursorRectangleChanged: {
+                        if (!activeFocus)
+                            return;
+                        if (cursorRectangle.y < editorArea.contentY)
+                            editorArea.contentY = cursorRectangle.y;
+                        else if ((cursorRectangle.y + cursorRectangle.height) > editorArea.contentY + editorArea.height)
+                            editorArea.contentY = (cursorRectangle.y + cursorRectangle.height) - editorArea.height;
+                    }
+                    objectName: "kanban-title-editor-" + root.taskId
+                    visible: root.editingTitle
+                    font: titleButton.titleLabel.font
+                    color: root.palette.text
+                    selectionColor: root.palette.highlight
+                    selectedTextColor: root.palette.highlightedText
+                    horizontalAlignment: titleButton.titleLabel.horizontalAlignment
+                    verticalAlignment: TextEdit.AlignTop
+                    wrapMode: titleButton.titleLabel.wrapMode
+                    textFormat: TextEdit.PlainText
+                    selectByMouse: true
+                    Accessible.name: qsTr("Görev başlığı ve Markdown açıklaması")
+                    Accessible.description: qsTr("Shift+Enter: yeni satır. Enter: kaydet. Escape: iptal et.")
+                    onActiveFocusChanged: if (!activeFocus && root.editingTitle)
+                        root.editingTitle = false
+                    Keys.onEscapePressed: root.finishTitleEdit()
+                    Keys.onPressed: event => {
+                        if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !inputMethodComposing) {
+                            event.accepted = true;
+                            if (event.modifiers & Qt.ShiftModifier) {
+                                if (selectionStart !== selectionEnd)
+                                    remove(selectionStart, selectionEnd);
+                                insert(cursorPosition, "\n");
+                                return;
+                            }
+                            const lineBreak = text.indexOf("\n");
+                            const title = (lineBreak < 0 ? text : text.slice(0, lineBreak)).trim();
+                            if (!root.editable || !title.length)
+                                return;
+                            const body = lineBreak < 0 ? "" : text.slice(lineBreak + 1);
+                            if (root.dragLayer.sourceModel.editKanbanTask(root.taskId, title, body, root.titleRevision))
+                                root.finishTitleEdit();
+                        }
+                    }
+                }
+            }
         }
         SK.Button {
             objectName: "kanban-delete-" + root.taskId

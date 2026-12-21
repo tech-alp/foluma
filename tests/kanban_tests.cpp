@@ -145,6 +145,100 @@ class KanbanTests : public QObject
         return source;
     }
 private slots:
+    void doubleClickEditsTitleInPlaceAndReadOnlyBlocksEditing()
+    {
+        Board ui;
+        QVERIFY2(ui.root, qPrintable(ui.warnings.join("\n")));
+        const auto before = ui.model.source();
+        const auto original = ui.model.task("a");
+        const auto doubleClick = [&] {
+            const auto point = ui.center("kanban-title-a");
+            QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, point);
+            QTest::mouseDClick(&ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        };
+        const auto editor = [&] { return ui.item("kanban-title-editor-a"); };
+        QTRY_VERIFY(ui.item("kanban-title-a"));
+        auto *card = ui.item("kanban-card-a");
+        QVERIFY(card);
+        const auto originalBounds = card->mapRectToScene(card->boundingRect());
+        doubleClick();
+        QTRY_VERIFY(editor() && editor()->hasActiveFocus());
+        QCOMPARE(card->mapRectToScene(card->boundingRect()), originalBounds);
+        const auto *label = ui.item("kanban-title-a")->property("titleLabel").value<QQuickItem *>();
+        QVERIFY(label);
+        QCOMPARE(editor()->mapToScene(QPointF{}), label->mapToScene(QPointF{}));
+        QCOMPARE(editor()->width(), label->width());
+        QVERIFY(!editor()->property("background").isValid());
+        QVERIFY(editor()->property("text").toString().startsWith(original["title"].toString() + u'\n'));
+        editor()->setProperty("text", "Cancelled");
+        QTest::keyClick(&ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!editor()->isVisible());
+        QCOMPARE(ui.model.source(), before);
+        doubleClick();
+        QTRY_VERIFY(editor()->hasActiveFocus());
+        editor()->setProperty("text", QStringLiteral("Başlık güncellendi\n") + original["description"].toString());
+        QTest::keyClick(&ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.model.task("a")["title"].toString(), QStringLiteral("Başlık güncellendi"));
+        auto expected = original;
+        expected["title"] = QStringLiteral("Başlık güncellendi");
+        QCOMPARE(ui.model.task("a"), expected);
+        auto expectedSource = before;
+        expectedSource.replace("## " + original["title"].toString() + '\n', QStringLiteral("## Başlık güncellendi\n"));
+        QCOMPARE(ui.model.source(), expectedSource);
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.source(), before);
+        QVERIFY(!ui.model.canUndo());
+        QTRY_VERIFY(ui.item("kanban-title-a"));
+        auto *board = ui.item("kanbanDrag")->parentItem();
+        QVERIFY(board->setProperty("readOnly", true));
+        doubleClick();
+        QTRY_VERIFY(!editor() || !editor()->isVisible());
+        QCOMPARE(ui.model.source(), before);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void inlineMarkdownKeepsTaskIdentityAndCommitsOnce()
+    {
+        Board ui;
+        QVERIFY2(ui.root, qPrintable(ui.warnings.join("\\n")));
+        const auto before = ui.model.source();
+        const auto original = ui.model.task("a");
+        QTRY_VERIFY(ui.item("kanban-title-a"));
+        const auto point = ui.center("kanban-title-a");
+        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        QTest::mouseDClick(&ui.window, Qt::LeftButton, Qt::NoModifier, point);
+        const auto editor = [&] { return ui.item("kanban-title-editor-a"); };
+        QTRY_VERIFY(editor() && editor()->hasActiveFocus());
+        auto *card = ui.item("kanban-card-a");
+        QVERIFY(card);
+        const auto beforeTyping = card->height();
+        auto content = editor()->property("text").toString();
+        QTest::keyClick(&ui.window, Qt::Key_End);
+        editor()->setProperty("cursorPosition", content.size());
+        QTest::keyClick(&ui.window, Qt::Key_Enter, Qt::ShiftModifier);
+        QTRY_VERIFY(card->height() > beforeTyping);
+        editor()->setProperty("text", QStringLiteral("Yeni başlık"));
+        editor()->setProperty("cursorPosition", editor()->property("text").toString().size());
+        QTest::keyClick(&ui.window, Qt::Key_Return, Qt::ShiftModifier);
+        QVERIFY(editor()->hasActiveFocus());
+        QCOMPARE(editor()->property("text").toString(), QStringLiteral("Yeni başlık\n"));
+        QCOMPARE(ui.model.source(), before);
+        editor()->setProperty("text", QStringLiteral("Yeni başlık\n    kod\n\n**Kalın**\n\n- [ ] Kontrol et"));
+        QTest::keyClick(&ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!editor()->isVisible());
+        auto expected = original;
+        expected["title"] = QStringLiteral("Yeni başlık");
+        expected["description"] = QStringLiteral("    kod\n\n**Kalın**\n\n- [ ] Kontrol et\n");
+        QCOMPARE(ui.model.task("a"), expected);
+        QTRY_VERIFY(ui.item("kanban-description-a"));
+        const auto rendered = ui.item("kanban-description-a")->property("text").toString();
+        QVERIFY(rendered.contains("<pre>"));
+        QVERIFY(rendered.contains("<strong>Kalın</strong>"));
+        QVERIFY(rendered.contains(QStringLiteral("☐")));
+        QVERIFY(ui.model.undo());
+        QCOMPARE(ui.model.source(), before);
+        QVERIFY(!ui.model.canUndo());
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\\n")));
+    }
     void previewKeepsCardSizeAndCancellationRestoresFocus()
     {
         Board ui;

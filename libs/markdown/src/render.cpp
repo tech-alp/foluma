@@ -78,6 +78,10 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth)
         children();
         result.html += close;
     };
+    if (std::string_view(cmark_node_get_type_string(node)) == "tasklist") {
+        pair(cmark_gfm_extensions_get_tasklist_item_checked(node) ? "<li>☑ " : "<li>☐ ", "</li>");
+        return;
+    }
     switch (cmark_node_get_type(node)) {
     case CMARK_NODE_DOCUMENT:
         children();
@@ -177,7 +181,7 @@ RenderedMarkdown renderMarkdown(std::string_view source)
         result.html = "<p>Markdown preview exceeds 2 MiB.</p>";
         return result;
     }
-    const auto ast = parseMarkdownAst(source);
+    const auto ast = parseMarkdownAst(source, true);
     if (ast) {
         if (auto block = cmark_node_first_child(ast.get()); block && !cmark_node_next(block)) {
             if (std::string_view(cmark_node_get_type_string(block)) == "table") {

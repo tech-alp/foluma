@@ -181,6 +181,7 @@ Item {
             anchors.fill: parent
             taskId: moveController.taskId
             title: moveController.title
+            description: root.gestureTaskId.length ? root.sourceModel.task(root.gestureTaskId).description || "" : ""
             status: root.previewStatus
             dragLayer: root
             replica: true
