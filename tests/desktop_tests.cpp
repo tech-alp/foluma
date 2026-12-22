@@ -1928,6 +1928,16 @@ private slots:
         ui.hover(ui.editor("İkinci iş"));
         QTRY_VERIFY(ui.shown("blockGrip_b6"));
         ui.drag(ui.item("blockGrip_b6"), ui.editor("İlk iş")->mapToScene(QPointF(20, 2)).toPoint());
+        // The section moves as it looks: same width, under the pointer, with its description.
+        const auto *ghost = ui.item("blockGhost");
+        QVERIFY(ghost->isVisible());
+        QVERIFY(!ui.item("documentScroll")->property("hasRange").toBool());
+        QVERIFY(ui.editor("Kontrol")->property("selectedText").toString().isEmpty());
+        QTRY_VERIFY(qAbs(ghost->width() - ui.item("blockEditor_b6")->parentItem()->width()) < 1);
+        QTRY_VERIFY(ghost->height() > ui.item("block_b6")->height() + 20);
+        QCOMPARE(ui.item("block_b6")->opacity(), 0.4);
+        QCOMPARE(ui.item("block_b7")->opacity(), 0.4);
+        QCOMPARE(ui.item("block_b8")->opacity(), 1.0);
         QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier,
                             ui.editor("İlk iş")->mapToScene(QPointF(20, 2)).toPoint());
         QTRY_COMPARE(model->idAt(0), "b");

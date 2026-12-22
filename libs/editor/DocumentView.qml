@@ -174,7 +174,10 @@ ListView {
     property string dragBlockId
     property int dropIndex: -1
     property point dragPoint
-    property string dragTitle
+    // Where the block was grabbed, from its own corner, and the rows that move: a task takes its section.
+    property point dragGrab
+    property int dragRow: -1
+    property int dragCount: 0
     property double dragRevision
     // Text selection across blocks: rows rangeStart..rangeEnd, from rendered position rangeFrom in the
     // first row to rangeTo in the last (-1 = to the end). Selection inside one block stays in its editor.
@@ -626,11 +629,21 @@ ListView {
     function beginDrag(id: string, scenePoint: point): void {
         if (!blocks.editable)
             return;
+        // A fast drag on the grip can start selecting text before the grip takes it over.
+        clearRange();
         const data = blocks.block(id);
         dragRevision = session.revision;
-        dragTitle = data.content.split("\n")[0];
+        const row = blocks.indexOf(id);
+        const shown = itemAtIndex(row).shownItem;
+        const at = shown.mapFromItem(null, scenePoint.x, scenePoint.y);
+        dragGrab = Qt.point(at.x, at.y);
+        let end = row + 1;
+        while (data.blockType === "task" && end < count && blocks.block(blocks.idAt(end)).taskId === data.taskId)
+            ++end;
+        dragRow = row;
+        dragCount = end - row;
         dragBlockId = id;
-        dropIndex = blocks.indexOf(id);
+        dropIndex = row;
         dragTo(scenePoint);
     }
     function dragTo(scenePoint: point): void {
@@ -792,25 +805,23 @@ ListView {
         y: before ? before.y - view.spacing / 2 - 1 : after ? after.y + after.height + view.spacing / 2 - 1 : 0
         z: 10
     }
-    Rectangle {
+    // The dragged block itself, as it looks on the page, under the pointer where it was grabbed.
+    Column {
+        objectName: "blockGhost"
         z: 11
         parent: view
         visible: !!view.dragBlockId
-        x: Math.min(view.width - width - 6, Math.max(6, view.dragPoint.x + 14))
-        y: Math.min(view.height - height - 6, Math.max(6, view.dragPoint.y - height / 2))
-        width: Math.min(280, ghost.implicitWidth + 24)
-        height: 34
-        radius: 8
-        color: view.highlightColor
-        border.color: view.accent
-        Text {
-            id: ghost
-            anchors.fill: parent
-            anchors.margins: 8
-            verticalAlignment: Text.AlignVCenter
-            text: view.dragTitle
-            color: view.foreground
-            elide: Text.ElideRight
+        x: view.dragPoint.x - view.dragGrab.x
+        y: view.dragPoint.y - view.dragGrab.y
+        spacing: view.spacing + 8
+        Repeater {
+            model: view.dragBlockId ? view.dragCount : 0
+            delegate: ShaderEffectSource {
+                required property int index
+                sourceItem: view.itemAtIndex(view.dragRow + index)?.shownItem ?? null
+                width: sourceItem?.width ?? 0
+                height: sourceItem?.height ?? 0
+            }
         }
     }
     DropArea {

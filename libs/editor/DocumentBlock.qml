@@ -19,6 +19,8 @@ BlockSweep {
     required property string imageAlign
     readonly property DocumentView view: documentView
     readonly property bool hovered: pointer.hovered
+    // What the block shows, without its gutter.
+    readonly property Item shownItem: body
     readonly property bool editing: !!body.item && !!body.item.editor && body.item.editor.activeFocus
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
     readonly property bool showGutter: view.blocks.editable && (hovered || gutterFocused || view.dragBlockId === blockId)
@@ -139,7 +141,7 @@ BlockSweep {
     }
     width: view.blockWidth
     height: Math.max(body.height, 28) + 8 + (draft.active ? draft.height : 0)
-    opacity: view.dragBlockId === blockId ? 0.4 : 1
+    opacity: view.dragBlockId && index >= view.dragRow && index < view.dragRow + view.dragCount ? 0.4 : 1
 
     // Covers the gutter too, so the pointer can travel from the text to the icons.
     HoverHandler {
