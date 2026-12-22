@@ -87,7 +87,7 @@ State PlanPlugin::decode(const Input &input) const
 std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
 {
     const auto &p = plan(state);
-    if (edits.size() == 1 && edits.front().operation == "placeKanbanTask") {
+    if (edits.size() == 1 && edits.front().operation == "placeTask") {
         const auto &edit = edits.front();
         const auto *placement = std::get_if<std::string>(&edit.value);
         if (!placement || edit.documentId != state.documentId) {

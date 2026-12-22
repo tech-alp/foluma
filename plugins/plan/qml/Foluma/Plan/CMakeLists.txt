@@ -25,43 +25,24 @@ qt_add_qml_module(
     ${qanava_sources}
     ../../../quick/plan_model.hpp
     ../../../quick/plan_model.cpp
-    ../../../quick/kanban_move.hpp
-    ../../../quick/kanban_move.cpp
     QML_FILES
     ${qanava_qml}
-    PlanView.qml
     PlanDocumentView.qml
     PlanViewBlock.qml
-    KanbanBlock.qml
     PlanMapBlock.qml
     PlanTaskBlock.qml
     FocusView.qml
-    KanbanView.qml
-    KanbanColumn.qml
-    KanbanCard.qml
-    KanbanCardDrag.qml
-    KanbanToolbar.qml
-    KanbanTaskList.qml
-    KanbanEmbeddedTaskList.qml
-    KanbanInsertionMarker.qml
     PlanMapPalette.qml
     PlanMapIcon.qml
     PlanMapRelation.qml
     PlanMapButton.qml
     PlanMapCheckBox.qml
-    PlanMapNavigation.qml
     PlanMapCard.qml
     PlanMapEdges.qml
     PlanMapViewport.qml
     PlanMapDetails.qml
     PlanMapView.qml
-    TaskButton.qml
-    KanbanDragLayer.qml
-    KanbanDragHandle.qml
-    KanbanDropTarget.qml
-    RESOURCES
-    icons/kanban-add.svg
-    icons/kanban-settings.svg)
+    TaskButton.qml)
 target_include_directories(foluma_plan_quick PUBLIC ../../../quick)
 target_link_libraries(
     foluma_plan_quick

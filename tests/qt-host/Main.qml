@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import Foluma.Desktop
-import Foluma.Plan
+import Foluma.PlanTabs
 
 ApplicationWindow {
     id: window

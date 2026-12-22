@@ -14,9 +14,11 @@ Foluma v0.1 kaynak hedefleriyle tüketilir. Host aynı Cforgo/vcpkg manifest ç�
 | `Foluma::Plan` / `foluma_plan` | v1 şema/domain doğrulaması, Plan komutları | Gerektirmez |
 | `foluma_plan_quick` | PlanListModel, `Foluma.Plan` QML modülü | Qml/Quick |
 | `foluma_plan_quickplugin` | Statik QML plugin kaydı | Qml/Quick |
+| `foluma_kanban_quick` / `foluma_kanban_quickplugin` | `Foluma.Kanban` görünüm eklentisi; plan modelini kullanır, plan onu bilmez | Qml/Quick |
+| `foluma_plan_tabs` / `foluma_plan_tabsplugin` | Sekmeli `PlanView`, `Foluma.PlanTabs` QML modülü | Qml/Quick |
 | `foluma_local_store` | Örnek host'un yerel dosya adaptörü | Core |
 
-Host CMake dosyasında C++23 seçin, gerekirse `BUILD_TESTING=OFF` ve `FOLUMA_BUILD_QUICK=ON` değerlerini `add_subdirectory(path/to/fomula)` öncesinde ayarlayın. Headless kullanımda Quick kapalı kalır. Qt Quick tüketicisi `foluma_plan_quick` ve statik plugin hedefini linklemelidir. Kaynak içi `add_subdirectory` kullanımında örnek host da oluşturulur; örneği ayrı kapatan bir seçenek henüz yoktur. Host'un manifesti Foluma'nın bağımlılıklarını da içermelidir; alt projenin manifesti host manifestini otomatik birleştirmez.
+Host CMake dosyasında C++23 seçin, gerekirse `BUILD_TESTING=OFF` ve `FOLUMA_BUILD_QUICK=ON` değerlerini `add_subdirectory(path/to/fomula)` öncesinde ayarlayın. Headless kullanımda Quick kapalı kalır. `PlanView` tüketicisi `foluma_plan_tabs` ve `foluma_plan_tabsplugin` hedeflerini linklemelidir. Kaynak içi `add_subdirectory` kullanımında örnek host da oluşturulur; örneği ayrı kapatan bir seçenek henüz yoktur. Host'un manifesti Foluma'nın bağımlılıklarını da içermelidir; alt projenin manifesti host manifestini otomatik birleştirmez.
 
 ## Oturum
 
@@ -52,10 +54,10 @@ Core dosya, ağ, Qt veya AI sağlayıcısı bilmez. `Codec` soyutlaması parse/a
 auto model = std::make_unique<foluma::quick::PlanListModel>(session);
 QQmlApplicationEngine engine;
 engine.setInitialProperties({{"sourceModel", QVariant::fromValue(model.get())}});
-engine.loadFromModule("Foluma.Plan", "PlanView");
+engine.loadFromModule("Foluma.PlanTabs", "PlanView");
 ```
 
-`PlanView` bir Item/ColumnLayout'tur; host onu kendi penceresine/layout'una yerleştirir. Örnek C++ yalnız modül oluşturma sınırını gösterir. Model, engine ve bağlı QML nesneleri var olduğu sürece yaşamalıdır; yukarıdaki değişken sırası engine'in modelden önce yok edilmesini sağlar. QML içinde `import Foluma.Plan` ve `PlanView { sourceModel: host.planModel }` kullanılabilir.
+`PlanView` bir Item/ColumnLayout'tur; host onu kendi penceresine/layout'una yerleştirir. Örnek C++ yalnız modül oluşturma sınırını gösterir. Model, engine ve bağlı QML nesneleri var olduğu sürece yaşamalıdır; yukarıdaki değişken sırası engine'in modelden önce yok edilmesini sağlar. QML içinde `import Foluma.PlanTabs` ve `PlanView { sourceModel: host.planModel }` kullanılabilir.
 
 Aynı `shared_ptr<Session>` ile birden fazla model/view oluşturulabilir. Rollerin adları `taskId`, `title`, `description`, `status`, `note`, `reviewed`'dır. `todo`, `doing`, `done` proxy'leri kaynak sırasını korur. Model `errorOccurred` sinyalini host'a iletin. `source`, `diagnostic`, `dirty`, `revision`, `canUndo`, `canRedo` ve `hasDrafts` UI durumunu taşır.
 
@@ -74,6 +76,26 @@ Session ve modeller tek iş parçacığı içindir. `subscribe()` gözlemcilerin
 5. Atomik yazma başarılı olduğunda `session->markSaved(snapshot)` çağırın. Başarısız kayıtta çağırmayın. Kayıt sürerken oluşan daha yeni editler böylece dirty kalır.
 
 `libs/local-store/local_store.*` bunun SHA256 + QSaveFile örneğidir. Direct-write fallback kapalıdır; aynı içerik tekrar yazılmaz. Boş token yeni dosya oluşturma anlamındadır, mevcut dosyayı ezmez. Dış değişiklikte kullanıcı yeniden yükleyerek kendi editlerini bırakmayı veya yeni konuma kaydetmeyi seçer. Kapanış/açılış/yeniden yükleme için Save/Discard/Cancel akışını host yönetir. History ve revision disk formatına yazılmaz.
+
+## Belge görünümü ve görünüm eklentileri
+
+`PlanDocumentView`, belgeyi bloklar halinde gösterir. Gömülü görünümleri host listeler; her görünüm `PlanViewBlock` türünden bir nesnedir (`type`, `title`, `view`).
+
+```qml
+import Foluma.Plan
+import Foluma.Kanban
+
+PlanDocumentView {
+    id: page
+    sourceModel: host.planModel
+    views: [
+        KanbanBlock { host: page },
+        PlanMapBlock { host: page }
+    ]
+}
+```
+
+`type`, plan biçiminin tanıdığı bir tür olmalıdır (`PlanPlugin::viewBlocks`). Listelenmeyen görünümün bloğu metin olarak kalır; belge yine açılır ve düzenlenir.
 
 ## Sunum ve tema sınırı
 

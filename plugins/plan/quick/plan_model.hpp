@@ -85,11 +85,11 @@ public:
     int taskCount() const { return rowCount(); }
     int completedTaskCount() const { return done_.rowCount(); }
     Q_INVOKABLE bool addTask(const QString &title, const QString &status, qulonglong expected);
-    bool placeKanbanTask(const QString &id, const QString &status, const QString &beforeId, qulonglong expected);
+    bool placeTask(const QString &id, const QString &status, const QString &beforeId, qulonglong expected);
     Q_INVOKABLE bool setStatus(const QString &id, const QString &, qulonglong expected);
     Q_INVOKABLE bool removeTask(const QString &id, qulonglong expected);
-    Q_INVOKABLE QString kanbanTaskDraft(const QString &id) const;
-    Q_INVOKABLE bool commitKanbanTaskDraft(const QString &id, const QString &draft, qulonglong expected);
+    Q_INVOKABLE QString taskText(const QString &id) const;
+    Q_INVOKABLE bool commitTaskText(const QString &id, const QString &draft, qulonglong expected);
     Q_INVOKABLE bool moveTask(const QString &id, const QString &neighbour, qulonglong expected);
     Q_INVOKABLE bool setDescription(const QString &id, QString description, qulonglong expected);
     Q_INVOKABLE bool setReviewed(const QString &id, bool, qulonglong expected);

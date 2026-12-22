@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import Foluma.Text as Rich
 import Foluma.Editor as Editor
+import Foluma.Kanban as Kanban
 import Foluma.Plan as Plan
 import Qavsi.Material3.Theme
 import Qt.labs.StyleKit as SK
@@ -530,7 +531,7 @@ Item {
         headingFont: doc.theme.headlineSmall
         subheadingFont: doc.theme.titleMedium
         views: [
-            Plan.KanbanBlock {
+            Kanban.KanbanBlock {
                 host: page
                 actionSpacing: doc.theme.spacingUnit
                 columnSurface: doc.theme.surfaceContainerLow

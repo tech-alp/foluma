@@ -247,11 +247,10 @@ bool PlanListModel::addTask(const QString &title, const QString &status, qulongl
         {{session_->state().documentId, id, "addTask:" + status.toStdString(), title.simplified().toStdString()}},
         expected);
 }
-bool PlanListModel::placeKanbanTask(const QString &id, const QString &status, const QString &beforeId,
-                                    qulonglong expected)
+bool PlanListModel::placeTask(const QString &id, const QString &status, const QString &beforeId, qulonglong expected)
 {
     return submit(
-        {{session_->state().documentId, id.toStdString(), "placeKanbanTask", (status + u':' + beforeId).toStdString()}},
+        {{session_->state().documentId, id.toStdString(), "placeTask", (status + u':' + beforeId).toStdString()}},
         expected);
 }
 bool PlanListModel::setStatus(const QString &id, const QString &value, qulonglong expected)
@@ -276,7 +275,7 @@ TaskBody separateTaskBody(QString body)
 }
 } // namespace
 
-QString PlanListModel::kanbanTaskDraft(const QString &id) const
+QString PlanListModel::taskText(const QString &id) const
 {
     const auto current = task(id);
     const auto title = current["title"].toString();
@@ -284,7 +283,7 @@ QString PlanListModel::kanbanTaskDraft(const QString &id) const
     return body.content.isEmpty() ? title : title + u'\n' + body.content;
 }
 
-bool PlanListModel::commitKanbanTaskDraft(const QString &id, const QString &draft, qulonglong expected)
+bool PlanListModel::commitTaskText(const QString &id, const QString &draft, qulonglong expected)
 {
     const auto current = task(id);
     if (expected != session_->revision() || current.empty()) {

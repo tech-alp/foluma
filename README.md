@@ -35,7 +35,9 @@ QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’i
 - `apps/desktop`: Qavsi Material 3 masaüstü uygulaması ve isteğe bağlı QWindowKit; QML ve denetleyiciler `apps/desktop/ui` altında.
 - `libs/local-store`: Qt tabanlı yerel dosya açma ve kaydetme.
 - `libs/editor`: Plandan bağımsız belge oturumu ve blok düzenleyici (`Foluma.Editor`).
-- `plugins/plan`: Plan modeli ile yeniden kullanılabilir Qt Quick görünümleri.
+- `plugins/plan`: Plan biçimi, modeli ve belge görünümü; görev verisinin tek sahibi.
+- `plugins/kanban`: Plan modelini kullanan Kanban görünümü (`Foluma.Kanban`).
+- `plugins/plan-tabs`: Gömen uygulamalar için sekmeli `PlanView` (`Foluma.PlanTabs`).
 - `libs/core`, `libs/markdown`: Qt’siz belge işlemleri.
 - `libs/agent-bridge`, `tools/foluma`: yerel ajan bağlantısı ve bağımsız CLI.
 - `tests/qt-host`: eski sade görüntüleyicinin entegrasyon testinde kullanılan ekranları; ikinci bir uygulama değil.

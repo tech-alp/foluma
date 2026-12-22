@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
+import Foluma.Plan
 
 Control {
     id: root

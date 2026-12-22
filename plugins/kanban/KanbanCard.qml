@@ -5,6 +5,7 @@ import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
 import QtQuick.Shapes
 import Foluma.Text as Rich
+import Foluma.Plan
 
 // A compact card: done checkbox, title and a delete button that appears on hover.
 // The drag handle and status box stay in the tab order for keyboard users and
@@ -45,7 +46,7 @@ SK.Frame {
         if (!editable || dragLayer.dragging)
             return;
         titleRevision = dragLayer.sourceModel.revision;
-        titleEditor.text = dragLayer.sourceModel.kanbanTaskDraft(taskId);
+        titleEditor.text = dragLayer.sourceModel.taskText(taskId);
         editorArea.initialContentHeight = titleEditor.contentHeight;
         editorArea.contentY = 0;
         editingTitle = true;
@@ -195,7 +196,7 @@ SK.Frame {
                                 insert(cursorPosition, "\n");
                                 return;
                             }
-                            if (root.editable && root.dragLayer.sourceModel.commitKanbanTaskDraft(root.taskId, text, root.titleRevision))
+                            if (root.editable && root.dragLayer.sourceModel.commitTaskText(root.taskId, text, root.titleRevision))
                                 root.finishTitleEdit();
                         }
                     }

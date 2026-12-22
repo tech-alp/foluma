@@ -114,8 +114,8 @@ bool KanbanMove::finishImpl(int token, const QString &status, const QString &bef
         pending_ = false;
         captured_ = nullptr;
         QPointer<KanbanMove> alive(this);
-        const bool applied = usePlacement ? model->placeKanbanTask(id, status, beforeId, revision)
-                                          : model->setStatus(id, status, revision);
+        const bool applied =
+            usePlacement ? model->placeTask(id, status, beforeId, revision) : model->setStatus(id, status, revision);
         if (!alive || token != token_) {
             return;
         }

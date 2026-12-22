@@ -11,7 +11,7 @@
 #include <QtTest>
 #include <plan_model.hpp>
 #ifndef FOLUMA_UI_MODULE
-#define FOLUMA_UI_MODULE "Foluma.Plan"
+#define FOLUMA_UI_MODULE "Foluma.PlanTabs"
 #endif
 using namespace foluma;
 using namespace foluma::quick;

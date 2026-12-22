@@ -31,6 +31,8 @@ qt_add_qml_module(
     TARGET
     foluma_editor_quick
     TARGET
+    foluma_kanban_quick
+    TARGET
     foluma_plan_quick
     ${desktop_import_path}
     SOURCES
@@ -42,7 +44,15 @@ qt_add_qml_module(
     QML_FILES
     ${desktop_qml_files})
 target_include_directories(foluma_desktop_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(foluma_desktop_ui PUBLIC foluma_plan_quick foluma_local_store Qt6::QuickControls2 PRIVATE foluma_agent_bridge)
+target_link_libraries(
+    foluma_desktop_ui
+    PUBLIC
+        foluma_plan_quick
+        foluma_kanban_quick
+        foluma_kanban_quickplugin
+        foluma_local_store
+        Qt6::QuickControls2
+    PRIVATE foluma_agent_bridge)
 
 if(FOLUMA_BUILD_DESKTOP)
     target_link_libraries(foluma_desktop_ui PUBLIC QavsiMaterial3::Style QavsiIcons::Material)

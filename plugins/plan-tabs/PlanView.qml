@@ -2,6 +2,8 @@ import QtQuick
 import Foluma.Text as Rich
 import QtQuick.Controls
 import QtQuick.Layouts
+import Foluma.Kanban
+import Foluma.Plan
 
 ColumnLayout {
     id: root
