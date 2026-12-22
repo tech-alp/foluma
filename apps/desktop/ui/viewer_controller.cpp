@@ -309,6 +309,19 @@ QVariantList ViewerController::openPlans() const
     }
     return entries;
 }
+QVariantList ViewerController::planActivity() const
+{
+    QVariantList entries;
+    for (const auto &plan : plans_) {
+        auto pending = plan->primaryReview.pendingProposals();
+        for (const auto &review : plan->additionalReviews) {
+            pending += review->pendingProposals();
+        }
+        entries.append(QVariantMap{
+            {"tasks", plan->model->taskCount()}, {"done", plan->model->completedTaskCount()}, {"pending", pending}});
+    }
+    return entries;
+}
 bool ViewerController::selectPlan(int index)
 {
     if (index < 0 || static_cast<std::size_t>(index) >= plans_.size()) {

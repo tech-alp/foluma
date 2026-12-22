@@ -16,10 +16,9 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.rightMargin: 12
         spacing: 0
         Item {
-            Layout.preferredWidth: Math.max(header.nativeMacControls ? 96 : 16, header.width - navigationButton.implicitWidth - 13)
+            Layout.preferredWidth: Math.max(header.nativeMacControls ? 96 : 16, header.width - navigationButton.implicitWidth)
         }
         SK.Button {
             id: navigationButton

@@ -9,40 +9,47 @@ import Qavsi.Material3.Theme
 Rectangle {
     id: nav
     required property ViewerController controller
-    required property string fileName
     required property string activeTask
     required property Material3Theme theme
     signal navigate(string taskId)
-    signal agentSessionRequested
     signal planRequested(int index)
     signal openRequested
     signal settingsRequested(Item button)
     color: "transparent"
 
+    // Task rows of the active plan can be folded away; a search always shows its matches.
+    property bool folded: false
+
     component OutlineItem: SK.ItemDelegate {
         id: row
-        property string sectionNumber: ""
-        property string supportingText: ""
-        height: supportingText ? 56 : 40
-        leftPadding: nav.theme.spacingMedium
-        rightPadding: nav.theme.spacingMedium
-        icon.name: sectionNumber ? "" : "material:description"
-        SK.StyleVariation.variations: [supportingText ? "listTwoLine" : "listOneLine"]
-        Accessible.name: supportingText ? text + ", " + supportingText : text
+        property string symbol
+        property color symbolColor: highlighted ? nav.theme.secondaryContainerForeground : nav.theme.surfaceVariantForeground
+        height: 36
+        leftPadding: 12
+        rightPadding: 12
         Accessible.selected: highlighted
         background: Rectangle {
-            radius: height / 2
+            radius: nav.theme.radiusMedium
             color: row.highlighted ? nav.theme.secondaryContainer : row.hovered ? nav.theme.surfaceContainerHigh : nav.theme.transparent
             border.width: row.visualFocus ? 1 : 0
             border.color: nav.theme.primary
         }
-        contentItem: DesktopNavigationRow {
-            theme: nav.theme
-            title: row.text
-            subtitle: row.supportingText
-            symbol: row.icon.name.replace("material:", "")
-            trailing: row.sectionNumber
-            selected: row.highlighted
+        contentItem: RowLayout {
+            spacing: 10
+            DesktopGlyph {
+                symbol: row.symbol
+                size: 18
+                color: row.symbolColor
+            }
+            Text {
+                Layout.fillWidth: true
+                text: row.text
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                // The weight marks the selection too; in the light theme its container is close to the sidebar.
+                font: row.highlighted ? nav.theme.labelLarge : nav.theme.bodyMedium
+                color: row.highlighted ? nav.theme.secondaryContainerForeground : nav.theme.surfaceForeground
+            }
         }
     }
 
@@ -57,25 +64,30 @@ Rectangle {
             outline.contentY = 0;
         }
     }
+    function matches(text: string): bool {
+        return text.toLocaleLowerCase().includes(input.query);
+    }
+    function firstTask(): string {
+        const model = controller.model;
+        for (let i = 0; i < model.taskCount; ++i) {
+            const id = model.idAt(i);
+            if (matches(model.task(id).title))
+                return id;
+        }
+        return "";
+    }
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: nav.theme.spacingMedium
-        anchors.topMargin: 10
+        anchors.leftMargin: 8
         spacing: nav.theme.spacingSmall
-        Text {
-            objectName: "headerBrand"
-            Layout.leftMargin: 1
-            Layout.bottomMargin: 6
-            text: qsTr("Fomula")
-            color: nav.theme.surfaceForeground
-            font: nav.theme.titleLarge
-        }
         SK.TextField {
             id: input
             objectName: "navigationSearch"
             Layout.fillWidth: true
-            SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
+            Layout.preferredHeight: 40
+            SK.StyleVariation.variations: ["searchField"]
             TextFieldSupport.leadingIcon: "material:search"
+            font: nav.theme.bodyMedium
             rightPadding: nav.theme.spacingMedium + (shortcutHint.visible ? shortcutHint.implicitWidth + nav.theme.spacingSmall : 0)
             Text {
                 id: shortcutHint
@@ -89,27 +101,30 @@ Rectangle {
                 visible: input.length === 0 && input.preeditText.length === 0
                 Accessible.ignored: true
             }
-            placeholderText: qsTr("Search plan")
+            placeholderText: qsTr("Search")
             readonly property string query: text.trim().toLocaleLowerCase()
             onTextChanged: outline.contentY = 0
             onAccepted: {
-                for (let i = 0; i < sections.count; ++i) {
-                    const item = sections.itemAt(i);
-                    if (item.visible) {
-                        nav.navigate(item.taskId);
+                const task = nav.firstTask();
+                if (task) {
+                    nav.navigate(task);
+                    return;
+                }
+                for (let i = 0; i < plans.count; ++i) {
+                    const plan = plans.itemAt(i) as PlanBranch;
+                    if (plan.visible) {
+                        plan.open();
                         return;
                     }
                 }
-                if (file.visible)
-                    nav.navigate("");
             }
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: nav.theme.spacingMedium
+            Layout.topMargin: nav.theme.spacingSmall
             SK.Label {
                 Layout.fillWidth: true
-                Layout.leftMargin: 9
+                Layout.leftMargin: 8
                 text: qsTr("Plans")
                 font: nav.theme.labelMedium
                 color: nav.theme.surfaceVariantForeground
@@ -140,128 +155,146 @@ Rectangle {
             Column {
                 id: list
                 width: outline.width
-                spacing: nav.theme.spacingUnit
+                spacing: 2
                 Repeater {
-                    model: nav.controller.openPlans.length > 1 ? nav.controller.openPlans : []
-                    delegate: OutlineItem {
-                        required property int index
-                        required property var modelData
-                        objectName: "openPlan_" + index
-                        width: list.width
-                        text: modelData.heading || modelData.title
-                        supportingText: modelData.folder ? modelData.folder + " / " + modelData.title : modelData.title
-                        Accessible.description: modelData.path
-                        highlighted: nav.controller.activePlan === index
-                        visible: !input.query || (text + " " + supportingText).toLocaleLowerCase().includes(input.query)
-                        onClicked: nav.planRequested(index)
-                    }
-                }
-                OutlineItem {
-                    id: file
-                    objectName: "navigateTop"
-                    width: list.width
-                    text: nav.fileName
-                    Accessible.description: nav.fileName
-                    highlighted: nav.activeTask === ""
-                    visible: nav.controller.openPlans.length <= 1 && (text.toLocaleLowerCase().includes(input.query) || branches.height > 0)
-                    onClicked: nav.navigate("")
-                }
-                RowLayout {
-                    width: list.width
-                    visible: !!nav.controller.path && !input.query
-                    SK.Label {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 9
-                        text: qsTr("Agent sessions")
-                        font: nav.theme.labelMedium
-                        color: nav.theme.surfaceVariantForeground
-                    }
-                    SK.Button {
-                        id: addAgent
-                        objectName: "addAgentSession"
-                        icon.name: "material:add"
-                        Accessible.name: qsTr("New agent session")
-                        display: SK.Button.IconOnly
-                        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-                        contentItem: Material3ButtonContent {
-                            control: addAgent
-                        }
-                        onClicked: {
-                            nav.controller.addAgentSession();
-                            nav.agentSessionRequested();
-                        }
-                    }
-                }
-                Repeater {
-                    model: nav.controller.agentSessions
-                    delegate: OutlineItem {
-                        required property int index
-                        required property string modelData
-                        objectName: "agentSession_" + index
-                        width: list.width
-                        visible: !!nav.controller.path && !input.query
-                        icon.name: "material:chat"
-                        text: modelData
-                        highlighted: nav.controller.activeAgentSession === index
-                        onClicked: {
-                            nav.controller.selectAgentSession(index);
-                            nav.agentSessionRequested();
-                        }
-                    }
-                }
-                Column {
-                    id: branches
-                    topPadding: 4
-                    spacing: 2
-                    x: nav.theme.spacingSmall
-                    width: list.width - x
-                    Repeater {
-                        id: sections
-                        model: nav.controller.model
-                        delegate: OutlineItem {
-                            id: branch
-                            required property int index
-                            required property string title
-                            required property string taskId
-                            objectName: "navigate_" + taskId
-                            width: branches.width
-                            text: title
-                            sectionNumber: String(index + 1).padStart(2, "0")
-                            highlighted: nav.activeTask === taskId
-                            visible: title.toLocaleLowerCase().includes(input.query)
-                            onClicked: nav.navigate(taskId)
-                        }
-                    }
+                    id: plans
+                    model: nav.controller.path ? nav.controller.openPlans : []
+                    delegate: PlanBranch {}
                 }
                 Text {
-                    visible: !!input.query && !nav.controller.openPlans.some(plan => [plan.heading, plan.title, plan.folder].join(" ").toLocaleLowerCase().includes(input.query)) && !nav.controller.model.source.toLocaleLowerCase().includes(input.query)
-                    text: qsTr("No matching sections")
+                    width: list.width
+                    leftPadding: 8
+                    visible: !!input.query && list.implicitHeight <= implicitHeight
+                    text: qsTr("No matches")
                     color: nav.theme.surfaceVariantForeground
                     font: nav.theme.bodyMedium
                 }
             }
         }
-        RowLayout {
+        OutlineItem {
+            objectName: "openSettings"
             Layout.fillWidth: true
-            Layout.leftMargin: 3
-            Layout.topMargin: 8
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Local workspace")
-                color: nav.theme.surfaceVariantForeground
-                font: nav.theme.labelMedium
+            Layout.preferredHeight: 40
+            symbol: "settings"
+            text: qsTr("Settings")
+            onClicked: nav.settingsRequested(this)
+        }
+    }
+    // A plan with, while it is the open one, its tasks below it.
+    component PlanBranch: Column {
+        id: branch
+        required property int index
+        required property var modelData
+        readonly property bool active: nav.controller.activePlan === index
+        readonly property var activity: nav.controller.planActivity[index] ?? ({})
+        readonly property bool open_: active && activity.tasks > 0 && (!nav.folded || !!input.query)
+        // The folder tells two files with the same name apart.
+        readonly property string file: nav.controller.openPlans.some((other, at) => at !== index && other.title === modelData.title) ? modelData.folder + "/" + modelData.title : modelData.title
+        function open(): void {
+            if (active)
+                nav.navigate("");
+            else
+                nav.planRequested(index);
+        }
+        width: list.width
+        spacing: 2
+        visible: !input.query || nav.matches([modelData.heading, modelData.title, modelData.folder].join(" ")) || (active && (activity.tasks, nav.controller.model.revision, !!nav.firstTask()))
+        SK.ItemDelegate {
+            id: plan
+            objectName: "openPlan_" + branch.index
+            readonly property bool quiet: !branch.active && !branch.activity.pending
+            readonly property color ink: highlighted ? nav.theme.secondaryContainerForeground : quiet ? nav.theme.surfaceVariantForeground : nav.theme.surfaceForeground
+            width: parent.width
+            height: 52
+            leftPadding: 4
+            rightPadding: 12
+            text: branch.modelData.heading || branch.modelData.title
+            highlighted: branch.active && (!nav.activeTask || !branch.open_)
+            Accessible.name: text + ", " + details.text + (branch.activity.pending ? ", " + qsTr("%1 waiting for you").arg(branch.activity.pending) : "")
+            Accessible.description: branch.modelData.path
+            Accessible.selected: highlighted
+            background: Rectangle {
+                radius: nav.theme.radiusMedium
+                color: plan.highlighted ? nav.theme.secondaryContainer : plan.hovered ? nav.theme.surfaceContainerHigh : nav.theme.transparent
+                border.width: plan.visualFocus ? 1 : 0
+                border.color: nav.theme.primary
             }
-            SK.Button {
-                id: settingsButton
-                objectName: "openSettings"
-                icon.name: "material:settings"
-                display: SK.Button.IconOnly
-                SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-                contentItem: Material3ButtonContent {
-                    control: settingsButton
+            contentItem: RowLayout {
+                spacing: 4
+                DesktopTool {
+                    id: fold
+                    objectName: "foldPlan_" + branch.index
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    // A plan without tasks keeps the space, so all names start on one line.
+                    opacity: branch.active && !branch.activity.tasks ? 0 : 1
+                    enabled: opacity > 0
+                    hint: branch.open_ ? qsTr("Hide tasks") : qsTr("Show tasks")
+                    contentItem: DesktopGlyph {
+                        symbol: branch.open_ ? "expand_more" : "chevron_right"
+                        size: 20
+                        color: plan.ink
+                    }
+                    onClicked: {
+                        if (branch.active) {
+                            nav.folded = !nav.folded;
+                        } else {
+                            nav.folded = false;
+                            branch.open();
+                        }
+                    }
                 }
-                Accessible.name: qsTr("Settings")
-                onClicked: nav.settingsRequested(settingsButton)
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        Layout.fillWidth: true
+                        text: plan.text
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font: plan.quiet ? nav.theme.bodyMedium : nav.theme.titleSmall
+                        color: plan.ink
+                    }
+                    Text {
+                        id: details
+                        Layout.fillWidth: true
+                        text: branch.activity.tasks ? qsTr("%1 of %2 done, %3").arg(branch.activity.done).arg(branch.activity.tasks).arg(branch.file) : branch.file
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font: nav.theme.bodySmall
+                        color: plan.highlighted ? nav.theme.secondaryContainerForeground : nav.theme.surfaceVariantForeground
+                    }
+                }
+                Material3Badge {
+                    objectName: "waiting_" + branch.index
+                    count: branch.activity.pending ?? 0
+                    SK.StyleVariation.variations: ["badgePrimary"]
+                }
+            }
+            onClicked: branch.open()
+        }
+        Repeater {
+            model: branch.open_ ? nav.controller.model : null
+            delegate: OutlineItem {
+                required property string title
+                required property string taskId
+                required property string status
+                objectName: "navigate_" + taskId
+                width: branch.width
+                leftPadding: 36
+                text: title
+                symbol: ({
+                        doing: "clock_loader_40",
+                        done: "check_circle"
+                    })[status] ?? "radio_button_unchecked"
+                symbolColor: highlighted ? nav.theme.secondaryContainerForeground : status === "todo" ? nav.theme.surfaceVariantForeground : nav.theme.primary
+                Accessible.name: title + ", " + (({
+                            doing: qsTr("In progress"),
+                            done: qsTr("Done")
+                        })[status] ?? qsTr("To do"))
+                highlighted: nav.activeTask === taskId
+                visible: nav.matches(title)
+                onClicked: nav.navigate(taskId)
             }
         }
     }

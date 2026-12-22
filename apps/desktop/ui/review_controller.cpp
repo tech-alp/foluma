@@ -559,6 +559,12 @@ QVariantList ReviewController::messages() const
     }
     return result;
 }
+int ReviewController::pendingProposals() const
+{
+    const auto all = messages();
+    return static_cast<int>(std::ranges::count_if(
+        all, [](const QVariant &message) { return message.toMap().value("status").toString() == "pending"; }));
+}
 QString ReviewController::draft(const QString &id) const
 {
     const auto found = drafts_.find(id);

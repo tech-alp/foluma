@@ -2180,6 +2180,56 @@ private slots:
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 
+    void navigationShowsTasksBelowTheirPlan()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        QTRY_VERIFY(ui.shown("navigate_a"));
+        // One place is selected at a time: the plan, or the task inside it.
+        QVERIFY(ui.item("openPlan_0")->property("highlighted").toBool());
+        QVERIFY(ui.click("navigate_a"));
+        QTRY_VERIFY(ui.item("navigate_a")->property("highlighted").toBool());
+        QVERIFY(!ui.item("openPlan_0")->property("highlighted").toBool());
+
+        QVERIFY(ui.click("foldPlan_0"));
+        QTRY_VERIFY(!ui.shown("navigate_a"));
+        QVERIFY(ui.item("openPlan_0")->property("highlighted").toBool());
+        // A search shows its matches even in a folded plan.
+        auto *field = ui.item("navigationSearch");
+        QVERIFY(field);
+        const auto title = ui.host.model()->task("a").value("title").toString();
+        field->setProperty("text", title);
+        QTRY_VERIFY(ui.shown("navigate_a"));
+        field->setProperty("text", "no such task");
+        QTRY_VERIFY(!ui.shown("openPlan_0"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
+    void navigationCountsProposalsThatWaitForTheUser()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
+        auto *review = ui.host.review();
+        const auto pending = [&] { return ui.host.planActivity().first().toMap().value("pending").toInt(); };
+        QCOMPARE(pending(), 0);
+        QVERIFY(!ui.shown("waiting_0"));
+        auto *model = ui.host.model();
+        const auto content = model->blocks()->block("b3").value("content").toString();
+        QVERIFY(review->addNote({{"blockId", "b3"},
+                                 {"taskId", "a"},
+                                 {"revision", QString::number(model->revision())},
+                                 {"start", 0},
+                                 {"end", content.size()},
+                                 {"quote", content}}));
+        review->setConversationDraft("Make it shorter");
+        QVERIFY(review->sendMessage());
+        QCOMPARE(pending(), 1);
+        QTRY_VERIFY(ui.shown("waiting_0"));
+        QVERIFY(review->reject(review->messages().last().toMap().value("id").toString()));
+        QCOMPARE(pending(), 0);
+        QTRY_VERIFY(!ui.shown("waiting_0"));
+    }
+
     void navigationSearchKeepsShortcutCenteredWhileFocused()
     {
         DesktopUi ui;
@@ -2417,6 +2467,7 @@ private slots:
         auto *first = ui.host.review();
         QVERIFY(first->startAgentBridge());
         first->setConversationDraft("First question");
+        QVERIFY(ui.click("agentSessions"));
         QTRY_VERIFY(ui.shown("addAgentSession"));
         QVERIFY(ui.click("addAgentSession"));
         auto *second = ui.host.review();
@@ -2431,6 +2482,8 @@ private slots:
         secondPoll.start(QStringLiteral(FOLUMA_CLI), {"poll", second->agentEndpoint()});
         QTRY_VERIFY(first->agentReady() && second->agentReady());
         QVERIFY(second->sendMessage());
+        QVERIFY(ui.click("agentSessions"));
+        QTRY_VERIFY(ui.shown("agentSession_0"));
         QVERIFY(ui.click("agentSession_0"));
         QCOMPARE(ui.host.review(), first);
         QCOMPARE(first->conversationDraft(), "First question");
@@ -2458,6 +2511,8 @@ private slots:
         QCOMPARE(secondReply.exitCode(), 0);
         QCOMPARE(ui.host.review(), first);
         QVERIFY(first->messages().last().toMap().value("comment").toString() != "Only in the second conversation");
+        QVERIFY(ui.click("agentSessions"));
+        QTRY_VERIFY(ui.shown("agentSession_1"));
         QVERIFY(ui.click("agentSession_1"));
         QCOMPARE(ui.host.review(), second);
         QCOMPARE(second->messages().last().toMap().value("comment").toString(), "Only in the second conversation");
@@ -2806,13 +2861,13 @@ private slots:
             QVERIFY(!ui.item(QString::fromLatin1(name)));
         }
         const auto windowBounds = ui.window->contentItem()->boundingRect();
-        auto brand = ui.item("headerBrand");
+        auto search = ui.item("navigationSearch");
         auto toggle = ui.item("toggleNavigation");
-        QVERIFY(brand && brand->isVisible() && toggle);
-        const auto brandBounds = brand->mapRectToScene(brand->boundingRect());
+        QVERIFY(search && search->isVisible() && toggle);
+        const auto searchBounds = search->mapRectToScene(search->boundingRect());
         const auto toggleBounds = toggle->mapRectToScene(toggle->boundingRect());
-        QVERIFY(brandBounds.top() > toggleBounds.center().y());
-        QVERIFY(brandBounds.left() < toggleBounds.left());
+        QVERIFY(searchBounds.top() >= toggleBounds.bottom());
+        QVERIFY(searchBounds.left() < toggleBounds.left());
         auto title = ui.item("planHeroTitle");
         QVERIFY(title && title->isVisible() && !title->property("text").toString().isEmpty());
         auto outlineItem = ui.item("navigate_a");

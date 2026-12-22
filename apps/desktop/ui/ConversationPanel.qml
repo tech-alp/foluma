@@ -67,8 +67,45 @@ Rectangle {
             showLatest();
     }
 
-    // Sits in the window's draggable title band.
-    readonly property Item titleControl: closeConversation
+    // Sit in the window's draggable title band.
+    readonly property list<Item> titleControls: [sessionButton, closeConversation]
+    SK.Menu {
+        id: sessionMenu
+        width: 240
+        Instantiator {
+            model: panel.controller.agentSessions
+            delegate: SK.MenuItem {
+                id: session
+                required property int index
+                required property string modelData
+                readonly property bool active: panel.controller.activeAgentSession === index
+                objectName: "agentSession_" + index
+                text: modelData
+                icon.name: active ? "material:check" : "material:chat"
+                icon.color: active ? panel.theme.primary : panel.theme.surfaceVariantForeground
+                Accessible.checkable: true
+                Accessible.checked: active
+                contentItem: Material3MenuItemContent {
+                    control: session
+                }
+                onTriggered: panel.controller.selectAgentSession(index)
+            }
+            onObjectAdded: (index, item) => sessionMenu.insertItem(index, item as SK.MenuItem)
+            onObjectRemoved: (index, item) => sessionMenu.removeItem(item as SK.MenuItem)
+        }
+        SK.MenuSeparator {}
+        SK.MenuItem {
+            id: addSession
+            objectName: "addAgentSession"
+            text: qsTr("New agent session")
+            icon.name: "material:add"
+            icon.color: panel.theme.surfaceVariantForeground
+            contentItem: Material3MenuItemContent {
+                control: addSession
+            }
+            onTriggered: panel.controller.addAgentSession()
+        }
+    }
     ColumnLayout {
         anchors.fill: parent
         anchors.leftMargin: panel.margin
@@ -79,16 +116,38 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 48
             spacing: panel.theme.spacingSmall
-            DesktopGlyph {
-                symbol: "chat"
-                size: 20
-                color: panel.theme.primary
+            SK.Button {
+                id: sessionButton
+                objectName: "agentSessions"
+                Layout.leftMargin: -8
+                enabled: !!panel.controller.path
+                text: panel.controller.agentSessions[panel.controller.activeAgentSession]
+                Accessible.name: qsTr("Agent session: %1").arg(text)
+                SK.StyleVariation.variations: ["buttonSmall", "ghost"]
+                leftPadding: 8
+                rightPadding: 8
+                contentItem: RowLayout {
+                    spacing: panel.theme.spacingSmall
+                    DesktopGlyph {
+                        symbol: "chat"
+                        size: 20
+                        color: panel.theme.primary
+                    }
+                    Text {
+                        text: sessionButton.text
+                        font: panel.theme.titleMedium
+                        color: panel.theme.surfaceForeground
+                    }
+                    DesktopGlyph {
+                        symbol: "expand_more"
+                        size: 18
+                        color: panel.theme.surfaceVariantForeground
+                    }
+                }
+                onClicked: sessionMenu.popup(sessionButton, 0, height)
             }
-            Text {
+            Item {
                 Layout.fillWidth: true
-                text: panel.controller.agentSessions.length > 1 ? panel.controller.agentSessions[panel.controller.activeAgentSession] : qsTr("Conversation")
-                font: panel.theme.titleMedium
-                color: panel.theme.surfaceForeground
             }
             SK.Button {
                 id: closeConversation

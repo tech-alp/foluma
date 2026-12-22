@@ -19,6 +19,7 @@ class ViewerController final : public QObject
     Q_PROPERTY(int activeAgentSession READ activeAgentSession NOTIFY activeAgentSessionChanged)
     Q_PROPERTY(bool hasConversation READ hasConversation NOTIFY stateChanged)
     Q_PROPERTY(QVariantList openPlans READ openPlans NOTIFY openPlansChanged)
+    Q_PROPERTY(QVariantList planActivity READ planActivity NOTIFY stateChanged)
     Q_PROPERTY(int activePlan READ activePlan NOTIFY openPlansChanged)
     Q_PROPERTY(bool workspaceHasPendingChanges READ workspaceHasPendingChanges NOTIFY stateChanged)
     Q_PROPERTY(bool workspaceHasDocumentEdits READ workspaceHasDocumentEdits NOTIFY stateChanged)
@@ -56,6 +57,9 @@ public:
     QString error() const { return error_; }
     bool pendingChanges() const;
     QVariantList openPlans() const;
+    // Per open plan: tasks, finished tasks and proposals that wait for the user. Apart from openPlans,
+    // because it changes with every edit and must not rebuild the list of plans.
+    QVariantList planActivity() const;
     int activePlan() const { return activePlan_; }
     Q_INVOKABLE bool selectPlan(int index);
     bool workspaceHasPendingChanges() const;

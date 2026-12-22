@@ -47,6 +47,8 @@ public:
     bool hasDrafts() const;
     QVariantList requests() const;
     QVariantList messages() const;
+    // Proposals from the agent that the user has not accepted or rejected yet.
+    int pendingProposals() const;
     QString conversationDraft() const { return conversationDraft_; }
     QString conversationError() const { return conversationError_; }
     void setConversationDraft(const QString &);

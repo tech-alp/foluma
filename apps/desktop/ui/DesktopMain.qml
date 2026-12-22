@@ -177,7 +177,7 @@ SK.ApplicationWindow {
             if (windowKitActive) {
                 windowKitAgent.setTitleBar(titleBand);
                 // QWindowKit hit-tests by geometry, so every control inside the band must opt out of dragging.
-                const controls = [desktopHeader.toggleButton, conversation.titleControl];
+                const controls = [desktopHeader.toggleButton, ...conversation.titleControls];
                 for (let i = 0; i < document.titleControls.length; ++i)
                     controls.push(document.titleControls[i]);
                 for (const control of controls)
@@ -250,14 +250,12 @@ SK.ApplicationWindow {
                 theme: materialStyle.tokens
                 visible: window.showNavigation
                 Layout.preferredWidth: window.navWidth - 8
-                Layout.topMargin: desktopHeader.height - 3
+                Layout.topMargin: desktopHeader.height
                 Layout.fillHeight: true
                 controller: window.controller
-                fileName: window.fileName
                 activeTask: document.activeTask
                 onNavigate: taskId => document.navigate(taskId)
                 onPlanRequested: index => window.switchPlan(index)
-                onAgentSessionRequested: window.showConversation = true
                 onOpenRequested: openDialog.open()
                 onSettingsRequested: settingsPopup.open()
             }
