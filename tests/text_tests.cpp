@@ -73,6 +73,58 @@ class TextTests : public QObject
         }
     };
 private slots:
+    void toggleFormatEditsOnlyTheMarkup_data()
+    {
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("raw");
+        QTest::addColumn<QString>("quote");
+        QTest::addColumn<QString>("format");
+        QTest::addColumn<QString>("result");
+        const auto row = [](const char *name, const char *kind, const char *raw, const char *quote, const char *format,
+                            const char *result) {
+            QTest::newRow(name) << kind << QString::fromUtf8(raw) << QString::fromUtf8(quote) << format
+                                << QString::fromUtf8(result);
+        };
+        row("add", "paragraph", "bir iki üç", "iki", "**", "bir **iki** üç");
+        row("spaces stay outside", "paragraph", "bir iki üç", " iki ", "**", "bir **iki** üç");
+        row("remove", "paragraph", "bir **iki** üç", "iki", "**", "bir iki üç");
+        row("remove underscores", "paragraph", "bir __iki__ üç", "iki", "**", "bir iki üç");
+        row("remove a middle part", "paragraph", "**bir iki üç**", "iki", "**", "**bir** iki **üç**");
+        row("remove in a nested part", "paragraph", "**bir *iki üç***", "iki", "**", "bir *iki üç*");
+        row("take in smaller parts", "paragraph", "**bir** iki", "bir** iki", "**", "**bir iki**");
+        row("join a neighbour", "paragraph", "**bir**iki", "iki", "**", "**biriki**");
+        row("cut through another format", "paragraph", "*bir iki* üç", "iki* üç", "**", "***bir iki* üç**");
+        row("around code", "paragraph", "a `b c` d", "b", "**", "a **`b c`** d");
+        row("code drops markup", "paragraph", "a **b** c", "a **b** c", "`", "`a b c`");
+        row("code with a backtick", "paragraph", "a \\` b", "\\` b", "`", "a `` ` b ``");
+        row("list items one by one", "list", "- bir\n- iki", "bir\n- iki", "**", "- **bir**\n- **iki**");
+        row("list items off", "list", "- **bir**\n- **iki**", "bir**\n- **iki", "**", "- bir\n- iki");
+        row("heading", "heading", "Bir iki", "iki", "~~", "Bir ~~iki~~");
+        row("wrapped line", "paragraph", "bir\niki üç", "bir\niki", "*", "*bir\niki* üç");
+        row("link", "paragraph", "bir iki", "iki", "link", "bir [iki](https://x.y/a)");
+        row("unlink", "paragraph", "bir [iki üç](https://x.y)", "iki", "link", "bir iki üç");
+        row("impossible", "paragraph", "a(b)c", "(b)", "**", "a(b)c");
+    }
+    void toggleFormatEditsOnlyTheMarkup()
+    {
+        QFETCH(QString, kind);
+        QFETCH(QString, raw);
+        QFETCH(QString, quote);
+        QFETCH(QString, format);
+        QFETCH(QString, result);
+        Live live(kind, raw);
+        const auto shown = live.shown();
+        const int start = int(raw.indexOf(quote)), end = start + int(quote.size());
+        const auto selected = live.format->toggleFormat(start, end, format, "https://x.y/a");
+        QCOMPARE(live.format->source(), result);
+        QCOMPARE(live.shown(), shown);
+        if (result != raw) {
+            QCOMPARE(live.format->formats(selected.x(), selected.y()).contains(format),
+                     !Live(kind, raw).format->formats(start, end).contains(format));
+            live.document->undo();
+            QCOMPARE(live.format->source(), raw);
+        }
+    }
     void liveMarkdownHidesOnlyMarkup_data()
     {
         QTest::addColumn<QString>("kind");

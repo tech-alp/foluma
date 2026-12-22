@@ -484,6 +484,66 @@ private slots:
         QTRY_COMPARE(model->source(), "# Plan\n\nFirst **line\nsecond** line\nthird line more\n\nEnd\n");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void selectionBarFormatsLinksAndTurnsTheBlock()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Bir iki karar\n\nAra\n\nSon satir\n", {1240, 800}));
+        QVERIFY(!ui.shown("selectionBar"));
+        auto *text = ui.editor("Bir");
+        const auto pick = [&] {
+            QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 1));
+            QMetaObject::invokeMethod(text, "select", Q_ARG(int, 4), Q_ARG(int, 7));
+        };
+        pick();
+        QTRY_VERIFY(ui.shown("selectionBar"));
+        // The first line has no room above it, so the bar must not cover the title band or the text.
+        auto *bar = ui.item("selectionBar");
+        const auto page = ui.item("documentScroll");
+        QVERIFY(bar->y() >= page->y());
+        const auto line = text->mapRectToScene(QRectF(0, 0, text->width(), text->height()));
+        QVERIFY(!line.intersects(bar->mapRectToScene(QRectF(0, 0, bar->width(), bar->height()))));
+        if (const auto capture = qEnvironmentVariable("FOLUMA_SELECTION_CAPTURE"); !capture.isEmpty()) {
+            QVERIFY(ui.click("selectionBold"));
+            QTest::qWait(300);
+            QVERIFY(ui.window->grabWindow().save(capture + "-bar.png"));
+            QVERIFY(ui.click("selectionBold"));
+        }
+        const auto active = [&] { return ui.item("documentScroll")->property("selectionFormats").toStringList(); };
+        QVERIFY(ui.click("selectionBold"));
+        QTRY_COMPARE(text->property("text").toString(), "Bir **iki** karar");
+        QCOMPARE(active(), QStringList{"**"});
+        QCOMPARE(text->property("selectedText").toString(), "iki");
+        QVERIFY(ui.click("selectionBold"));
+        QTRY_COMPARE(text->property("text").toString(), "Bir iki karar");
+        QVERIFY(active().isEmpty());
+        QVERIFY(ui.click("selectionLink"));
+        QTRY_VERIFY(ui.shown("selectionLinkUrl"));
+        ui.typeText("https://x.y");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.model()->source(), "Bir [iki](https://x.y) karar\n\nAra\n\nSon satir\n");
+        QTRY_VERIFY(!ui.shown("selectionLinkUrl"));
+        QVERIFY(ui.host.model()->undo());
+        QCOMPARE(ui.host.model()->source(), "Bir iki karar\n\nAra\n\nSon satir\n");
+        text = ui.editor("Bir");
+        pick();
+        QTRY_VERIFY(ui.shown("selectionBar"));
+        // Writing in another block ends the selection.
+        auto *other = ui.editor("Son");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(other, 7));
+        QTRY_VERIFY(other->hasActiveFocus());
+        QTRY_VERIFY(!ui.shown("selectionBar"));
+        QVERIFY(text->property("selectedText").toString().isEmpty());
+        pick();
+        QTRY_VERIFY(ui.shown("selectionType"));
+        QCOMPARE(ui.item("selectionType")->property("text").toString(), "Body text");
+        QVERIFY(ui.click("selectionType"));
+        QTRY_VERIFY(ui.shown("blockCommandSearch"));
+        QVERIFY(!ui.shown("insertParagraph"));
+        ui.typeText("Heading");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.model()->source(), "## Bir iki karar\n\nAra\n\nSon satir\n");
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void strikethroughButtonStrikesTheSelection()
     {
         DesktopUi ui;
@@ -492,8 +552,8 @@ private slots:
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 2));
         QTRY_VERIFY(text->hasActiveFocus());
         QMetaObject::invokeMethod(text, "select", Q_ARG(int, 4), Q_ARG(int, 8));
-        QTRY_VERIFY(ui.item("toolbarStrikethrough")->isEnabled());
-        QVERIFY(ui.click("toolbarStrikethrough"));
+        QTRY_VERIFY(ui.shown("selectionStrikethrough"));
+        QVERIFY(ui.click("selectionStrikethrough"));
         QTRY_COMPARE(text->property("text").toString(), "Bir ~~eski~~ karar");
         const auto line = text->property("textDocument").value<QQuickTextDocument *>()->textDocument()->firstBlock();
         const auto formats = line.layout()->formats();

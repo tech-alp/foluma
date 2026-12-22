@@ -160,7 +160,10 @@ ListView {
 
     // Image files dropped at row `index` (0 = above the first block, count = at the end).
     signal imagesDropped(var urls, int index)
-    signal formatRequested(string marker)
+    // Adds or removes a format on the selected text: "**", "*", "~~", "`" or "link" with its url.
+    signal formatRequested(string format, string url)
+    // Formats that all of the selected text has, in the same notation.
+    property var selectionFormats: []
     signal annotateRequested(var anchor, point scenePoint)
     signal errorOccurred(string message)
 
@@ -307,6 +310,7 @@ ListView {
         const at = first.mapToItem(contentItem, first.textOrigin(rangeFrom).x, first.textOrigin(rangeFrom).y);
         anchor.x = at.x;
         anchor.y = at.y;
+        selectionFormats = [];
         selection = anchor;
     }
     // Copies the raw Markdown, so pasting elsewhere keeps the formatting.

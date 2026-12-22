@@ -6,6 +6,7 @@
 #include <QTextDocument>
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <markdown_ast.hpp>
 #include <memory>
 
@@ -131,7 +132,8 @@ void LiveMarkdown::setCaret(int value)
     }
     const auto before = caret_;
     caret_ = value;
-    if (document()) {
+    // The editor moves its caret in the middle of the change; toggleFormat formats once at the end.
+    if (document() && !toggling_) {
         parse();
         int formatted = -1;
         for (const auto &part : parts_) {
@@ -203,6 +205,7 @@ void LiveMarkdown::parse()
     text_ = document()->toPlainText();
     styles_.assign(text_.size(), 0);
     parts_.clear();
+    spans_.clear();
     const bool heading = kind_ == "heading", list = kind_ == "list";
     parsedExact_ = heading || list || kind_ == "paragraph";
     paragraph_ = true;
@@ -275,6 +278,9 @@ void LiveMarkdown::parse()
         }
     };
     const auto valid = [&](int start, int end) { return start >= 0 && end >= start && end <= int(text_.size()); };
+    // Where each inline node is written. cmark places the ends of nested parts such as "**a *b***" wrongly,
+    // so a part's own bounds follow from its first and last child.
+    std::map<cmark_node *, std::pair<int, int>> bounds;
     const auto text = [&](cmark_node *node) {
         const auto literal = QString::fromUtf8(cmark_node_get_literal(node));
         int raw = startOf(node);
@@ -299,6 +305,7 @@ void LiveMarkdown::parse()
         for (int i = first; i < raw; ++i) {
             styles_[i] &= ~Hidden;
         }
+        bounds[node] = {first, raw};
         for (const auto escape : escapes) {
             open(escape, escape + 1, 0);
         }
@@ -322,6 +329,8 @@ void LiveMarkdown::parse()
             return false;
         }
         open(inner - ticks, end, Code);
+        spans_.push_back({inner - ticks, end, shown, shown + int(literal.size()), Code});
+        bounds[node] = {inner - ticks, end};
         for (int i = shown; i < shown + literal.size(); ++i) {
             styles_[i] &= ~Hidden;
         }
@@ -341,13 +350,22 @@ void LiveMarkdown::parse()
             else if (type == CMARK_NODE_STRONG || type == CMARK_NODE_EMPH || type == CMARK_NODE_LINK || struck) {
                 const int start = startOf(node), end = endOf(node);
                 if (valid(start, end)) {
-                    open(start, end,
-                         struck                      ? Struck
-                         : type == CMARK_NODE_STRONG ? Bold
-                         : type == CMARK_NODE_EMPH   ? Italic
-                                                     : Link);
-                    shown = true;
+                    const unsigned char style = struck                      ? Struck
+                                                : type == CMARK_NODE_STRONG ? Bold
+                                                : type == CMARK_NODE_EMPH   ? Italic
+                                                                            : Link;
+                    open(start, end, style);
                     self(self, node);
+                    const auto first = bounds.find(cmark_node_first_child(node));
+                    const auto last = bounds.find(cmark_node_last_child(node));
+                    if (first != bounds.end() && last != bounds.end()) {
+                        const int size = style == Italic || style == Link ? 1 : 2;
+                        const int innerStart = first->second.first, innerEnd = last->second.second;
+                        const int close = style == Link ? end : innerEnd + size;
+                        bounds[node] = {innerStart - size, close};
+                        spans_.push_back({innerStart - size, close, innerStart, innerEnd, style});
+                    }
+                    shown = true;
                 }
             }
             if (!shown) {
@@ -460,6 +478,225 @@ void LiveMarkdown::parse()
         }
     }
     std::sort(parts_.begin(), parts_.end(), [](const Part &a, const Part &b) { return a.start < b.start; });
+}
+QString LiveMarkdown::shownText(int start, int end) const
+{
+    QString out;
+    for (int i = start; i < end; ++i) {
+        if (!hidden(i)) {
+            out += text_[i];
+        }
+    }
+    return out;
+}
+bool LiveMarkdown::styled(int start, int end, unsigned char style) const
+{
+    bool found = false;
+    for (int i = std::max(0, start); i < std::min(end, int(styles_.size())); ++i) {
+        if (hidden(i) || text_[i].isSpace()) {
+            continue;
+        }
+        if (!(styles_[i] & style)) {
+            return false;
+        }
+        found = true;
+    }
+    return found;
+}
+QStringList LiveMarkdown::formats(int start, int end) const
+{
+    QStringList out;
+    for (const auto &[name, style] :
+         {std::pair{"**", Bold}, {"*", Italic}, {"~~", Struck}, {"`", Code}, {"link", Link}}) {
+        if (parsedExact_ && styled(start, end, style)) {
+            out << name;
+        }
+    }
+    return out;
+}
+// Plans the change for text on one line: which characters go, and what is written before each position.
+void LiveMarkdown::spanFormat(int start, int end, unsigned char style, bool remove, const QString &open,
+                              const QString &close, std::vector<bool> &drop, std::vector<QString> &insert) const
+{
+    const auto blank = [&](int i) { return hidden(i) || text_[i].isSpace(); };
+    while (start < end && blank(start)) {
+        ++start;
+    }
+    while (end > start && blank(end - 1)) {
+        --end;
+    }
+    if (start == end) {
+        return;
+    }
+    if (start > 0 && hidden(start - 1) && text_[start - 1] == '\\') {
+        --start;
+    }
+    // Delimiters pair up like brackets, so the range takes in every part it would cut through.
+    const auto grow = [&](auto &&takes) {
+        for (bool again = true; again;) {
+            again = false;
+            for (const auto &span : spans_) {
+                if ((span.start < start || span.end > end) && takes(span)) {
+                    start = std::min(start, span.start);
+                    end = std::max(end, span.end);
+                    again = true;
+                }
+            }
+        }
+    };
+    const auto within = [&](const Span &span) { return span.innerStart >= start && span.innerEnd <= end; };
+    const auto dropMarks = [&](const Span &span) {
+        std::fill(drop.begin() + span.start, drop.begin() + span.innerStart, true);
+        std::fill(drop.begin() + span.innerEnd, drop.begin() + span.end, true);
+    };
+    if (remove) {
+        grow([&](const Span &span) { return span.style != style && within(span); });
+        for (const auto &span : spans_) {
+            if (span.style != style || span.end <= start || span.start >= end) {
+                continue;
+            }
+            dropMarks(span);
+            // What is left on either side keeps the format, unless that would cut through another part.
+            const auto keep = [&](int from, int to, int cut) {
+                while (from < to && text_[from].isSpace()) {
+                    ++from;
+                }
+                while (to > from && text_[to - 1].isSpace()) {
+                    --to;
+                }
+                const bool cuts = std::any_of(spans_.begin(), spans_.end(), [&](const Span &other) {
+                    return other.start > span.start && other.end < span.end && other.start < cut && other.end > cut;
+                });
+                if (style != Link && !cuts && !shownText(from, to).trimmed().isEmpty()) {
+                    insert[from] += open;
+                    insert[to] = close + insert[to];
+                }
+            };
+            keep(span.innerStart, start, start);
+            keep(end, span.innerEnd, end);
+        }
+        return;
+    }
+    grow([&](const Span &span) {
+        if (span.style == style && (span.end == start || span.start == end)) {
+            return true;
+        }
+        const bool holds = span.innerStart <= start && span.innerEnd >= end;
+        return span.end > start && span.start < end && (within(span) || !holds || span.style == Code);
+    });
+    auto before = open, after = close;
+    if (style == Code) {
+        // Code shows markup as it is written, so only the shown text goes in.
+        const auto shown = shownText(start, end);
+        for (int i = start; i < end; ++i) {
+            drop[i] = hidden(i);
+        }
+        while (shown.contains(before)) {
+            before += '`';
+        }
+        after = before;
+        if (shown.startsWith('`') || shown.endsWith('`')) {
+            before += ' ';
+            after.prepend(' ');
+        }
+    }
+    else {
+        for (const auto &span : spans_) {
+            if (span.style == style && span.start >= start && span.end <= end) {
+                dropMarks(span);
+            }
+        }
+    }
+    insert[start] += before;
+    insert[end] = after + insert[end];
+}
+QPoint LiveMarkdown::toggleFormat(int start, int end, const QString &format, const QString &url)
+{
+    parse();
+    const auto style = static_cast<unsigned char>(format == "**"   ? Bold
+                                                  : format == "*"  ? Italic
+                                                  : format == "~~" ? Struck
+                                                  : format == "`"  ? Code
+                                                                   : Link);
+    if (!document() || start < 0 || start >= end || end > text_.size()) {
+        return {start, end};
+    }
+    auto open = format, close = format;
+    if (style == Link) {
+        auto target = url.trimmed();
+        target.replace('<', "%3C").replace('>', "%3E");
+        const bool plain =
+            std::none_of(target.begin(), target.end(), [](QChar c) { return c.isSpace() || c == '(' || c == ')'; });
+        open = "[";
+        close = plain ? "](" + target + ')' : "](<" + target + ">)";
+    }
+    const bool exact = parsedExact_, remove = exact && styled(start, end, style);
+    if (style == Link && !remove && url.trimmed().isEmpty()) {
+        return {start, end};
+    }
+    std::vector<bool> drop(text_.size() + 1);
+    std::vector<QString> insert(text_.size() + 1);
+    if (exact) {
+        // A format cannot run over a line break or from one list item to the next.
+        for (int from = start; from < end;) {
+            const auto line = text_.indexOf('\n', from);
+            const int to = line < 0 ? end : std::min(end, int(line));
+            spanFormat(from, to, style, remove, open, close, drop, insert);
+            from = to + 1;
+        }
+    }
+    else {
+        insert[start] = open;
+        insert[end] = close;
+    }
+    QString text;
+    int first = -1, last = 0;
+    for (int i = 0; i <= text_.size(); ++i) {
+        if (drop[i] || !insert[i].isEmpty()) {
+            first = first < 0 ? i : first;
+            last = drop[i] ? i + 1 : i;
+        }
+    }
+    if (first < 0) {
+        return {start, end};
+    }
+    for (int i = first; i <= last; ++i) {
+        text += insert[i];
+        if (i < last && !drop[i]) {
+            text += text_[i];
+        }
+    }
+    const auto shown = shownText(0, int(text_.size()));
+    const auto before = shownText(0, start).size(), count = shownText(start, end).size();
+    toggling_ = true;
+    QTextCursor cursor(document());
+    cursor.setPosition(first);
+    cursor.setPosition(last, QTextCursor::KeepAnchor);
+    cursor.insertText(text);
+    toggling_ = false;
+    update(true);
+    if (!exact) {
+        return {start + int(open.size()), end + int(open.size())};
+    }
+    // The shown text did not change, so the same characters are the selection.
+    int from = 0, to = 0;
+    for (int i = 0, seen = 0; i < text_.size(); ++i) {
+        if (hidden(i)) {
+            continue;
+        }
+        if (seen == before) {
+            from = i;
+        }
+        if (++seen == before + count) {
+            to = i + 1;
+        }
+    }
+    if (!parsedExact_ || shownText(0, int(text_.size())) != shown || styled(from, to, style) == remove) {
+        document()->undo();
+        document()->clearUndoRedoStacks(QTextDocument::RedoStack);
+        return {start, end};
+    }
+    return {from, to};
 }
 void LiveMarkdown::indentItems()
 {

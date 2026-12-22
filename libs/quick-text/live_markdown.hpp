@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QFont>
+#include <QPoint>
 #include <QPointer>
 #include <QQuickTextDocument>
 #include <QSyntaxHighlighter>
@@ -53,6 +54,11 @@ public:
     Q_INVOKABLE QString toSource(const QString &text) const;
     // The whole editor text to save. Joins the lines when typing made one of them start another block.
     Q_INVOKABLE QString source();
+    // Formats that all of the text between two positions has: "**", "*", "~~", "`" or "link".
+    Q_INVOKABLE QStringList formats(int start, int end) const;
+    // Adds one of these formats to the text, or takes it away when all of it has it, as one undo step.
+    // Returns where the same text is now. Changes nothing when Markdown cannot write the result.
+    Q_INVOKABLE QPoint toggleFormat(int start, int end, const QString &format, const QString &url = {});
 signals:
     void quickDocumentChanged();
     void styleChanged();
@@ -81,6 +87,12 @@ private:
         int depth = 0;
         bool holds(int caret) const { return caret >= start && (depth ? caret < end : caret <= end); }
     };
+    // One formatted part: [start, end) with its delimiters, [innerStart, innerEnd) without them.
+    struct Span
+    {
+        int start, end, innerStart, innerEnd;
+        unsigned char style;
+    };
     void attach(QTextDocument *);
     void parse();
     void refresh();
@@ -88,6 +100,10 @@ private:
     void indentItems();
     void publish();
     bool hidden(int position) const;
+    bool styled(int start, int end, unsigned char style) const;
+    QString shownText(int start, int end) const;
+    void spanFormat(int start, int end, unsigned char style, bool remove, const QString &open, const QString &close,
+                    std::vector<bool> &drop, std::vector<QString> &insert) const;
 
     QPointer<QQuickTextDocument> quickDocument_;
     QMetaObject::Connection documentConnection_, changeConnection_, changedConnection_;
@@ -96,9 +112,10 @@ private:
     QColor linkColor_, markupColor_, codeBackground_;
     std::vector<unsigned char> styles_;
     std::vector<Part> parts_;
+    std::vector<Span> spans_;
     QVariantList markers_;
     int caret_ = -1;
-    bool struck_ = false, dirty_ = true, paragraph_ = true, edited_ = false, updating_ = false, parsedExact_ = true,
-         exact_ = true;
+    bool struck_ = false, dirty_ = true, paragraph_ = true, edited_ = false, updating_ = false, toggling_ = false,
+         parsedExact_ = true, exact_ = true;
 };
 } // namespace foluma::quick

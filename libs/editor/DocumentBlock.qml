@@ -165,9 +165,14 @@ BlockSweep {
             Text {
                 objectName: "paragraphDraftPlaceholder"
                 visible: draftEditor.activeFocus && !draftEditor.text
-                text: view.draftPrefix ? qsTr("Write here…") : qsTr("Write something, or press '/' for types…")
+                text: view.draftPrefix ? qsTr("Write here") : qsTr("Write, or press / for types")
+                // Quieter than text: smaller, lighter and centred on the caret.
+                y: (draftEditor.cursorRectangle.height - height) / 2
+                leftPadding: 2
                 color: view.muted
-                font: view.bodyFont
+                opacity: 0.8
+                font.family: view.bodyFont.family
+                font.pixelSize: view.bodyFont.pixelSize - 3
             }
             TextEdit {
                 id: draftEditor
@@ -430,6 +435,9 @@ BlockSweep {
                 const anchor = view.anchorFor(block.blockId, range.start, range.end, quote);
                 anchor.x = at.x;
                 anchor.y = at.y;
+                const last = item.positionToRectangle(item.selectionEnd);
+                anchor.bottom = at.y + last.y + last.height - mark.y;
+                view.selectionFormats = live ? formatter.formats(range.start, range.end) : [];
                 view.activeBlockId = block.blockId;
                 view.selection = anchor;
             }
@@ -728,26 +736,25 @@ BlockSweep {
                         if (richText.selectedText.length)
                             richText.deselect();
                     }
-                    function onFormatRequested(marker: string): void {
-                        const range = area.live || area.rich || edit.activeFocus ? area.selectedRange() : null;
+                    function onFormatRequested(format: string, url: string): void {
+                        const range = area.table || area.code || edit.readOnly ? null : area.selectedRange();
                         if (!range)
                             return;
-                        if (edit.activeFocus) {
-                            const a = range.start;
-                            const b = range.end;
-                            const value = edit.getText(a, b);
-                            edit.remove(a, b);
-                            edit.insert(a, marker + value + marker);
-                            edit.select(a + marker.length, b + marker.length);
-                            return;
-                        }
-                        const raw = block.content;
-                        view.blocks.setContent(block.blockId, raw.slice(0, range.start) + marker + raw.slice(range.start, range.end) + marker + raw.slice(range.end), view.session.revision);
+                        const at = formatter.toggleFormat(range.start, range.end, format, url);
+                        if (!area.rich)
+                            edit.select(at.x, at.y);
+                        if (!edit.activeFocus)
+                            edit.commit();
+                        // The same text can stay selected, and then nothing else reports the new format.
+                        area.publishSelection(area.rich ? richText : edit);
                     }
                 }
                 onActiveFocusChanged: {
                     if (activeFocus) {
                         view.clearRange();
+                        // Writing in this block ends a selection left in another one.
+                        if (view.selection.blockId !== block.blockId)
+                            view.clearSelection();
                         richText.deselect();
                         base = formatter.fromSource(block.content);
                         view.activeBlockId = block.blockId;

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import Foluma.Text as Rich
@@ -91,11 +92,61 @@ Item {
     function insertBlock(markdown: string): void {
         page.insertAfter(insertTarget, markdown);
     }
+    // Block types that text can turn into. Plan sections use level 2, so plan headings start one level lower.
+    readonly property var textTypes: [
+        {
+            label: qsTr("Body text"),
+            prefix: ""
+        },
+        {
+            label: qsTr("Title"),
+            prefix: "# "
+        },
+        {
+            label: qsTr("Heading"),
+            prefix: isPlan ? "### " : "## "
+        },
+        {
+            label: qsTr("Subheading"),
+            prefix: isPlan ? "#### " : "### "
+        },
+        {
+            label: qsTr("To-do list"),
+            prefix: "- [ ] "
+        },
+        {
+            label: qsTr("Bulleted list"),
+            prefix: "- "
+        },
+        {
+            label: qsTr("Numbered list"),
+            prefix: "1. "
+        },
+        {
+            label: qsTr("Quote"),
+            prefix: "> "
+        }
+    ]
+    // Name of a block's type in textTypes, or empty when it cannot turn into another one.
+    function textTypeName(id: string): string {
+        const data = blocks.block(id);
+        const prefix = {
+            paragraph: "",
+            check: "- [ ] ",
+            heading: "#".repeat(data.level) + " "
+        }[data.blockType];
+        return prefix === undefined ? "" : (textTypes.find(type => type.prefix === prefix)?.label ?? qsTr("Heading"));
+    }
+    function openTypeMenu(target: string, button: Item): void {
+        openInsertMenu(target, button, false);
+        insertMenu.typesOnly = insertMenu.opened || insertMenu.visible;
+    }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
         if (!fromDraft && !page.commitActiveEdit())
             return;
         insertTarget = target;
         insertMenu.fromDraft = fromDraft;
+        insertMenu.typesOnly = false;
         page.commandMenuActive = fromDraft;
         commandSearch.clear();
         insertMenu.current = 0;
@@ -169,13 +220,12 @@ Item {
         Item {
             Layout.fillWidth: true
         }
-        // Document tools insert blocks; selection tools format the focused block's selected text.
+        // These tools add blocks; the selection bar formats selected text.
         RowLayout {
             id: editorToolbar
             objectName: "editorToolbar"
             spacing: 1
             visible: doc.blocks.editable
-            readonly property bool hasSelection: !!page.selection.quote
             EditorTool {
                 id: addBlockTool
                 objectName: "toolbarAddBlock"
@@ -216,39 +266,6 @@ Item {
                     doc.insertTarget = page.activeBlockId;
                     imageChooser.open();
                 }
-            }
-            Rectangle {
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 20
-                Layout.leftMargin: 6
-                Layout.rightMargin: 6
-                color: doc.theme.outlineVariant
-            }
-            EditorTool {
-                objectName: "toolbarBold"
-                symbol: "format_bold"
-                hint: qsTr("Bold")
-                enabled: editorToolbar.hasSelection
-                onClicked: page.formatRequested("**")
-            }
-            EditorTool {
-                symbol: "format_italic"
-                hint: qsTr("Italic")
-                enabled: editorToolbar.hasSelection
-                onClicked: page.formatRequested("*")
-            }
-            EditorTool {
-                objectName: "toolbarStrikethrough"
-                symbol: "strikethrough_s"
-                hint: qsTr("Strikethrough")
-                enabled: editorToolbar.hasSelection
-                onClicked: page.formatRequested("~~")
-            }
-            EditorTool {
-                symbol: "code"
-                hint: qsTr("Inline code")
-                enabled: editorToolbar.hasSelection
-                onClicked: page.formatRequested("`")
             }
         }
         Item {
@@ -331,47 +348,16 @@ Item {
         focus: true
         closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
         property bool fromDraft: false
+        property bool typesOnly: false
         property int current: 0
         readonly property var actions: {
             const turn = qsTr("Turn into");
             const add = qsTr("Insert below");
-            const type = doc.blocks.block(doc.insertTarget).blockType;
             const entries = [];
-            if (fromDraft || ["paragraph", "heading", "check"].includes(type)) {
-                entries.push({
-                    label: qsTr("Body text"),
-                    group: turn,
-                    prefix: ""
-                }, {
-                    label: qsTr("Title"),
-                    group: turn,
-                    prefix: "# "
-                }, {
-                    label: qsTr("Heading"),
-                    group: turn,
-                    prefix: doc.isPlan ? "### " : "## "
-                }, {
-                    label: qsTr("Subheading"),
-                    group: turn,
-                    prefix: doc.isPlan ? "#### " : "### "
-                }, {
-                    label: qsTr("To-do list"),
-                    group: turn,
-                    prefix: "- [ ] "
-                }, {
-                    label: qsTr("Bulleted list"),
-                    group: turn,
-                    prefix: "- "
-                }, {
-                    label: qsTr("Numbered list"),
-                    group: turn,
-                    prefix: "1. "
-                }, {
-                    label: qsTr("Quote"),
-                    group: turn,
-                    prefix: "> "
-                });
-            }
+            if (fromDraft || doc.textTypeName(doc.insertTarget))
+                entries.push(...doc.textTypes.map(type => Object.assign({
+                        group: turn
+                    }, type)));
             entries.push({
                 id: "insertParagraph",
                 label: qsTr("Paragraph"),
@@ -410,7 +396,7 @@ Item {
                 entries.push(...entries.splice(0, firstInsert));
             }
             const query = commandSearch.text.trim().toLowerCase();
-            return entries.filter(item => item.label.toLowerCase().includes(query));
+            return entries.filter(item => (!typesOnly || item.group === turn) && item.label.toLowerCase().includes(query));
         }
         function run(entry): void {
             if (!entry)
@@ -843,21 +829,169 @@ Item {
                 doc.insertBlock(markdown);
         }
     }
-    // Selection tool: appears above the selected text and turns it into a queued note.
-    DesktopTool {
-        id: addNote
-        objectName: "addNote"
-        x: Math.max(8, Math.min(page.x + (page.selection.x || 0) - page.contentX, doc.width - width - 12))
-        y: page.y + (page.selection.y || 0) - page.contentY - height - 6
-        visible: !annotation.visible && !!page.selection.quote && y > page.y - height && y < page.y + page.height
-        implicitHeight: 38
-        horizontalPadding: 15
-        font.pixelSize: 16
-        focusPolicy: Qt.NoFocus
-        SK.StyleVariation.variations: ["buttonSmall", "filled"]
-        symbol: "add_comment"
-        text: qsTr("Add note")
-        onClicked: doc.requestNote()
+    PointHandler {
+        id: pointer
+        acceptedButtons: Qt.LeftButton
+    }
+    // Tools for the selected text, shown once the pointer is released: above the text, or below it at the top.
+    Rectangle {
+        id: selectionBar
+        objectName: "selectionBar"
+        readonly property var anchor: page.selection
+        readonly property real textTop: page.y + (anchor.y || 0) - page.contentY
+        readonly property bool formats: doc.blocks.editable && !anchor.endBlockId
+        readonly property string typeName: formats && anchor.blockId ? (doc.blocks.count, doc.controller.model.revision, doc.textTypeName(anchor.blockId)) : ""
+        function toggle(format: string): void {
+            page.formatRequested(format, "");
+        }
+        x: Math.max(8, Math.min(page.x + (anchor.x || 0) - page.contentX, doc.width - width - 12))
+        y: textTop - height - 6 >= page.y ? textTop - height - 6 : page.y + (anchor.bottom ?? (anchor.y || 0) + 32) - page.contentY + 6
+        visible: !annotation.visible && !pointer.active && !!anchor.quote && textTop > page.y - 24 && textTop < page.y + page.height
+        width: selectionTools.implicitWidth + 12
+        height: selectionTools.implicitHeight + 8
+        radius: doc.theme.radiusMedium
+        color: doc.theme.dark ? doc.theme.surfaceContainerHighest : doc.theme.surfaceContainerLowest
+        border.color: doc.theme.outlineVariant
+        RectangularShadow {
+            z: -1
+            anchors.fill: parent
+            radius: parent.radius
+            blur: 24
+            offset.y: 8
+            color: Qt.rgba(0, 0, 0, 0.3)
+        }
+        // Presses between the tools stay here instead of moving the caret below.
+        MouseArea {
+            anchors.fill: parent
+        }
+        RowLayout {
+            id: selectionTools
+            anchors.centerIn: parent
+            spacing: 1
+            DesktopTool {
+                id: typeTool
+                objectName: "selectionType"
+                visible: !!selectionBar.typeName
+                focusPolicy: Qt.NoFocus
+                text: selectionBar.typeName
+                hint: qsTr("Turn into: %1").arg(text)
+                contentItem: RowLayout {
+                    spacing: 2
+                    SK.Label {
+                        text: typeTool.text
+                        font: doc.theme.labelLarge
+                        color: doc.theme.surfaceForeground
+                    }
+                    DesktopGlyph {
+                        symbol: "expand_more"
+                        size: 16
+                        color: doc.theme.surfaceVariantForeground
+                    }
+                }
+                onClicked: doc.openTypeMenu(selectionBar.anchor.blockId, typeTool)
+            }
+            SelectionDivider {
+                visible: typeTool.visible
+            }
+            FormatTool {
+                objectName: "selectionBold"
+                format: "**"
+                symbol: "format_bold"
+                hint: qsTr("Bold")
+            }
+            FormatTool {
+                objectName: "selectionItalic"
+                format: "*"
+                symbol: "format_italic"
+                hint: qsTr("Italic")
+            }
+            FormatTool {
+                objectName: "selectionStrikethrough"
+                format: "~~"
+                symbol: "strikethrough_s"
+                hint: qsTr("Strikethrough")
+            }
+            FormatTool {
+                objectName: "selectionCode"
+                format: "`"
+                symbol: "code"
+                hint: qsTr("Inline code")
+            }
+            FormatTool {
+                id: linkTool
+                objectName: "selectionLink"
+                format: "link"
+                symbol: "link"
+                hint: active ? qsTr("Remove link") : qsTr("Add link")
+                onClicked: {
+                    if (active)
+                        selectionBar.toggle(format);
+                    else
+                        linkPopup.open();
+                }
+            }
+            SelectionDivider {
+                visible: selectionBar.formats
+            }
+            DesktopTool {
+                objectName: "addNote"
+                focusPolicy: Qt.NoFocus
+                symbol: "add_comment"
+                text: qsTr("Add note")
+                onClicked: doc.requestNote()
+            }
+        }
+    }
+    component SelectionDivider: Rectangle {
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 20
+        Layout.leftMargin: 4
+        Layout.rightMargin: 4
+        color: doc.theme.outlineVariant
+    }
+    component FormatTool: EditorTool {
+        id: formatTool
+        property string format
+        readonly property bool active: page.selectionFormats.includes(format)
+        visible: selectionBar.formats
+        Accessible.checkable: true
+        Accessible.checked: active
+        onClicked: if (format !== "link")
+            selectionBar.toggle(format)
+        Rectangle {
+            z: -1
+            anchors.centerIn: parent
+            width: 32
+            height: 32
+            radius: 8
+            visible: formatTool.active
+            color: doc.theme.secondaryContainer
+        }
+    }
+    SK.Popup {
+        id: linkPopup
+        parent: doc
+        x: Math.max(8, Math.min(selectionBar.x, doc.width - width - 12))
+        y: selectionBar.y
+        width: Math.min(320, doc.width - 16)
+        padding: 8
+        focus: true
+        closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
+        onOpened: {
+            linkField.clear();
+            linkField.forceActiveFocus();
+        }
+        contentItem: SK.TextField {
+            id: linkField
+            objectName: "selectionLinkUrl"
+            placeholderText: qsTr("Paste a link, then press Enter")
+            Accessible.name: qsTr("Link address")
+            onAccepted: {
+                if (text.trim())
+                    page.formatRequested("link", text);
+                linkPopup.close();
+            }
+        }
     }
     AnnotationPopup {
         id: annotation
@@ -870,7 +1004,7 @@ Item {
     }
     Shortcut {
         sequence: "Ctrl+Alt+M"
-        enabled: addNote.visible
+        enabled: selectionBar.visible
         onActivated: doc.requestNote()
     }
 }
