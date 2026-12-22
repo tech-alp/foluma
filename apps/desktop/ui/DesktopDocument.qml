@@ -180,6 +180,18 @@ Item {
     }
     // Shortcuts for the first entries of textTypes: body text and the headings.
     readonly property int typeKeys: 4
+    function typeKeyName(index: int): string {
+        return index < typeKeys ? (Qt.platform.os === "osx" ? "⌘" : "Ctrl+") + index : "";
+    }
+    // Changes the block with the caret. Without one, or in a block that keeps its type, adds a block below.
+    function chooseType(type: var): void {
+        if (page.activeFocus && Window.activeFocusItem?.cursorPosition !== undefined && (page.draftAfterId || textTypeName(page.activeBlockId))) {
+            turnCaretBlockInto(type);
+            return;
+        }
+        insertTarget = page.activeBlockId;
+        insertBlock(type.prefix + (type.prefix ? type.label : qsTr("Text")));
+    }
     function turnCaretBlockInto(type: var): void {
         const caret = Window.activeFocusItem?.cursorPosition;
         if (caret === undefined)
@@ -205,11 +217,6 @@ Item {
         insertMenu.x = Math.max(0, Math.min(at.x, doc.width - insertMenu.width));
         insertMenu.y = Math.max(0, at.y + insertMenu.height <= doc.height ? at.y : at.y - button.height - insertMenu.height);
         insertMenu.open();
-    }
-    function headingMarkdown(sub: bool): string {
-        // Plan sections use level 2, so plan headings start one level lower.
-        const level = (isPlan ? 3 : 2) + (sub ? 1 : 0);
-        return "#".repeat(level) + " " + (sub ? qsTr("Subheading") : qsTr("Heading"));
     }
     Connections {
         target: doc.controller
@@ -252,21 +259,16 @@ Item {
             objectName: "editorToolbar"
             spacing: 1
             visible: doc.blocks.editable
-            EditorTool {
-                id: addBlockTool
-                objectName: "toolbarAddBlock"
-                symbol: "add"
-                hint: qsTr("Add block")
-                onClicked: doc.openInsertMenu(page.activeBlockId, addBlockTool, false)
-            }
-            EditorTool {
+            MenuTool {
                 id: headingTool
                 objectName: "toolbarHeading"
-                symbol: "title"
-                hint: qsTr("Heading and subheading")
+                letter: "H"
+                hint: qsTr("Text and headings")
                 onClicked: {
-                    doc.insertTarget = page.activeBlockId;
-                    headingsMenu.popup(headingTool, 0, height);
+                    const at = mapToItem(doc, 0, height);
+                    headingsMenu.x = at.x;
+                    headingsMenu.y = at.y;
+                    headingsMenu.open();
                 }
             }
             EditorTool {
@@ -274,7 +276,7 @@ Item {
                 hint: qsTr("Add checklist item")
                 onClicked: page.insertAfter(page.activeBlockId, "- [ ] " + qsTr("Task"))
             }
-            EditorTool {
+            MenuTool {
                 id: listTool
                 symbol: "format_list_bulleted"
                 hint: qsTr("Add list")
@@ -366,6 +368,9 @@ Item {
             contentItem: Material3ButtonContent {
                 control: chatToggle
             }
+            background: ToolSurface {
+                tool: chatToggle
+            }
             Accessible.name: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
             onClicked: doc.toggleConversation()
         }
@@ -385,20 +390,137 @@ Item {
     // Tools never take focus, so the block editor keeps its cursor and selection.
     // The style sizes the icon button around its 48 px target; a forced size misplaces the state layer.
     component EditorTool: DesktopTool {
+        id: editorTool
+        property bool active: false
         focusPolicy: Qt.NoFocus
         SK.StyleVariation.variations: ["iconExtraSmall", "iconStandard"]
-    }
-    SK.Menu {
-        id: headingsMenu
-        SK.MenuItem {
-            objectName: "insertHeading"
-            text: qsTr("Heading")
-            onTriggered: doc.insertBlock(doc.headingMarkdown(false))
+        background: ToolSurface {
+            tool: editorTool
+            active: editorTool.active
         }
-        SK.MenuItem {
-            objectName: "insertSubheading"
-            text: qsTr("Subheading")
-            onTriggered: doc.insertBlock(doc.headingMarkdown(true))
+    }
+    // One corner in every state; the bar around the tools has the larger one. Qavsi's icon buttons are
+    // round until they are checked, and a theme's variations win over any that the app adds to the style.
+    component ToolSurface: Rectangle {
+        required property SK.Button tool
+        property bool active: false
+        implicitWidth: 30
+        implicitHeight: 30
+        radius: doc.theme.radiusSmall
+        color: Qt.tint(active ? doc.theme.secondaryContainer : "transparent", Qt.alpha(doc.theme.surfaceForeground, !tool.enabled ? 0 : tool.down ? doc.theme.interactionOpacity : tool.hovered ? doc.theme.hoverOpacity : 0))
+    }
+    // A tool that opens a menu says so with an arrow.
+    component MenuTool: EditorTool {
+        id: menuTool
+        property string letter
+        contentItem: RowLayout {
+            spacing: 0
+            DesktopGlyph {
+                visible: !menuTool.letter
+                symbol: menuTool.symbol
+                size: 20
+                color: doc.theme.surfaceVariantForeground
+            }
+            Text {
+                visible: !!menuTool.letter
+                text: menuTool.letter
+                font.family: doc.theme.titleMedium.family
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+                color: doc.theme.surfaceVariantForeground
+            }
+            DesktopGlyph {
+                symbol: "expand_more"
+                size: 16
+                color: doc.theme.surfaceVariantForeground
+            }
+        }
+    }
+    // Takes no focus, so the caret stays in the block that changes.
+    SK.Popup {
+        id: headingsMenu
+        parent: doc
+        width: 260
+        height: types.implicitHeight + 16
+        leftPadding: 8
+        rightPadding: 8
+        topPadding: 8
+        bottomPadding: 8
+        focus: false
+        closePolicy: SK.Popup.CloseOnPressOutside
+        property string current
+        onAboutToShow: current = page.draftAfterId ? (doc.textTypes.find(type => type.prefix === page.draftPrefix)?.label ?? "") : page.activeBlockId ? doc.textTypeName(page.activeBlockId) : ""
+        background: RaisedSurface {}
+        contentItem: Column {
+            id: types
+            Repeater {
+                model: doc.textTypes.slice(0, doc.typeKeys)
+                delegate: TypeRow {
+                    required property int index
+                    objectName: "textType_" + index
+                    width: types.width
+                    height: 40
+                    keys: doc.typeKeyName(index)
+                    highlighted: modelData.label === headingsMenu.current
+                    onClicked: {
+                        headingsMenu.close();
+                        doc.chooseType(modelData);
+                    }
+                }
+            }
+        }
+    }
+    // A block type or insert command: symbol, name and shortcut.
+    component TypeRow: SK.ItemDelegate {
+        id: command
+        required property var modelData
+        property string keys
+        text: modelData.label
+        focusPolicy: Qt.NoFocus
+        leftPadding: 12
+        rightPadding: 12
+        background: Rectangle {
+            radius: 8
+            color: command.highlighted ? doc.theme.secondaryContainer : command.hovered ? doc.theme.surfaceContainerHigh : "transparent"
+        }
+        contentItem: RowLayout {
+            spacing: 12
+            DesktopGlyph {
+                symbol: command.modelData.symbol
+                size: 20
+                color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
+            }
+            Text {
+                // Headings look like what they turn into.
+                readonly property int level: ["format_h3", "format_h2", "format_h1"].indexOf(command.modelData.symbol) + 1
+                Layout.fillWidth: true
+                text: command.text
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.family: doc.theme.bodyLarge.family
+                font.pixelSize: [15, 16, 19, 22][level]
+                font.weight: level ? Font.DemiBold : Font.Normal
+                color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceForeground
+            }
+            Text {
+                visible: !!text
+                text: command.keys
+                font: doc.theme.labelMedium
+                color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
+            }
+        }
+    }
+    component RaisedSurface: Rectangle {
+        color: selectionBar.color
+        radius: doc.theme.radiusMedium
+        border.color: doc.theme.outlineVariant
+        RectangularShadow {
+            z: -1
+            anchors.fill: parent
+            radius: parent.radius
+            blur: 24
+            offset.y: 8
+            color: Qt.rgba(0, 0, 0, 0.3)
         }
     }
     SK.Popup {
@@ -412,19 +534,7 @@ Item {
         bottomPadding: 8
         readonly property int rowHeight: 40
         readonly property int headingHeight: 28
-        background: Rectangle {
-            color: selectionBar.color
-            radius: doc.theme.radiusMedium
-            border.color: doc.theme.outlineVariant
-            RectangularShadow {
-                z: -1
-                anchors.fill: parent
-                radius: parent.radius
-                blur: 24
-                offset.y: 8
-                color: Qt.rgba(0, 0, 0, 0.3)
-            }
-        }
+        background: RaisedSurface {}
         focus: true
         closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
         property bool fromDraft: false
@@ -436,7 +546,7 @@ Item {
             if (fromDraft || doc.textTypeName(doc.insertTarget))
                 entries.push(...doc.textTypes.map((type, index) => Object.assign({
                         group: turn,
-                        keys: index < doc.typeKeys ? (Qt.platform.os === "osx" ? "⌘" : "Ctrl+") + index : ""
+                        keys: doc.typeKeyName(index)
                     }, type)));
             entries.push({
                 id: "insertParagraph",
@@ -560,48 +670,13 @@ Item {
                     color: doc.theme.surfaceVariantForeground
                     text: section
                 }
-                delegate: SK.ItemDelegate {
-                    id: command
-                    required property var modelData
+                delegate: TypeRow {
                     required property int index
                     objectName: modelData.id || ""
                     width: ListView.view.width
                     height: insertMenu.rowHeight
-                    text: modelData.label
+                    keys: modelData.keys ?? ""
                     highlighted: insertMenu.current === index
-                    focusPolicy: Qt.NoFocus
-                    leftPadding: 12
-                    rightPadding: 12
-                    background: Rectangle {
-                        radius: 8
-                        color: command.highlighted ? doc.theme.secondaryContainer : command.hovered ? doc.theme.surfaceContainerHigh : "transparent"
-                    }
-                    contentItem: RowLayout {
-                        spacing: 12
-                        DesktopGlyph {
-                            symbol: command.modelData.symbol
-                            size: 20
-                            color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
-                        }
-                        Text {
-                            // Headings look like what they turn into.
-                            readonly property int level: ["format_h3", "format_h2", "format_h1"].indexOf(command.modelData.symbol) + 1
-                            Layout.fillWidth: true
-                            text: command.text
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            font.family: doc.theme.bodyLarge.family
-                            font.pixelSize: [15, 16, 19, 22][level]
-                            font.weight: level ? Font.DemiBold : Font.Normal
-                            color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceForeground
-                        }
-                        Text {
-                            visible: !!text
-                            text: command.modelData.keys ?? ""
-                            font: doc.theme.labelMedium
-                            color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
-                        }
-                    }
                     onClicked: insertMenu.run(modelData)
                 }
             }
@@ -1080,8 +1155,12 @@ Item {
                 visible: selectionBar.formats
             }
             DesktopTool {
+                id: noteTool
                 objectName: "addNote"
                 focusPolicy: Qt.NoFocus
+                background: ToolSurface {
+                    tool: noteTool
+                }
                 symbol: "add_comment"
                 text: qsTr("Add note")
                 onClicked: doc.requestNote()
@@ -1144,21 +1223,12 @@ Item {
     component FormatTool: EditorTool {
         id: formatTool
         property string format
-        readonly property bool active: page.selectionFormats.includes(format)
+        active: page.selectionFormats.includes(format)
         visible: selectionBar.formats
         Accessible.checkable: true
         Accessible.checked: active
         onClicked: if (format !== "link")
             selectionBar.toggle(format)
-        Rectangle {
-            z: -1
-            anchors.centerIn: parent
-            width: 32
-            height: 32
-            radius: 8
-            visible: formatTool.active
-            color: doc.theme.secondaryContainer
-        }
     }
     AnnotationPopup {
         id: annotation
@@ -1168,6 +1238,12 @@ Item {
         onQueued: doc.noteQueued()
         // The selection only marked the passage while the note card was open.
         onClosed: page.clearSelection()
+    }
+    // The heading menu has no focus, so it cannot see Escape itself.
+    Shortcut {
+        sequence: "Escape"
+        enabled: headingsMenu.visible
+        onActivated: headingsMenu.close()
     }
     Instantiator {
         model: doc.typeKeys

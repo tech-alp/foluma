@@ -1255,6 +1255,48 @@ private slots:
         QVERIFY(document->property("narrowPage").toBool());
         QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join("\n")));
     }
+    void headingMenuChangesTheBlockWithTheCaret()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Ilk\n\nIkinci satir\n", {1080, 700}));
+        auto *text = ui.editor("Ikinci");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 6));
+        QTRY_VERIFY(text->hasActiveFocus());
+        text->setProperty("cursorPosition", 6);
+        QVERIFY(ui.click("toolbarHeading"));
+        QTRY_VERIFY(ui.shown("textType_2"));
+        QVERIFY(text->hasActiveFocus());
+        QVERIFY(ui.item("textType_0")->property("highlighted").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("textType_2"));
+        QVERIFY(text->hasActiveFocus());
+        QVERIFY(ui.click("toolbarHeading"));
+        QTRY_VERIFY(ui.shown("textType_2"));
+        QVERIFY(ui.click("textType_2"));
+        QTRY_COMPARE(ui.host.model()->source(), "Ilk\n\n## Ikinci satir\n");
+        QTRY_VERIFY(!ui.shown("textType_2"));
+        QTRY_VERIFY(ui.editor("Ikinci") && ui.editor("Ikinci")->hasActiveFocus());
+        QCOMPARE(ui.editor("Ikinci")->property("cursorPosition").toInt(), 6);
+        // Tools in the selection bar have one corner radius, at rest and pressed.
+        QMetaObject::invokeMethod(ui.editor("Ikinci"), "select", Q_ARG(int, 0), Q_ARG(int, 6));
+        QTRY_VERIFY(ui.shown("selectionBold"));
+        for (const auto *name :
+             {"selectionBold", "selectionStrikethrough", "addNote", "toolbarHeading", "toggleConversation"}) {
+            auto *tool = ui.item(name);
+            auto *surface = tool->property("background").value<QQuickItem *>();
+            QCOMPARE(surface->property("radius").toReal(), 8.0);
+            const auto rest = surface->property("color").value<QColor>();
+            const auto at = tool->mapToScene(tool->boundingRect().center()).toPoint();
+            QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, at);
+            QVERIFY(tool->property("pressed").toBool());
+            QCOMPARE(surface->property("radius").toReal(), 8.0);
+            QVERIFY(surface->property("color").value<QColor>() != rest);
+            // Released outside, so the tool does nothing.
+            QTest::mouseMove(ui.window, QPoint(2, 2));
+            QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, QPoint(2, 2));
+        }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void downArrowAtDocumentEndKeepsCaretInLastParagraph()
     {
         DesktopUi ui;
@@ -1904,9 +1946,10 @@ private slots:
         QTest::keyClick(ui.window, Qt::Key_Escape);
         QTRY_VERIFY(model->source().contains("Türkçe açıklama 🧪 edited\n"));
         QVERIFY(ui.editor("🧪 edited") == text);
+        // Without a caret the heading menu adds a block below the active one.
         QVERIFY(ui.click("toolbarHeading"));
-        QTRY_VERIFY(ui.item("insertSubheading"));
-        QVERIFY(ui.click("insertSubheading"));
+        QTRY_VERIFY(ui.shown("textType_3"));
+        QVERIFY(ui.click("textType_3"));
         QTRY_VERIFY(model->source().contains("🧪 edited\n\n#### Subheading\n\n### Ayrıntı"));
         auto *heading = ui.editor("Subheading");
         QTRY_VERIFY(heading && heading->hasActiveFocus());
