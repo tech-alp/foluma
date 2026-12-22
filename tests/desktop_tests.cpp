@@ -555,6 +555,7 @@ private slots:
         QTest::keyClick(ui.window, Qt::Key_Down);
         QTest::keyClick(ui.window, Qt::Key_Return);
         QTRY_COMPARE(ui.host.model()->source(), "## Bir iki karar\n\nAra\n\nSon satir\n");
+        QTRY_VERIFY(ui.editor("Bir") && ui.editor("Bir")->hasActiveFocus());
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void strikethroughButtonStrikesTheSelection()
@@ -1163,6 +1164,56 @@ private slots:
         const auto colour = [&](QPointF at) { return image.pixelColor((at * image.devicePixelRatio()).toPoint()); };
         const auto entry = box("undoDocumentAction");
         QVERIFY(colour(entry.topRight() + QPointF(-8, 8)) != colour(entry.topLeft() + QPointF(-12, 8)));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void commandDigitsChangeTheBlockTypeAndKeepTheCaret()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Ilk\n\nIkinci satir\n\n- madde\n", {1080, 700}));
+        const auto source = [&] { return ui.host.model()->source(); };
+        auto *text = ui.editor("Ikinci");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 6));
+        QTRY_VERIFY(text->hasActiveFocus());
+        text->setProperty("cursorPosition", 6);
+        // Typing that is not saved yet goes along, and the caret stays where it was.
+        QTest::keyClick(ui.window, Qt::Key_X);
+        QTest::keyClick(ui.window, Qt::Key_1, Qt::ControlModifier);
+        QTRY_COMPARE(source(), "Ilk\n\n# Ikincix satir\n\n- madde\n");
+        QTRY_VERIFY(ui.editor("Ikincix") && ui.editor("Ikincix")->hasActiveFocus());
+        QCOMPARE(ui.editor("Ikincix")->property("cursorPosition").toInt(), 7);
+        const auto revision = ui.host.model()->revision();
+        QTest::keyClick(ui.window, Qt::Key_1, Qt::ControlModifier);
+        QCOMPARE(ui.host.model()->revision(), revision);
+        QTest::keyClick(ui.window, Qt::Key_3, Qt::ControlModifier);
+        QTRY_COMPARE(source(), "Ilk\n\n### Ikincix satir\n\n- madde\n");
+        QTest::keyClick(ui.window, Qt::Key_0, Qt::ControlModifier);
+        QTRY_COMPARE(source(), "Ilk\n\nIkincix satir\n\n- madde\n");
+        // A new line takes the type before it has text.
+        QTest::keyClick(ui.window, Qt::Key_End);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.item("paragraphDraftEditor") && ui.item("paragraphDraftEditor")->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_2, Qt::ControlModifier);
+        ui.typeText("Yeni");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(source(), "Ilk\n\nIkincix satir\n\n## Yeni\n\n- madde\n");
+        // An emptied heading turns into an empty line in its place.
+        QTRY_VERIFY(ui.editor("Yeni"));
+        auto *heading = ui.editor("Yeni");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(heading, 2));
+        QTRY_VERIFY(heading->hasActiveFocus());
+        for (int left = 4; left > 0; --left) {
+            heading->setProperty("cursorPosition", heading->property("length"));
+            QTest::keyClick(ui.window, Qt::Key_Backspace);
+        }
+        QTest::keyClick(ui.window, Qt::Key_0, Qt::ControlModifier);
+        QTRY_VERIFY(ui.item("paragraphDraftEditor") && ui.item("paragraphDraftEditor")->hasActiveFocus());
+        ui.typeText("Duz");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(source(), "Ilk\n\nIkincix satir\n\nDuz\n\n- madde\n");
+        // The keys belong to the page: typing elsewhere leaves the document alone.
+        QVERIFY(ui.click("conversationComposer"));
+        QTest::keyClick(ui.window, Qt::Key_1, Qt::ControlModifier);
+        QCOMPARE(source(), "Ilk\n\nIkincix satir\n\nDuz\n\n- madde\n");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void downArrowAtDocumentEndKeepsCaretInLastParagraph()

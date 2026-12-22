@@ -144,9 +144,33 @@ Item {
         }[data.blockType];
         return prefix === undefined ? "" : (textTypes.find(type => type.prefix === prefix)?.label ?? qsTr("Heading"));
     }
-    function turnInto(target: string, prefix: string): void {
-        if (blocks.replaceRange(target, prefix + blocks.block(target).content, [], controller.model.revision))
-            page.focusTextAt(target, -1);
+    function turnInto(target: string, prefix: string, caret = -1): void {
+        const content = blocks.block(target).content;
+        const row = blocks.indexOf(target);
+        if (!prefix && !content) {
+            // Markdown has no empty paragraph: the empty line takes the place of the block.
+            if (row > 0 && blocks.remove([target], controller.model.revision))
+                page.draftAfterId = blocks.idAt(row - 1);
+            return;
+        }
+        // A block gets a new id with its new type.
+        if (blocks.replaceRange(target, prefix + content, [], controller.model.revision))
+            page.focusTextAt(blocks.idAt(row), caret);
+    }
+    // Shortcuts for the first entries of textTypes: body text and the headings.
+    readonly property int typeKeys: 4
+    function turnCaretBlockInto(type: var): void {
+        const caret = Window.activeFocusItem?.cursorPosition;
+        if (caret === undefined)
+            return;
+        if (page.draftAfterId) {
+            page.draftPrefix = type.prefix;
+            return;
+        }
+        const target = page.activeBlockId;
+        const name = textTypeName(target);
+        if (name && name !== type.label && page.commitActiveEdit())
+            turnInto(target, type.prefix, caret);
     }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
         if (!fromDraft && !page.commitActiveEdit())
@@ -356,8 +380,9 @@ Item {
             const add = qsTr("Insert below");
             const entries = [];
             if (fromDraft || doc.textTypeName(doc.insertTarget))
-                entries.push(...doc.textTypes.map(type => Object.assign({
-                        group: turn
+                entries.push(...doc.textTypes.map((type, index) => Object.assign({
+                        group: turn,
+                        keys: index < doc.typeKeys ? (Qt.platform.os === "osx" ? "⌘" : "Ctrl+") + index : ""
                     }, type)));
             entries.push({
                 id: "insertParagraph",
@@ -515,6 +540,12 @@ Item {
                             font.pixelSize: [15, 16, 19, 22][level]
                             font.weight: level ? Font.DemiBold : Font.Normal
                             color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceForeground
+                        }
+                        Text {
+                            visible: !!text
+                            text: command.modelData.keys ?? ""
+                            font: doc.theme.labelMedium
+                            color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
                         }
                     }
                     onClicked: insertMenu.run(modelData)
@@ -1082,6 +1113,15 @@ Item {
         onQueued: doc.noteQueued()
         // The selection only marked the passage while the note card was open.
         onClosed: page.clearSelection()
+    }
+    Instantiator {
+        model: doc.typeKeys
+        delegate: Shortcut {
+            required property int index
+            sequence: "Ctrl+" + index
+            enabled: doc.blocks.editable && page.activeFocus && !page.hasRange
+            onActivated: doc.turnCaretBlockInto(doc.textTypes[index])
+        }
     }
     Shortcut {
         sequence: "Ctrl+Alt+M"
