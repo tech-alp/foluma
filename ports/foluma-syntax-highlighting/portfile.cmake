@@ -5,11 +5,12 @@ endif()
 vcpkg_download_distfile(
     ARCHIVE
     URLS
-    "https://download.kde.org/Attic/frameworks/6.14/syntax-highlighting-${VERSION}.tar.xz"
+    "https://download.kde.org/stable/frameworks/6.33/syntax-highlighting-${VERSION}.tar.xz"
+    "https://download.kde.org/Attic/frameworks/6.33/syntax-highlighting-${VERSION}.tar.xz"
     FILENAME
     "syntax-highlighting-${VERSION}.tar.xz"
     SHA512
-    9763f778d1bc9635a2ca2f7515c2d2a59948775751781c9fc5abe3acbd5a63fc4123024fafb56fd4a1be174af1fae0ddf23dec78e15713db5805dfe51e176547)
+    d1f930b030995cdd25b9877115b1ee7c77c617be2e1d7345b99cc33e68b80c462283fb0e5458cf627fc0fe7505577fef36f7284e3210c9046e061a87642b81c2)
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 vcpkg_cmake_configure(
     SOURCE_PATH
@@ -17,7 +18,7 @@ vcpkg_cmake_configure(
     OPTIONS
     "-DQt6_ROOT=$ENV{Qt6_ROOT}"
     "-DCMAKE_PREFIX_PATH=$ENV{Qt6_ROOT}"
-    "-DECM_DIR=${CURRENT_HOST_INSTALLED_DIR}/share/ecm"
+    "-DECM_DIR=${CURRENT_HOST_INSTALLED_DIR}/share/foluma-kde-ecm/ECM/cmake"
     -DBUILD_TESTING=OFF
     -DCMAKE_DISABLE_FIND_PACKAGE_XercesC=ON
     -DCMAKE_DISABLE_FIND_PACKAGE_Qt6Quick=ON

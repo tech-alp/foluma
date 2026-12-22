@@ -84,6 +84,24 @@ set_tests_properties(foluma_cli_skills_link PROPERTIES FIXTURES_REQUIRED cli_hom
 set_tests_properties(foluma_cli_skills_status PROPERTIES FIXTURES_REQUIRED cli_links)
 set_tests_properties(foluma_cli_skills_unlink PROPERTIES FIXTURES_CLEANUP cli_links)
 
+# Exercise the installed executable and its own resources, not the build CLI.
+# Absolute destinations cannot be safely redirected into this isolated prefix.
+include(GNUInstallDirs)
+if(NOT IS_ABSOLUTE "${CMAKE_INSTALL_BINDIR}" AND NOT IS_ABSOLUTE "${CMAKE_INSTALL_DATADIR}")
+    add_test(
+        NAME foluma_cli_installed
+        COMMAND
+            ${CMAKE_COMMAND}
+            "-DBUILD_DIR=${PROJECT_BINARY_DIR}"
+            "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/installed-cli"
+            "-DBINDIR=${CMAKE_INSTALL_BINDIR}"
+            "-DDATADIR=${CMAKE_INSTALL_DATADIR}"
+            "-DCLI_NAME=$<TARGET_FILE_NAME:foluma_cli>"
+            "-DCONFIG=$<CONFIG>"
+            -P
+            "${CMAKE_CURRENT_SOURCE_DIR}/installed_cli.cmake")
+endif()
+
 if(TARGET foluma_desktop)
     qt_add_executable(foluma_desktop_tests desktop_tests.cpp)
     target_link_libraries(foluma_desktop_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::Test)
