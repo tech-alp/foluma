@@ -484,6 +484,18 @@ private slots:
         QTRY_COMPARE(model->source(), "# Plan\n\nFirst **line\nsecond** line\nthird line more\n\nEnd\n");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void blocksShareOneLeftEdge()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Bir\n\nAra\n\nSon\n", {1240, 800}));
+        const auto left = [&](const char *text) { return ui.editor(text)->mapToScene({0, 0}).x(); };
+        for (const int width : {1240, 1440, 1100}) {
+            ui.window->resize(width, 800);
+            QTest::qWait(100);
+            QCOMPARE(left("Ara"), left("Bir"));
+            QCOMPARE(left("Son"), left("Bir"));
+        }
+    }
     void selectionBarFormatsLinksAndTurnsTheBlock()
     {
         DesktopUi ui;

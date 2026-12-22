@@ -121,7 +121,10 @@ BlockSweep {
     onSweepFinished: view.endSweep()
 
     objectName: "block_" + blockId
-    x: view.contentInset
+    // ListView owns a delegate's x and resets it for some rows only, so the inset is a translation.
+    transform: Translate {
+        x: block.view.contentInset
+    }
     width: view.blockWidth
     height: Math.max(body.height, 28) + 8 + (draft.active ? draft.height : 0)
     opacity: view.dragBlockId === blockId ? 0.4 : 1
