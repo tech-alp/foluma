@@ -81,7 +81,7 @@ private:
     void report(const QString &);
     struct OpenPlan
     {
-        QString path;
+        QString id, path;
         QByteArray token;
         std::unique_ptr<quick::PlanListModel> model;
         ReviewController primaryReview;

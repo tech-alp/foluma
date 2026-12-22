@@ -95,7 +95,8 @@ bool ReviewController::copyAgentConnection()
            "Run the CLI with arguments: poll %2\n"
            "When a request arrives, read its notes and editable Markdown blocks. Send JSON on stdin to the CLI with "
            "arguments: reply %2\n"
-           "Use the original requestId and either a message string or an edits array of blockId and full replacement "
+           "Echo the original planId, sessionId and requestId, and either a message string or an edits array of "
+           "blockId and full replacement "
            "Markdown. Preserve task markers. Propose edits only; never write the plan file yourself. Poll again after "
            "replying, until I stop or the session closes.")
             .arg(QDir::cleanPath(cli), agentEndpoint());
@@ -132,12 +133,26 @@ void ReviewController::invalidateAgentRequests()
     agentRequests_.clear();
     bridge_->reset();
 }
+bool ReviewController::RequestIdentity::matches(const QJsonObject &reply) const
+{
+    // Old clients only send requestId. It is globally unique and already bound
+    // to this bridge; any supplied routing fields must agree with that binding.
+    const bool scoped = reply.contains("planId") || reply.contains("sessionId");
+    return reply.value("requestId").toString() == requestId &&
+           (!scoped ||
+            (reply.value("planId").toString() == planId && reply.value("sessionId").toString() == sessionId));
+}
 bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
 {
     const auto id = reply.value("requestId").toString();
     const auto request = agentRequests_.find(id);
     if (request == agentRequests_.end()) {
         why = tr("Unknown or expired review request");
+        return false;
+    }
+    const auto &identity = request->second.identity;
+    if (identity.planId != planId_ || identity.sessionId != sessionId_ || !identity.matches(reply)) {
+        why = tr("Reply belongs to a different plan or agent session");
         return false;
     }
     const auto text = reply.value("message").toString();
@@ -166,7 +181,7 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
             why = tr("The document changed; request a new suggestion");
             return false;
         }
-        BatchProposal batch{revision, {}, {}};
+        BatchProposal batch{identity, revision, {}, {}};
         QSet<QString> seen;
         for (const auto &entry : entries) {
             const auto operation = entry.toObject();
@@ -233,10 +248,12 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
     notify();
     return true;
 }
-void ReviewController::reset(quick::PlanListModel *model)
+void ReviewController::reset(quick::PlanListModel *model, const QString &planId)
 {
     disconnect(modelConnection_);
     model_ = model;
+    planId_ = planId;
+    sessionId_ = QUuid::createUuid().toString(QUuid::Id128);
     drafts_.clear();
     conversationDraft_.clear();
     conversationError_.clear();
@@ -305,9 +322,8 @@ bool ReviewController::validAnchor(const QVariantMap &anchor)
         (anchor.contains("blockId") && model_->blocks()->indexOf(anchor.value("blockId").toString()) < 0) ||
         (!anchor.value("endBlockId").toString().isEmpty() &&
          model_->blocks()->indexOf(anchor.value("endBlockId").toString()) < 0) ||
-        !validStart || !validEnd || start < 0 ||
-        end <= start || end - start != quote.size() || quote.trimmed().isEmpty() || !quote.isValidUtf16() ||
-        quote.contains(QChar::Null)) {
+        !validStart || !validEnd || start < 0 || end <= start || end - start != quote.size() ||
+        quote.trimmed().isEmpty() || !quote.isValidUtf16() || quote.contains(QChar::Null)) {
         return failConversation(tr("Select a current passage in the document."));
     }
     if (quote.toUtf8().size() > 65536) {
@@ -415,7 +431,10 @@ bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
     for (auto it = blocks.cbegin(); it != blocks.cend(); ++it) {
         targets.append(QJsonObject::fromVariantMap(it.value().toMap()));
     }
-    const QJsonObject payload{{"requestId", id},
+    const RequestIdentity identity{planId_, sessionId_, id};
+    const QJsonObject payload{{"planId", identity.planId},
+                              {"sessionId", identity.sessionId},
+                              {"requestId", id},
                               {"blocks", targets},
                               {"taskId", QString::fromStdString(request.taskId)},
                               {"revision", QString::number(request.revision)},
@@ -426,7 +445,7 @@ bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
     if (QJsonDocument(payload).toJson(QJsonDocument::Compact).size() + 1 > agent::maxFrame) {
         return failConversation(tr("This batch is too large. Send fewer notes."));
     }
-    agentRequests_.emplace(id, AgentRequest{request, std::move(blocks)});
+    agentRequests_.emplace(id, AgentRequest{identity, request, std::move(blocks)});
     for (auto *message : messages) {
         message->agentRequestId = id;
         message->queued = false;
@@ -587,10 +606,17 @@ QVariantMap ReviewController::proposal(const QString &id) const
 {
     if (const auto batch = batchProposals_.find(id); batch != batchProposals_.end()) {
         const auto &value = batch->second;
-        const auto status = value.status == ReviewStatus::Pending && value.revision != model_->revision()
+        const auto status = value.status == ReviewStatus::Pending &&
+                                    (value.identity.planId != planId_ || value.identity.sessionId != sessionId_ ||
+                                     value.revision != model_->revision())
                                 ? ReviewStatus::Stale
                                 : value.status;
-        return {{"id", id}, {"status", statusName(status)}, {"changes", value.changes}};
+        return {{"id", id},
+                {"planId", value.identity.planId},
+                {"sessionId", value.identity.sessionId},
+                {"revision", QString::number(value.revision)},
+                {"status", statusName(status)},
+                {"changes", value.changes}};
     }
     if (!queue_) {
         return {};

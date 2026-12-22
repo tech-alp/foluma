@@ -42,7 +42,7 @@ public:
     bool agentReady() const;
     bool agentBusy() const;
     Q_INVOKABLE bool copyAgentConnection();
-    void reset(quick::PlanListModel *);
+    void reset(quick::PlanListModel *, const QString &planId);
     int version() const { return version_; }
     bool hasDrafts() const;
     QVariantList requests() const;
@@ -82,8 +82,14 @@ private:
         bool fromAgent = false;
         QString batchId;
     };
+    struct RequestIdentity
+    {
+        QString planId, sessionId, requestId;
+        bool matches(const QJsonObject &) const;
+    };
     struct BatchProposal
     {
+        RequestIdentity identity;
         std::uint64_t revision;
         std::vector<Edit> edits;
         QVariantList changes;
@@ -91,6 +97,7 @@ private:
     };
     struct AgentRequest
     {
+        RequestIdentity identity;
         ReviewRequest legacy;
         QVariantMap blocks;
     };
@@ -107,6 +114,7 @@ private:
     quick::PlanListModel *model_ = nullptr;
     QMetaObject::Connection modelConnection_;
     std::map<QString, QString> drafts_;
+    QString planId_, sessionId_;
     QString conversationDraft_, conversationError_;
     QVariantMap anchor_;
     std::vector<Message> messages_;

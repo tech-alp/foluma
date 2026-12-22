@@ -1726,12 +1726,31 @@ private slots:
         QCOMPARE(secondPoll.exitCode(), 0);
         const auto secondRequest = QJsonDocument::fromJson(secondPoll.readAllStandardOutput()).object();
 
+        QVERIFY(!firstRequest.value("planId").toString().isEmpty());
+        QVERIFY(!firstRequest.value("sessionId").toString().isEmpty());
+        QVERIFY(firstRequest.value("planId") != secondRequest.value("planId"));
+        QVERIFY(firstRequest.value("sessionId") != secondRequest.value("sessionId"));
+        // A valid request ID with another plan's routing fields must not consume the pending request.
+        QProcess wrong;
+        wrong.start(QStringLiteral(FOLUMA_CLI), {"reply", first->agentEndpoint()});
+        QVERIFY(wrong.waitForStarted());
+        wrong.write(QJsonDocument(QJsonObject{{"requestId", firstRequest.value("requestId")},
+                                              {"planId", secondRequest.value("planId")},
+                                              {"sessionId", secondRequest.value("sessionId")},
+                                              {"message", "Wrong plan"}})
+                        .toJson());
+        wrong.closeWriteChannel();
+        QTRY_COMPARE(wrong.state(), QProcess::NotRunning);
+        QVERIFY(wrong.exitCode() != 0);
         const auto replyTo = [](ReviewController *review, const QJsonObject &request, const QString &answer) {
             QProcess reply;
             reply.start(QStringLiteral(FOLUMA_CLI), {"reply", review->agentEndpoint()});
             QVERIFY(reply.waitForStarted());
-            reply.write(
-                QJsonDocument(QJsonObject{{"requestId", request.value("requestId")}, {"message", answer}}).toJson());
+            reply.write(QJsonDocument(QJsonObject{{"requestId", request.value("requestId")},
+                                                  {"planId", request.value("planId")},
+                                                  {"sessionId", request.value("sessionId")},
+                                                  {"message", answer}})
+                            .toJson());
             reply.closeWriteChannel();
             QTRY_COMPARE(reply.state(), QProcess::NotRunning);
             QCOMPARE(reply.exitCode(), 0);
@@ -1832,6 +1851,8 @@ private slots:
         QVERIFY(!firstRequest.value("requestId").toString().isEmpty());
         QVERIFY(!secondRequest.value("requestId").toString().isEmpty());
         QVERIFY(firstRequest.value("requestId") != secondRequest.value("requestId"));
+        QCOMPARE(firstRequest.value("planId"), secondRequest.value("planId"));
+        QVERIFY(firstRequest.value("sessionId") != secondRequest.value("sessionId"));
 
         QProcess secondReply;
         secondReply.start(QStringLiteral(FOLUMA_CLI), {"reply", second->agentEndpoint()});

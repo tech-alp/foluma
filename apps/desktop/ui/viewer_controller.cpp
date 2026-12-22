@@ -27,6 +27,7 @@ ViewerController::ViewerController(QObject *parent) : QObject(parent)
 std::unique_ptr<ViewerController::OpenPlan> ViewerController::makePlan(std::unique_ptr<quick::PlanListModel> model)
 {
     auto plan = std::make_unique<OpenPlan>();
+    plan->id = QUuid::createUuid().toString(QUuid::Id128);
     plan->model = std::move(model);
     connectReview(&plan->primaryReview);
     bindModel(*plan);
@@ -91,7 +92,7 @@ bool ViewerController::workspaceHasConversation() const
 void ViewerController::addAgentSession()
 {
     auto next = std::make_unique<ReviewController>();
-    next->reset(current().model.get());
+    next->reset(current().model.get(), current().id);
     connectReview(next.get());
     current().additionalReviews.push_back(std::move(next));
     emit agentSessionsChanged();
@@ -275,7 +276,7 @@ bool ViewerController::confirmLink()
 }
 void ViewerController::bindModel(OpenPlan &plan)
 {
-    plan.primaryReview.reset(plan.model.get());
+    plan.primaryReview.reset(plan.model.get(), plan.id);
     connect(plan.model.get(), &quick::PlanListModel::sessionChanged, this, &ViewerController::stateChanged);
     connect(plan.model.get(), &quick::PlanListModel::draftsChanged, this, &ViewerController::stateChanged);
     connect(plan.model.get(), &quick::PlanListModel::errorOccurred, this, &ViewerController::report);
