@@ -860,18 +860,29 @@ private slots:
         QCOMPARE(ui.host.localTaskImages(ui.host.model()->source(), ui.file.fileName()).size(), 1);
     }
 
+    void addBlockIsOfferedOnlyInAnEmptyDocument()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("", {1440, 960}));
+        QVERIFY(ui.click("appendBlock"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QVERIFY(ui.host.model()->blocks()->insertAfter({}, "First", ui.host.model()->revision()).size());
+        QTRY_VERIFY(!ui.shown("appendBlock"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
     void clipboardImagePastesAtDocumentEnd()
     {
         DesktopUi ui;
         QVERIFY(ui.open("# Title\n\nFirst\n\nLast\n", {1440, 960}));
         auto *first = ui.editor("First");
-        auto *add = ui.item("appendBlock");
-        QVERIFY(first && add);
+        auto *last = ui.editor("Last");
+        QVERIFY(first && last);
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(first, 2));
         QTRY_VERIFY(first->hasActiveFocus());
 
-        // The space above Add block belongs to the end of the document, not the old caret.
-        const auto bottom = add->mapToScene(QPointF(25, -12)).toPoint();
+        // The space below the last block belongs to the end of the document, not the old caret.
+        const auto bottom = last->mapToScene(QPointF(25, last->height() + 40)).toPoint();
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, bottom);
         QTRY_VERIFY(!first->hasActiveFocus());
         QCOMPARE(ui.host.model()->source(), "# Title\n\nFirst\n\nLast\n");

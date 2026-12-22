@@ -979,9 +979,10 @@ Item {
                 }
             }
 
+            // An empty document has no block with a + beside it and no line to type / in.
             DesktopTool {
                 objectName: "appendBlock"
-                visible: doc.blocks.editable
+                visible: doc.blocks.editable && page.count === 0
                 symbol: "add"
                 text: qsTr("Add block")
                 onClicked: doc.openInsertMenu("", this, false)
