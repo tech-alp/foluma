@@ -1098,6 +1098,52 @@ private slots:
         QVERIFY(text && text->hasActiveFocus());
         QCOMPARE(text->property("cursorPosition").toInt(), start + 1);
     }
+    void deletingATaskHeadingRemovesTheTaskAndKeepsItsText()
+    {
+        const auto before = QString::fromStdString(fixture());
+        DesktopUi ui;
+        QVERIFY(ui.open(before.toUtf8(), {1000, 900}));
+        auto *model = ui.host.model();
+        auto *heading = ui.editor("İlk iş");
+        heading->forceActiveFocus();
+        QMetaObject::invokeMethod(heading, "selectAll");
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(model->rowCount(), 2);
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(model->rowCount(), 1);
+        QCOMPARE(model->idAt(0), QString("b"));
+        QVERIFY(!model->source().contains("İlk iş") && model->source().contains("Türkçe açıklama"));
+        QCOMPARE(ui.window->activeFocusItem(), ui.editor("Yayın hazırlığı"));
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), before);
+
+        // From the title through the task heading into its text.
+        auto *title = ui.editor("Yayın hazırlığı");
+        title->forceActiveFocus();
+        title->setProperty("cursorPosition", 5);
+        for (int n = 0; n < 2; ++n) {
+            QTest::keyClick(ui.window, Qt::Key_Down, Qt::ShiftModifier);
+        }
+        QCOMPARE(ui.item("documentScroll")->property("rangeEnd").toInt(), 2);
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(model->rowCount(), 1);
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), before);
+
+        // From the start of the heading: the text that is left does not become its title.
+        QTRY_VERIFY(ui.editor("İlk iş"));
+        heading = ui.editor("İlk iş");
+        heading->forceActiveFocus();
+        heading->setProperty("cursorPosition", 0);
+        QTest::keyClick(ui.window, Qt::Key_Down, Qt::ShiftModifier);
+        const auto rest = QString("Türkçe açıklama").mid(ui.item("documentScroll")->property("rangeTo").toInt());
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(model->rowCount(), 1);
+        QVERIFY2(model->source().contains("\n\n" + rest), qPrintable(model->source()));
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), before);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void downArrowAtDocumentEndKeepsCaretInLastParagraph()
     {
         DesktopUi ui;

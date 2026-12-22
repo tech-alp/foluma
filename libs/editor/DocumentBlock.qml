@@ -935,6 +935,13 @@ BlockSweep {
                             event.accepted = true;
                             return;
                         }
+                        // Nothing is left to delete in the block, so the block itself goes; a task heading takes
+                        // its task with it. Unsaved typing goes along, so one undo brings it all back.
+                        if (length === 0) {
+                            view.removeEmptyBlock(block.blockId);
+                            event.accepted = true;
+                            return;
+                        }
                         const whole = length > 0 && selectionStart === 0 && selectionEnd === length;
                         const edge = selectionStart === selectionEnd && cursorPosition === (direction < 0 ? 0 : length);
                         if ((whole || edge) && commit() && view.eraseParagraphBoundary(block.blockId, direction, whole)) {

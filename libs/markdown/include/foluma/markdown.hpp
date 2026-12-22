@@ -31,6 +31,13 @@ struct Rewrite
     // Throws when the parsed result is not what the command meant; may refer to the state it came from.
     std::function<void(const State &after)> check = {};
 };
+// What a plugin changes in its own data when blocks that it owns are removed.
+struct Removal
+{
+    std::size_t begin, end;
+    std::string text;
+    std::function<void(const State &after)> check = {};
+};
 class Plugin
 {
 public:
@@ -41,6 +48,8 @@ public:
     virtual bool acceptsViewSource(std::string_view, const State &, bool) const { return false; }
     virtual State decode(const Input &) const = 0;
     virtual Rewrite rewrite(const State &, const std::vector<Edit> &) const = 0;
+    // `ids` are the task ids of the removed headings; the text below a heading stays in the document.
+    virtual Removal removeHeadings(const State &, const std::vector<std::string> &ids) const;
 };
 class Registry
 {

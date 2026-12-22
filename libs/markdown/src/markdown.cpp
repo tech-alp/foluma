@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <foluma/markdown.hpp>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <regex>
 #include <set>
 #include <string_view>
@@ -480,9 +481,6 @@ std::string applyBlockEdit(const State &state, const Edit &edit)
         source.replace(block->begin, block->end - block->begin, text);
         return source;
     }
-    if (block->type == "task") {
-        throw std::runtime_error("Move or remove a task with task commands");
-    }
     if (edit.operation == "block.remove") {
         removeBlock(source, block->begin, block->tail);
         return source;
@@ -531,9 +529,9 @@ std::string writeMove(const State &state, const BlockMove &move)
     }
     return source;
 }
-std::string applyBlockEdits(const State &state, const std::vector<Edit> &edits)
+std::string applyBlockEdits(const State &state, const std::vector<Edit> &edits, const std::optional<Removal> &removal)
 {
-    if (edits.size() == 1) {
+    if (edits.size() == 1 && !removal) {
         const auto &edit = edits.front();
         return edit.operation == "block.move" ? writeMove(state, resolveMove(state, edit))
                                               : applyBlockEdit(state, edit);
@@ -559,8 +557,19 @@ std::string applyBlockEdits(const State &state, const std::vector<Edit> &edits)
     }
     // Each command only touches its own block; going from the end keeps earlier offsets valid.
     auto current = state;
+    bool pending = removal.has_value();
+    const auto writeRemoval = [&] {
+        current.source.replace(removal->begin, removal->end - removal->begin, removal->text);
+        pending = false;
+    };
     for (const auto &[row, edit] : rows) {
+        if (pending && state.blocks[row].begin < removal->begin) {
+            writeRemoval();
+        }
         current.source = applyBlockEdit(current, *edit);
+    }
+    if (pending) {
+        writeRemoval();
     }
     return current.source;
 }
@@ -585,12 +594,29 @@ std::vector<std::pair<std::string, std::string>> shownViews(const State &state, 
     return result;
 }
 } // namespace
+Removal Plugin::removeHeadings(const State &, const std::vector<std::string> &) const
+{
+    throw std::runtime_error("This block cannot be removed");
+}
 // The only way a command changes a document: write, parse once, then check the result.
 State MarkdownCodec::apply(const State &state, const std::vector<Edit> &edits) const
 {
     const auto plugin = state.model ? registry_.get(state.type) : nullptr;
-    auto next = !edits.empty() && isBlockEdit(edits.front()) ? Rewrite{applyBlockEdits(state, edits)}
-                                                             : registry_.get(state.type)->rewrite(state, edits);
+    // A removed task heading takes the plugin's data for that task with it, in the same step.
+    std::vector<std::string> headings;
+    for (const auto &edit : edits) {
+        const auto block = std::ranges::find(state.blocks, edit.targetId, &Block::id);
+        if (edit.operation == "block.remove" && block != state.blocks.end() && block->type == "task") {
+            headings.push_back(block->taskId);
+        }
+    }
+    std::optional<Removal> removal;
+    if (plugin && !headings.empty()) {
+        removal = plugin->removeHeadings(state, headings);
+    }
+    auto next = !edits.empty() && isBlockEdit(edits.front())
+                    ? Rewrite{applyBlockEdits(state, edits, removal), removal ? removal->check : nullptr}
+                    : registry_.get(state.type)->rewrite(state, edits);
     auto candidate = parse(std::move(next.source));
     if (plugin) {
         if (candidate.type != state.type || candidate.documentId != state.documentId ||

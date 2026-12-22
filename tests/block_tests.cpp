@@ -1,4 +1,5 @@
 #include "test_helpers.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <foluma/session.hpp>
 
@@ -143,7 +144,6 @@ TEST_CASE("plan block commands keep task structure valid")
     CHECK(s.state().blocks.at(1).id == "b2");
     CHECK_FALSE(s.execute({blockEdit(s, "block.text", "b2", "### Demoted")}, 5));
     CHECK_FALSE(s.execute({blockEdit(s, "block.move", "b2", "b8")}, 5));
-    CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b2")}, 5));
     CHECK_FALSE(s.execute({blockEdit(s, "block.text", "missing", "x")}, 5));
     CHECK_FALSE(s.execute({{"wrong", "b3", "block.text", std::string("x")}}, 5));
     CHECK_FALSE(s.execute({blockEdit(s, "block.insertAfter", "b3", "  \n")}, 5));
@@ -162,8 +162,7 @@ TEST_CASE("several block removes are one undo step")
     CHECK(s.state().blocks.at(2).id == "b6");
     REQUIRE(s.undo(1));
     CHECK(s.state().source == before);
-    // A task in the range, a repeated block or a mixed batch rejects the whole step.
-    CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.remove", "b6")}, 2));
+    // A repeated block or a mixed batch rejects the whole step.
     CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.remove", "b3")}, 2));
     CHECK_FALSE(s.execute({blockEdit(s, "block.remove", "b3"), blockEdit(s, "block.move", "b4", "b7")}, 2));
     CHECK(s.state().source == before);
@@ -177,6 +176,46 @@ TEST_CASE("several block removes are one undo step")
     CHECK(s.state().source == before);
 }
 
+TEST_CASE("removing a task heading drops the task and keeps its text")
+{
+    const auto check = [](const std::string &source) {
+        Session s(planCodec(), source);
+        REQUIRE(s.state().model);
+        REQUIRE(plan(s.state()).tasks.size() == 2);
+        const auto row = [&](const std::string &type, const std::string &taskId) {
+            return std::ranges::find_if(s.state().blocks,
+                                        [&](const Block &b) { return b.type == type && b.taskId == taskId; })
+                ->id;
+        };
+        REQUIRE(s.execute({blockEdit(s, "block.remove", row("task", "a"))}, 0));
+        REQUIRE(plan(s.state()).tasks.size() == 1);
+        CHECK(plan(s.state()).tasks[0].id == "b");
+        CHECK(s.state().source.find("foluma-task:a") == std::string::npos);
+        CHECK(s.state().source.find("Türkçe açıklama") != std::string::npos);
+        CHECK(plan(s.state()).metadata.find("\"a\"") == std::string::npos);
+        REQUIRE(s.undo(1));
+        CHECK(s.state().source == source);
+        // Both headings, a paragraph between them and new text in the last block are one step.
+        const auto text = s.state().blocks.back().id;
+        REQUIRE(
+            s.execute({blockEdit(s, "block.remove", row("task", "a")), blockEdit(s, "block.remove", row("task", "b")),
+                       blockEdit(s, "block.remove", row("paragraph", "a")), blockEdit(s, "block.text", text, "Son")},
+                      2));
+        CHECK(plan(s.state()).tasks.empty());
+        CHECK(s.state().source.find("Türkçe") == std::string::npos);
+        CHECK(s.state().source.find("Son") != std::string::npos);
+        REQUIRE(s.undo(3));
+        CHECK(s.state().source == source);
+    };
+    check(fixture());
+    // The plan data can also come after the tasks.
+    auto moved = fixture();
+    const auto begin = moved.find("```foluma");
+    const auto end = moved.find("```\n", begin + 3) + 4;
+    const auto data = moved.substr(begin, end - begin);
+    moved.erase(begin, end - begin);
+    check(moved + "\n" + data);
+}
 TEST_CASE("checklist items are separate blocks and stay one tight list")
 {
     Session s(planCodec(), "- [ ] One\n- [x] Two\n  more\n\n* plain\n* list\n");

@@ -137,6 +137,11 @@ ListView {
         if (target)
             target.focusTextOffset(offset);
     }
+    function removeEmptyBlock(id: string): void {
+        const row = blocks.indexOf(id);
+        if (blocks.remove([id], session.revision))
+            focusTextAt(blocks.idAt(Math.max(0, row - 1)), row > 0 ? -1 : 0);
+    }
     function eraseParagraphBoundary(id: string, direction: int, whole: bool): bool {
         const row = blocks.indexOf(id);
         const other = blocks.idAt(row + direction);
@@ -383,15 +388,29 @@ ListView {
         const last = itemAtIndex(rangeEnd);
         if (!blocks.editable || !first || !last)
             return false;
-        const removed = [];
-        for (let row = rangeStart + 1; row <= rangeEnd; ++row)
-            removed.push(blocks.idAt(row));
-        const keep = first.markdownHead(rangeFrom) + text + last.markdownTail(rangeTo);
         const row = rangeStart;
-        const id = blocks.idAt(row);
-        const at = first.contentOffset(rangeFrom) + text.length;
-        // A rejected edit (for example a task heading in the range) reports through the model.
-        if (!blocks.replaceRange(id, keep, removed, session.revision))
+        const from = blocks.block(blocks.idAt(row));
+        const to = blocks.block(blocks.idAt(rangeEnd));
+        // A task heading of which nothing is selected stays as it is.
+        const untouched = to.blockType === "task" && rangeTo === 0;
+        const rows = [];
+        for (let i = row; i <= rangeEnd - (untouched ? 1 : 0); ++i)
+            rows.push(blocks.idAt(i));
+        const head = first.markdownHead(rangeFrom);
+        const tail = untouched ? "" : last.markdownTail(rangeTo);
+        let id = from.blockId;
+        let keep = head + text + tail;
+        let at = first.contentOffset(rangeFrom) + text.length;
+        // The text that is left must not become the title of a task whose heading was deleted.
+        if (from.blockType === "task" && !head && keep.trim()) {
+            const heading = tail.trim() ? to : from;
+            id = heading.blockId;
+            if (heading.blockType === "task" || heading.blockType === "heading")
+                keep = "#".repeat(heading.level) + " " + keep;
+            at = text.length;
+        }
+        // A rejected edit reports through the model.
+        if (!blocks.replaceRange(id, keep, rows.filter(other => other !== id), session.revision))
             return false;
         clearRange();
         if (keep.trim().length)

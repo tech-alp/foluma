@@ -48,6 +48,7 @@ public:
     bool acceptsViewSource(std::string_view source, const State &, bool inTask) const override;
     State decode(const Input &) const override;
     Rewrite rewrite(const State &, const std::vector<Edit> &) const override;
+    Removal removeHeadings(const State &, const std::vector<std::string> &ids) const override;
 };
 Registry builtInPlugins();
 std::shared_ptr<const Codec> planCodec();

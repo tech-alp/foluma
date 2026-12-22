@@ -424,6 +424,34 @@ Rewrite addTask(const State &state, const Edit &edit)
                 }
             }};
 }
+// The plan data without these tasks; other tasks must not keep a dependency on them.
+std::string metadataWithout(const State &state, const std::vector<std::string> &ids)
+{
+    auto metadata = nlohmann::ordered_json::parse(plan(state).metadata);
+    const auto gone = [&](const nlohmann::ordered_json &id) {
+        return std::ranges::find(ids, id.get<std::string>()) != ids.end();
+    };
+    auto &tasks = metadata["tasks"];
+    tasks.erase(std::remove_if(tasks.begin(), tasks.end(), [&](const auto &task) { return gone(task["id"]); }),
+                tasks.end());
+    for (auto &task : tasks) {
+        if (task.contains("dependsOn")) {
+            auto &dependencies = task["dependsOn"];
+            dependencies.erase(std::remove_if(dependencies.begin(), dependencies.end(), gone), dependencies.end());
+        }
+    }
+    return metadataText(metadata, state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n");
+}
+std::function<void(const State &)> expectWithout(const State &state, const std::vector<std::string> &ids)
+{
+    std::vector<const Task *> expected;
+    for (const auto &task : plan(state).tasks) {
+        if (std::ranges::find(ids, task.id) == ids.end()) {
+            expected.push_back(&task);
+        }
+    }
+    return expectOrder(expected);
+}
 Rewrite removeTask(const State &state, const Edit &edit)
 {
     const auto &p = plan(state);
@@ -431,25 +459,10 @@ Rewrite removeTask(const State &state, const Edit &edit)
     if (edit.documentId != state.documentId || victim == p.tasks.end()) {
         throw std::runtime_error("Unknown task: " + edit.targetId);
     }
-    auto metadata = nlohmann::ordered_json::parse(p.metadata);
-    auto &tasks = metadata["tasks"];
-    for (auto it = tasks.begin(); it != tasks.end();) {
-        if ((*it)["id"] == edit.targetId) {
-            it = tasks.erase(it);
-            continue;
-        }
-        // Other tasks must not keep a dependency on the removed one.
-        if (it->contains("dependsOn")) {
-            auto &dependencies = (*it)["dependsOn"];
-            dependencies.erase(std::remove(dependencies.begin(), dependencies.end(), edit.targetId),
-                               dependencies.end());
-        }
-        ++it;
-    }
-    const auto eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
     // Replace the later range first so the earlier offsets stay valid.
     auto source = state.source;
-    const auto replaceBody = [&] { source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, metadataText(metadata, eol)); };
+    const auto body = metadataWithout(state, {edit.targetId});
+    const auto replaceBody = [&] { source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, body); };
     const auto removeSection = [&] {
         source.erase(victim->headingBegin, victim->descriptionEnd - victim->headingBegin);
     };
@@ -461,15 +474,14 @@ Rewrite removeTask(const State &state, const Edit &edit)
         replaceBody();
         removeSection();
     }
-    std::vector<const Task *> expected;
-    for (const auto &task : p.tasks) {
-        if (&task != &*victim) {
-            expected.push_back(&task);
-        }
-    }
-    return {std::move(source), expectOrder(expected)};
+    return {std::move(source), expectWithout(state, {edit.targetId})};
 }
 } // namespace
+Removal PlanPlugin::removeHeadings(const State &state, const std::vector<std::string> &ids) const
+{
+    const auto &p = plan(state);
+    return {p.bodyBegin, p.bodyEnd, metadataWithout(state, ids), expectWithout(state, ids)};
+}
 Rewrite PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
 {
     if (edits.size() == 1) {
