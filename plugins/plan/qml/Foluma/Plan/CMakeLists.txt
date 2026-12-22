@@ -31,6 +31,9 @@ qt_add_qml_module(
     ${qanava_qml}
     PlanView.qml
     PlanDocumentView.qml
+    PlanViewBlock.qml
+    KanbanBlock.qml
+    PlanMapBlock.qml
     PlanTaskBlock.qml
     FocusView.qml
     KanbanView.qml

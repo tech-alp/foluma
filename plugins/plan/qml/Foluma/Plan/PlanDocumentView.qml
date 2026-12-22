@@ -2,14 +2,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Foluma.Editor
 
-// The document editor with the plan's views, task numbers and task moves plugged in.
+// The document editor with task numbers, task moves and the listed plan views plugged in.
 DocumentView {
     id: view
     required property PlanListModel sourceModel
-    property bool kanbanColumnBorder: false
-    property bool kanbanProgress: false
-    property real kanbanActionSpacing: 4
-    property color kanbanColumnSurface: codeBackground
+    // Views of the plan the host puts in this document.
+    property list<PlanViewBlock> views
 
     signal selectTask(string taskId)
     signal linkRequested(url target)
@@ -21,59 +19,10 @@ DocumentView {
         const target = nearId || (down ? sourceModel.idAt(sourceModel.rowCount() - 1) : sourceModel.firstId());
         return target !== taskId && sourceModel.moveTask(taskId, target, sourceModel.revision);
     }
-    embeddedViews: ({
-            "kanban": kanbanView,
-            "plan-map": mapView
-        })
-
-    Component {
-        id: kanbanView
-        Item {
-            readonly property real firstLineCenter: 12
-            readonly property Item editor: null
-            height: kanban.implicitHeight
-            KanbanView {
-                id: kanban
-                fitContents: true
-                showColumnBorder: view.kanbanColumnBorder
-                showProgress: view.kanbanProgress
-                onColumnBorderChangedByUser: value => view.kanbanColumnBorder = value
-                onProgressChangedByUser: value => view.kanbanProgress = value
-                headingFont: view.subheadingFont
-                actionSpacing: view.kanbanActionSpacing
-                columnSurface: view.kanbanColumnSurface
-                outline: view.ruleColor
-                objectName: "documentKanban"
-                anchors.fill: parent
-                sourceModel: view.sourceModel
-                palette.window: view.codeBackground
-                palette.windowText: view.foreground
-                palette.base: view.codeBackground
-                palette.text: view.foreground
-                palette.button: view.codeBackground
-                palette.buttonText: view.foreground
-                palette.placeholderText: view.muted
-                palette.highlight: view.selectionColor
-                palette.highlightedText: view.selectedTextColor
-                foreground: view.foreground
-                accent: view.accent
-                onSelectTask: taskId => view.selectTask(taskId)
-            }
-        }
-    }
-    Component {
-        id: mapView
-        Item {
-            readonly property real firstLineCenter: 12
-            readonly property Item editor: null
-            height: 560
-            PlanMapView {
-                objectName: "documentPlanMap"
-                anchors.fill: parent
-                sourceModel: view.sourceModel
-                onSelectTask: taskId => view.selectTask(taskId)
-                onLinkRequested: target => view.linkRequested(target)
-            }
-        }
+    embeddedViews: {
+        const found = {};
+        for (const block of views)
+            found[block.type] = block.view;
+        return found;
     }
 }

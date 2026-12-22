@@ -34,6 +34,7 @@ QJsonObject checkFile(const QString &path)
     try {
         const auto state = planCodec()->parse(source);
         const auto &model = plan(state);
+        const auto viewBlocks = PlanPlugin{}.viewBlocks();
         tasks = int(model.tasks.size());
         if (state.type != "foluma.plan" || model.metadata.empty()) {
             errors.append(problem(0, "No ```foluma plan block"));
@@ -45,7 +46,7 @@ QJsonObject checkFile(const QString &path)
                                       "View block is not shown: unknown type, source other than the plan blockId, "
                                       "inside a task section, or no matching closing line"));
             }
-            else if (block.type == "kanban" || block.type == "plan-map") {
+            else if (std::ranges::contains(viewBlocks, block.type, &ViewBlockSpec::type)) {
                 ++views;
             }
         }

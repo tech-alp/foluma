@@ -388,12 +388,12 @@ Item {
                 });
             const plan = doc.controller.model.planBlockId;
             if (plan && !(doc.blocks.block(doc.insertTarget).taskId || "")) {
-                for (const [key, label] of [["kanban", qsTr("Kanban")], ["plan-map", qsTr("Plan Map")]]) {
-                    if (!doc.controller.model.source.includes("{{" + key + " "))
+                for (const view of page.views) {
+                    if (!doc.controller.model.source.includes("{{" + view.type + " "))
                         entries.push({
-                            label,
+                            label: view.title,
                             group: add,
-                            markdown: '{{' + key + ' source="' + plan + '"}}\n{{/' + key + '}}'
+                            markdown: '{{' + view.type + ' source="' + plan + '"}}\n{{/' + view.type + '}}'
                         });
                 }
             } else if (!doc.controller.model.editable && !doc.controller.model.diagnostic) {
@@ -529,8 +529,16 @@ Item {
         titleFont: doc.theme.headlineMedium
         headingFont: doc.theme.headlineSmall
         subheadingFont: doc.theme.titleMedium
-        kanbanActionSpacing: doc.theme.spacingUnit
-        kanbanColumnSurface: doc.theme.surfaceContainerLow
+        views: [
+            Plan.KanbanBlock {
+                host: page
+                actionSpacing: doc.theme.spacingUnit
+                columnSurface: doc.theme.surfaceContainerLow
+            },
+            Plan.PlanMapBlock {
+                host: page
+            }
+        ]
         markerFont: doc.theme.labelLarge
         codeFont.family: "Menlo"
         codeFont.pixelSize: doc.bodySize - 2
