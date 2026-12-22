@@ -1,5 +1,5 @@
 #include "document_blocks.hpp"
-#include "plan_model.hpp"
+#include "document_session.hpp"
 #include <QRegularExpression>
 #include <algorithm>
 
@@ -24,7 +24,7 @@ QString imageSetting(const QString &markdown, const QString &key)
     return {};
 }
 } // namespace
-DocumentBlocks::DocumentBlocks(PlanListModel &owner) : QAbstractListModel(&owner), owner_(owner)
+DocumentBlocks::DocumentBlocks(DocumentSession &owner) : QAbstractListModel(&owner), owner_(owner)
 {
     sync();
 }

@@ -17,14 +17,12 @@ qt_add_qml_module(
     ${CMAKE_BINARY_DIR}/qml/Foluma/Plan
     DEPENDENCIES
     TARGET
+    foluma_editor_quick
+    TARGET
     foluma_text_quick
     ${qanava_dependencies}
     SOURCES
     ${qanava_sources}
-    ../../../quick/document_blocks.hpp
-    ../../../quick/document_blocks.cpp
-    ../../../quick/block_sweep.hpp
-    ../../../quick/block_sweep.cpp
     ../../../quick/plan_model.hpp
     ../../../quick/plan_model.cpp
     ../../../quick/kanban_move.hpp
@@ -32,9 +30,7 @@ qt_add_qml_module(
     QML_FILES
     ${qanava_qml}
     PlanView.qml
-    DocumentView.qml
-    DocumentBlock.qml
-    DocumentTable.qml
+    PlanDocumentView.qml
     PlanTaskBlock.qml
     FocusView.qml
     KanbanView.qml
@@ -64,4 +60,13 @@ qt_add_qml_module(
     icons/kanban-add.svg
     icons/kanban-settings.svg)
 target_include_directories(foluma_plan_quick PUBLIC ../../../quick)
-target_link_libraries(foluma_plan_quick PUBLIC foluma_plan foluma_text_quick foluma_text_quickplugin Qt6::Qml Qt6::Quick)
+target_link_libraries(
+    foluma_plan_quick
+    PUBLIC
+        foluma_plan
+        foluma_editor_quick
+        foluma_editor_quickplugin
+        foluma_text_quick
+        foluma_text_quickplugin
+        Qt6::Qml
+        Qt6::Quick)

@@ -10,6 +10,7 @@ Foluma v0.1 kaynak hedefleriyle tüketilir. Host aynı Cforgo/vcpkg manifest ç�
 | `Foluma::Markdown` / `foluma_markdown` | AST ve kaynak aralıkları, plugin registry | Gerektirmez |
 | `Foluma::MarkdownRender` / `foluma_markdown_render` | Güvenli Markdown sunum izdüşümü, link hedefleri | Gerektirmez |
 | `foluma_text_quick` / `foluma_text_quickplugin` | Bağımsız `Foluma.Text` önizleme ve kaynak renklendirme modülü | Qml/Quick |
+| `foluma_editor_quick` / `foluma_editor_quickplugin` | DocumentSession, blok düzenleyici, `Foluma.Editor` QML modülü; eklentilere bağlı değil | Qml/Quick |
 | `Foluma::Plan` / `foluma_plan` | v1 şema/domain doğrulaması, Plan komutları | Gerektirmez |
 | `foluma_plan_quick` | PlanListModel, `Foluma.Plan` QML modülü | Qml/Quick |
 | `foluma_plan_quickplugin` | Statik QML plugin kaydı | Qml/Quick |

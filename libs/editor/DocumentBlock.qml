@@ -329,7 +329,7 @@ BlockSweep {
                                 const width = Math.round(frame.dragWidth);
                                 frame.dragWidth = -1;
                                 if (width > 0 && width !== Math.round(handle.startWidth))
-                                    view.blocks.setImageLayout(block.blockId, width, block.imageAlign, view.sourceModel.revision);
+                                    view.blocks.setImageLayout(block.blockId, width, block.imageAlign, view.session.revision);
                             }
                             onCanceled: frame.dragWidth = -1
                         }
@@ -554,7 +554,7 @@ BlockSweep {
                 visible: block.blockType === "task"
                 y: edit.y + (edit.positionToRectangle(0).height - height) / 2
                 objectName: "taskNumber_" + block.taskId
-                text: block.blockType === "task" ? String((view.revision, view.sourceModel.indexOfTask(block.taskId) + 1)).padStart(2, "0") : ""
+                text: block.blockType === "task" ? String((view.revision, view.taskNumber(block.taskId))).padStart(2, "0") : ""
                 font: view.markerFont
                 color: view.activeBlockId === block.blockId ? view.accent : view.muted
             }
@@ -591,7 +591,7 @@ BlockSweep {
                 function commit(): bool {
                     if (text === block.content)
                         return true;
-                    if (!view.blocks.setContent(block.blockId, text, view.sourceModel.revision))
+                    if (!view.blocks.setContent(block.blockId, text, view.session.revision))
                         return false;
                     base = block.content;
                     return true;
@@ -670,7 +670,7 @@ BlockSweep {
                         if (!range)
                             return;
                         const raw = block.content;
-                        view.blocks.setContent(block.blockId, raw.slice(0, range.start) + marker + raw.slice(range.start, range.end) + marker + raw.slice(range.end), view.sourceModel.revision);
+                        view.blocks.setContent(block.blockId, raw.slice(0, range.start) + marker + raw.slice(range.start, range.end) + marker + raw.slice(range.end), view.session.revision);
                     }
                 }
                 onActiveFocusChanged: {
@@ -742,11 +742,11 @@ BlockSweep {
                         // An uncommitted change belongs to the editor; committed changes belong to the document.
                         if (text !== block.content || (redo && canRedo))
                             return;
-                        if (undo && view.sourceModel.canUndo) {
-                            view.sourceModel.undo();
+                        if (undo && view.session.canUndo) {
+                            view.session.undo();
                             event.accepted = true;
-                        } else if (redo && view.sourceModel.canRedo) {
-                            view.sourceModel.redo();
+                        } else if (redo && view.session.canRedo) {
+                            view.session.redo();
                             event.accepted = true;
                         }
                         return;
@@ -780,7 +780,7 @@ BlockSweep {
                             const left = getText(0, selectionStart);
                             const right = getText(selectionEnd, length);
                             const row = block.index;
-                            if (left.trim() && right.trim() && view.blocks.setContent(block.blockId, left + "\n\n" + right, view.sourceModel.revision)) {
+                            if (left.trim() && right.trim() && view.blocks.setContent(block.blockId, left + "\n\n" + right, view.session.revision)) {
                                 loadModelText();
                                 view.focusTextAt(view.blocks.idAt(row + 1), 0);
                                 event.accepted = true;

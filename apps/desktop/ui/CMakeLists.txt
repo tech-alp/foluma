@@ -29,6 +29,8 @@ qt_add_qml_module(
     ${CMAKE_BINARY_DIR}/qml/Foluma/Desktop
     IMPORTS
     TARGET
+    foluma_editor_quick
+    TARGET
     foluma_plan_quick
     ${desktop_import_path}
     SOURCES

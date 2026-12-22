@@ -6,7 +6,7 @@
 
 namespace foluma::quick
 {
-class PlanListModel;
+class DocumentSession;
 
 // Top-level Markdown blocks of the open document, keyed by session-scoped ids.
 // Rows update in place by id, so a view keeps its delegates (and their focus) across edits.
@@ -14,7 +14,7 @@ class DocumentBlocks final : public QAbstractListModel
 {
     Q_OBJECT
     QML_ELEMENT
-    QML_UNCREATABLE("PlanListModel owns the document blocks")
+    QML_UNCREATABLE("DocumentSession owns the document blocks")
     Q_PROPERTY(bool editable READ editable NOTIFY editableChanged)
 public:
     enum Role
@@ -29,7 +29,7 @@ public:
         ImageWidth,
         ImageAlign,
     };
-    explicit DocumentBlocks(PlanListModel &owner);
+    explicit DocumentBlocks(DocumentSession &owner);
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &, int) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -65,7 +65,7 @@ private:
     static QString content(const Row &);
     std::vector<Row> current() const;
     bool submit(const char *operation, const QString &id, const QString &value, qulonglong expected);
-    PlanListModel &owner_;
+    DocumentSession &owner_;
     std::vector<Row> rows_;
     bool editable_ = false;
 };

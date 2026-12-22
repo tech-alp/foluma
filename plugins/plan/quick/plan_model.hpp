@@ -1,10 +1,10 @@
 #pragma once
 
-#include "document_blocks.hpp"
 #include <QAbstractListModel>
 #include <QSortFilterProxyModel>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
+#include <document_session.hpp>
 #include <foluma/plan.hpp>
 #include <foluma/session.hpp>
 
@@ -32,6 +32,7 @@ class PlanListModel final : public QAbstractListModel
     Q_PROPERTY(QAbstractItemModel *todo READ todo CONSTANT)
     Q_PROPERTY(QAbstractItemModel *doing READ doing CONSTANT)
     Q_PROPERTY(QAbstractItemModel *done READ done CONSTANT)
+    Q_PROPERTY(foluma::quick::DocumentSession *document READ document CONSTANT)
     Q_PROPERTY(foluma::quick::DocumentBlocks *blocks READ blocks CONSTANT)
 public:
     enum Role
@@ -44,7 +45,6 @@ public:
         Reviewed,
     };
     explicit PlanListModel(std::shared_ptr<Session>, QObject *parent = nullptr);
-    ~PlanListModel() override;
     int rowCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &, int) const override;
     QHash<int, QByteArray> roleNames() const override;
@@ -62,7 +62,8 @@ public:
     QAbstractItemModel *todo() { return &todo_; }
     QAbstractItemModel *doing() { return &doing_; }
     QAbstractItemModel *done() { return &done_; }
-    DocumentBlocks *blocks() { return &blocks_; }
+    DocumentSession *document() { return &document_; }
+    DocumentBlocks *blocks() { return document_.blocks(); }
     // A direct command must retain the Session if a signal deletes this model.
     std::shared_ptr<Session> session() const { return session_; }
     bool qanavaAvailable() const
@@ -103,14 +104,13 @@ signals:
     void errorOccurred(const QString &message);
 
 private:
-    friend class DocumentBlocks;
+    void updateDrafts();
     bool submit(const std::vector<Edit> &, qulonglong);
     std::shared_ptr<Session> session_;
-    std::size_t observer_ = 0;
+    DocumentSession document_{session_};
     int taskCount_ = 0;
     std::map<QString, QString> drafts_;
     int draftRevision_ = 0;
     QSortFilterProxyModel todo_, doing_, done_;
-    DocumentBlocks blocks_{*this};
 };
 } // namespace foluma::quick

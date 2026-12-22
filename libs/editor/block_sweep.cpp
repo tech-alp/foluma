@@ -5,7 +5,7 @@ namespace foluma::quick
 {
 namespace
 {
-// A grab that must not be taken: a drag handler (block grip, Kanban card) or an item that keeps its grab
+// A grab that must not be taken: a drag handler (block grip, a card in an embedded view) or an item that keeps its grab
 // (a MouseArea with preventStealing, such as an image resize handle). Text keeps its grab while it selects,
 // and that is the grab a sweep takes over.
 bool keeps(QObject *grabber)

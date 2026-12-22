@@ -165,6 +165,19 @@ private slots:
             QVERIFY(weak.expired());
         }
     }
+    void noteDraftBlocksDocumentUndoUntilItIsApplied()
+    {
+        PlanListModel model(std::make_shared<Session>(planCodec(), fixture()));
+        QVERIFY(model.setStatus("a", "done", 0));
+        QSignalSpy errors(&model, &PlanListModel::errorOccurred);
+        model.setNoteDraft("a", "pending note");
+        QVERIFY(!model.undo());
+        QVERIFY(!model.document()->undo());
+        QCOMPARE(errors.size(), 2);
+        QVERIFY(model.applyAllNotes());
+        QVERIFY(model.document()->undo());
+        QVERIFY(model.undo());
+    }
     void previewAndHighlightedSourceDoNotMutateTheSession()
     {
         auto session = std::make_shared<Session>(planCodec(), fixture());

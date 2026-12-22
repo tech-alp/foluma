@@ -9,9 +9,6 @@ namespace foluma::quick
 PlanListModel::PlanListModel(std::shared_ptr<Session> session, QObject *parent) :
     QAbstractListModel(parent), session_(std::move(session))
 {
-    if (!session_) {
-        throw std::invalid_argument("PlanListModel requires a Session");
-    }
     taskCount_ = editable() ? static_cast<int>(plan(session_->state()).tasks.size()) : 0;
     for (auto [proxy, status] : {std::pair{&todo_, "todo"}, std::pair{&doing_, "doing"}, std::pair{&done_, "done"}}) {
         proxy->setSourceModel(this);
@@ -19,12 +16,9 @@ PlanListModel::PlanListModel(std::shared_ptr<Session> session, QObject *parent) 
         proxy->setFilterFixedString(status);
         proxy->setDynamicSortFilter(true);
     }
-    observer_ = session_->subscribe([this] {
+    connect(&document_, &DocumentSession::errorOccurred, this, &PlanListModel::errorOccurred);
+    connect(&document_, &DocumentSession::changed, this, [this] {
         QPointer<PlanListModel> guard(this);
-        blocks_.sync();
-        if (!guard) {
-            return;
-        }
         const auto nextCount = editable() ? static_cast<int>(plan(session_->state()).tasks.size()) : 0;
         if (nextCount != taskCount_) {
             beginResetModel();
@@ -38,10 +32,6 @@ PlanListModel::PlanListModel(std::shared_ptr<Session> session, QObject *parent) 
             emit sessionChanged();
         }
     });
-}
-PlanListModel::~PlanListModel()
-{
-    session_->unsubscribe(observer_);
 }
 int PlanListModel::rowCount(const QModelIndex &parent) const
 {
@@ -248,14 +238,7 @@ int PlanListModel::statusIndexOfTask(const QString &id, const QString &status) c
 
 bool PlanListModel::submit(const std::vector<Edit> &edits, qulonglong expected)
 {
-    // Synchronous observers may delete the model and its Session owner.
-    const auto session = session_;
-    QPointer<PlanListModel> guard(this);
-    const auto result = session->execute(edits, expected);
-    if (guard && !result) {
-        emit errorOccurred(QString::fromStdString(result.error));
-    }
-    return static_cast<bool>(result);
+    return document_.submit(edits, expected);
 }
 bool PlanListModel::addTask(const QString &title, const QString &status, qulonglong expected)
 {
@@ -373,8 +356,7 @@ void PlanListModel::setNoteDraft(const QString &id, const QString &value)
         }
         drafts_[id] = value;
     }
-    ++draftRevision_;
-    emit draftsChanged();
+    updateDrafts();
 }
 bool PlanListModel::applyNote(const QString &id, qulonglong expected)
 {
@@ -391,8 +373,7 @@ bool PlanListModel::applyNote(const QString &id, qulonglong expected)
         return true;
     }
     drafts_.erase(id);
-    ++draftRevision_;
-    emit draftsChanged();
+    updateDrafts();
     return true;
 }
 bool PlanListModel::applyAllNotes()
@@ -412,36 +393,22 @@ bool PlanListModel::applyAllNotes()
         return true;
     }
     drafts_.clear();
-    ++draftRevision_;
-    emit draftsChanged();
+    updateDrafts();
     return true;
+}
+void PlanListModel::updateDrafts()
+{
+    ++draftRevision_;
+    document_.setUndoBlock(
+        hasDrafts() ? QStringLiteral("Önce not taslağını uygulayın; metin alanındaki geri alma yereldir.") : QString{});
+    emit draftsChanged();
 }
 bool PlanListModel::undo()
 {
-    if (hasDrafts()) {
-        emit errorOccurred("Önce not taslağını uygulayın; metin alanındaki geri alma yereldir.");
-        return false;
-    }
-    const auto session = session_;
-    QPointer<PlanListModel> guard(this);
-    const auto result = session->undo(session->revision());
-    if (guard && !result) {
-        emit errorOccurred(QString::fromStdString(result.error));
-    }
-    return static_cast<bool>(result);
+    return document_.undo();
 }
 bool PlanListModel::redo()
 {
-    if (hasDrafts()) {
-        emit errorOccurred("Önce not taslağını uygulayın.");
-        return false;
-    }
-    const auto session = session_;
-    QPointer<PlanListModel> guard(this);
-    const auto result = session->redo(session->revision());
-    if (guard && !result) {
-        emit errorOccurred(QString::fromStdString(result.error));
-    }
-    return static_cast<bool>(result);
+    return document_.redo();
 }
 } // namespace foluma::quick

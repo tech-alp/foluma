@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import Foluma.Text as Rich
+import Foluma.Editor as Editor
 import Foluma.Plan as Plan
 import Qavsi.Material3.Theme
 import Qt.labs.StyleKit as SK
@@ -17,7 +18,7 @@ Item {
     required property Material3Theme theme
     required property string fileName
     required property bool conversationOpen
-    readonly property Plan.DocumentBlocks blocks: controller.model.blocks
+    readonly property Editor.DocumentBlocks blocks: controller.model.blocks
     // KDE keeps the code colour categories; each colour is set to the Material3 tone of a theme role
     // (40 light, 80 dark) through Qavsi's HCT palette, so it has the contrast of a role colour.
     // Comments and errors use the matching roles.
@@ -501,7 +502,7 @@ Item {
         }
     }
 
-    Plan.DocumentView {
+    Plan.PlanDocumentView {
         id: page
         objectName: "documentScroll"
         onBlockCommandsRequested: (target, anchor) => doc.openInsertMenu(target, anchor, true)
@@ -579,7 +580,7 @@ Item {
         imageTools: Component {
             Rectangle {
                 id: imageBar
-                property Plan.DocumentBlock block
+                property Editor.DocumentBlock block
                 objectName: "imageToolbar"
                 width: tools.implicitWidth + 8
                 height: tools.implicitHeight + 8
@@ -639,7 +640,7 @@ Item {
         checkBox: Component {
             SK.CheckBox {
                 id: check
-                property Plan.DocumentBlock block
+                property Editor.DocumentBlock block
                 objectName: block ? "blockCheck_" + block.blockId : ""
                 checked: !!block && block.checked
                 enabled: doc.blocks.editable
@@ -656,7 +657,7 @@ Item {
         gutter: Component {
             Row {
                 id: gutterRow
-                property Plan.DocumentBlock block
+                property Editor.DocumentBlock block
                 readonly property string blockId: block ? block.blockId : ""
                 x: 4
                 spacing: 2

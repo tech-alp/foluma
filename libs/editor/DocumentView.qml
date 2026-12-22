@@ -5,13 +5,9 @@ import QtQuick
 // because the view destroys delegates that scroll out.
 ListView {
     id: view
-    property bool kanbanColumnBorder: false
-    property bool kanbanProgress: false
-    property real kanbanActionSpacing: 4
-    property color kanbanColumnSurface: codeBackground
-    required property PlanListModel sourceModel
-    readonly property DocumentBlocks blocks: sourceModel.blocks
-    readonly property string revision: String(sourceModel.revision)
+    required property DocumentSession session
+    readonly property DocumentBlocks blocks: session.blocks
+    readonly property string revision: String(session.revision)
 
     property bool dark: false
     property color foreground: "black"
@@ -74,7 +70,7 @@ ListView {
         if (!id)
             return "";
         const text = draftText;
-        if (text.trim() && !blocks.insertAfter(id, draftPrefix + text, sourceModel.revision))
+        if (text.trim() && !blocks.insertAfter(id, draftPrefix + text, session.revision))
             return "";
         draftText = "";
         draftPrefix = "";
@@ -99,7 +95,7 @@ ListView {
         if (current.blockType !== "paragraph")
             return false;
         if (whole) {
-            if (!blocks.remove([id], sourceModel.revision))
+            if (!blocks.remove([id], session.revision))
                 return false;
             const remainingRow = Math.min(row, count - 1);
             const target = blocks.idAt(remainingRow);
@@ -112,7 +108,7 @@ ListView {
         const right = direction < 0 ? current : neighbor;
         const leftId = direction < 0 ? other : id;
         const rightId = direction < 0 ? id : other;
-        if (!blocks.replaceRange(leftId, left.content + right.content, [rightId], sourceModel.revision))
+        if (!blocks.replaceRange(leftId, left.content + right.content, [rightId], session.revision))
             return false;
         focusTextAt(leftId, left.content.length);
         return true;
@@ -137,65 +133,17 @@ ListView {
     // Where a drag started: {row, pos} in rendered text.
     property var sweepAnchor: null
 
-    signal selectTask(string taskId)
-    signal linkRequested(url target)
+    // Views a plugin puts in the document, as block type -> Component.
+    property var embeddedViews: ({})
+    // Task blocks belong to a plugin: it numbers them and moves a whole task section.
+    property var taskNumber: taskId => 0
+    // nearId is the task at the drop point, empty when there is none; down is the drag direction.
+    property var moveTask: (taskId, nearId, down) => false
 
-    readonly property var blockViews: ({
-            "kanban": kanbanView,
-            "plan-map": mapView,
-            "view-source": sourceView
-        })
+    readonly property var blockViews: Object.assign({
+        "view-source": sourceView
+    }, embeddedViews)
 
-    Component {
-        id: kanbanView
-        Item {
-            readonly property real firstLineCenter: 12
-            readonly property Item editor: null
-            height: kanban.implicitHeight
-            KanbanView {
-                id: kanban
-                fitContents: true
-                showColumnBorder: view.kanbanColumnBorder
-                showProgress: view.kanbanProgress
-                onColumnBorderChangedByUser: value => view.kanbanColumnBorder = value
-                onProgressChangedByUser: value => view.kanbanProgress = value
-                headingFont: view.subheadingFont
-                actionSpacing: view.kanbanActionSpacing
-                columnSurface: view.kanbanColumnSurface
-                outline: view.ruleColor
-                objectName: "documentKanban"
-                anchors.fill: parent
-                sourceModel: view.sourceModel
-                palette.window: view.codeBackground
-                palette.windowText: view.foreground
-                palette.base: view.codeBackground
-                palette.text: view.foreground
-                palette.button: view.codeBackground
-                palette.buttonText: view.foreground
-                palette.placeholderText: view.muted
-                palette.highlight: view.selectionColor
-                palette.highlightedText: view.selectedTextColor
-                foreground: view.foreground
-                accent: view.accent
-                onSelectTask: taskId => view.selectTask(taskId)
-            }
-        }
-    }
-    Component {
-        id: mapView
-        Item {
-            readonly property real firstLineCenter: 12
-            readonly property Item editor: null
-            height: 560
-            PlanMapView {
-                objectName: "documentPlanMap"
-                anchors.fill: parent
-                sourceModel: view.sourceModel
-                onSelectTask: taskId => view.selectTask(taskId)
-                onLinkRequested: target => view.linkRequested(target)
-            }
-        }
-    }
     Component {
         id: sourceView
         Text {
@@ -380,7 +328,7 @@ ListView {
         const keep = first.markdownHead(rangeFrom) + last.markdownTail(rangeTo);
         const id = blocks.idAt(rangeStart);
         // A rejected edit (for example a task heading in the range) reports through the model.
-        if (blocks.replaceRange(id, keep, removed, sourceModel.revision)) {
+        if (blocks.replaceRange(id, keep, removed, session.revision)) {
             clearRange();
             activeBlockId = keep.trim().length ? id : "";
         }
@@ -391,7 +339,7 @@ ListView {
             positionViewAtIndex(row, ListView.Contain);
     }
     // Each editable block owns one TextEdit. At its edge, transfer the caret
-    // to the next text block without focusing non-text views such as Kanban.
+    // to the next text block without focusing non-text views such as embedded views.
     function moveCaretToAdjacentBlock(id: string, direction: int, x: real): bool {
         const index = blocks.indexOf(id);
         if (index < 0)
@@ -534,7 +482,7 @@ ListView {
         reveal = anchor;
     }
     function insertAfter(id: string, markdown: string): string {
-        const created = blocks.insertAfter(id, markdown, sourceModel.revision);
+        const created = blocks.insertAfter(id, markdown, session.revision);
         if (created) {
             activeBlockId = created;
             focusBlockId = created;
@@ -543,10 +491,10 @@ ListView {
         return created;
     }
     function beginDrag(id: string, scenePoint: point): void {
-        if (!sourceModel.blocks.editable)
+        if (!blocks.editable)
             return;
         const data = blocks.block(id);
-        dragRevision = sourceModel.revision;
+        dragRevision = session.revision;
         dragTitle = data.content.split("\n")[0];
         dragBlockId = id;
         dropIndex = blocks.indexOf(id);
@@ -578,17 +526,15 @@ ListView {
         const to = dropIndex;
         cancelDrag();
         const from = blocks.indexOf(id);
-        if (from < 0 || to < 0 || to === from || to === from + 1 || dragRevision !== sourceModel.revision)
+        if (from < 0 || to < 0 || to === from || to === from + 1 || dragRevision !== session.revision)
             return;
         const moved = blocks.block(id);
         let ok = false;
         if (moved.blockType === "task") {
-            // A task moves with its whole section, so its neighbour is the task around the drop point.
             const near = blocks.block(blocks.idAt(to > from ? to - 1 : to));
-            const target = near.taskId || (to > from ? sourceModel.idAt(sourceModel.rowCount() - 1) : sourceModel.firstId());
-            ok = target !== moved.taskId && sourceModel.moveTask(moved.taskId, target, sourceModel.revision);
+            ok = moveTask(moved.taskId, near.taskId || "", to > from);
         } else {
-            ok = blocks.move(id, blocks.idAt(to > from ? to - 1 : to), sourceModel.revision);
+            ok = blocks.move(id, blocks.idAt(to > from ? to - 1 : to), session.revision);
         }
         if (ok) {
             activeBlockId = id;
@@ -644,7 +590,7 @@ ListView {
         }
         if (selectedImageId && !hasRange) {
             if (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete) {
-                if (blocks.remove([selectedImageId], sourceModel.revision))
+                if (blocks.remove([selectedImageId], session.revision))
                     activeBlockId = "";
             } else if (event.key === Qt.Key_Escape) {
                 selectedImageId = "";
