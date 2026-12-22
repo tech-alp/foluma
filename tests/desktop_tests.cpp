@@ -2200,8 +2200,24 @@ private slots:
         const auto title = ui.host.model()->task("a").value("title").toString();
         field->setProperty("text", title);
         QTRY_VERIFY(ui.shown("navigate_a"));
+        // The title is "İlk iş": a plain "ilk" must find it, and Enter must go there.
+        field->setProperty("text", "ilk");
+        QTRY_VERIFY(ui.shown("navigate_a") && !ui.shown("navigate_b"));
         field->setProperty("text", "no such task");
         QTRY_VERIFY(!ui.shown("openPlan_0"));
+
+        // A folded plan does not fold the next one, and a plan without tasks offers no arrow.
+        field->setProperty("text", "");
+        QFile second(ui.dir.filePath("website.md"));
+        QVERIFY(second.open(QIODevice::WriteOnly));
+        second.write("# Website\n\nBody.\n");
+        second.close();
+        QVERIFY(ui.host.openPath(second.fileName()));
+        QTRY_VERIFY(ui.shown("openPlan_1"));
+        QVERIFY(ui.item("foldPlan_0")->isEnabled() && !ui.item("foldPlan_1")->isEnabled());
+        QVERIFY(ui.click("openPlan_0"));
+        QTRY_VERIFY(ui.shown("navigate_a"));
+        QVERIFY(ui.item("foldPlan_1") && !ui.item("foldPlan_1")->isEnabled());
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 

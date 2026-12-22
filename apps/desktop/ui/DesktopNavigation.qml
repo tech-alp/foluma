@@ -5,6 +5,7 @@ import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Icons.Material
 import Qavsi.Material3.Theme
+import "searchtext.js" as SearchText
 
 Rectangle {
     id: nav
@@ -19,6 +20,8 @@ Rectangle {
 
     // Task rows of the active plan can be folded away; a search always shows its matches.
     property bool folded: false
+    // Read once here; every plan row takes its own entry.
+    readonly property var activity: controller.planActivity
 
     component OutlineItem: SK.ItemDelegate {
         id: row
@@ -61,14 +64,17 @@ Rectangle {
         target: nav.controller
         function onModelChanged(): void {
             input.clear();
+            nav.folded = false;
             outline.contentY = 0;
         }
     }
     function matches(text: string): bool {
-        return text.toLocaleLowerCase().includes(input.query);
+        return SearchText.key(text).includes(input.query);
     }
     function firstTask(): string {
         const model = controller.model;
+        // A new title changes the revision only, so a binding on this result must follow it.
+        const revision = model.revision;
         for (let i = 0; i < model.taskCount; ++i) {
             const id = model.idAt(i);
             if (matches(model.task(id).title))
@@ -102,9 +108,11 @@ Rectangle {
                 Accessible.ignored: true
             }
             placeholderText: qsTr("Search")
-            readonly property string query: text.trim().toLocaleLowerCase()
+            readonly property string query: SearchText.key(text.trim())
             onTextChanged: outline.contentY = 0
             onAccepted: {
+                if (!query)
+                    return;
                 const task = nav.firstTask();
                 if (task) {
                     nav.navigate(task);
@@ -186,8 +194,8 @@ Rectangle {
         required property int index
         required property var modelData
         readonly property bool active: nav.controller.activePlan === index
-        readonly property var activity: nav.controller.planActivity[index] ?? ({})
-        readonly property bool open_: active && activity.tasks > 0 && (!nav.folded || !!input.query)
+        readonly property var activity: nav.activity[index] ?? ({})
+        readonly property bool expanded: active && activity.tasks > 0 && (!nav.folded || !!input.query)
         // The folder tells two files with the same name apart.
         readonly property string file: nav.controller.openPlans.some((other, at) => at !== index && other.title === modelData.title) ? modelData.folder + "/" + modelData.title : modelData.title
         function open(): void {
@@ -198,7 +206,7 @@ Rectangle {
         }
         width: list.width
         spacing: 2
-        visible: !input.query || nav.matches([modelData.heading, modelData.title, modelData.folder].join(" ")) || (active && (activity.tasks, nav.controller.model.revision, !!nav.firstTask()))
+        visible: !input.query || nav.matches([modelData.heading, modelData.title, modelData.folder].join(" ")) || (active && !!nav.firstTask())
         SK.ItemDelegate {
             id: plan
             objectName: "openPlan_" + branch.index
@@ -209,7 +217,7 @@ Rectangle {
             leftPadding: 4
             rightPadding: 12
             text: branch.modelData.heading || branch.modelData.title
-            highlighted: branch.active && (!nav.activeTask || !branch.open_)
+            highlighted: branch.active && (!nav.activeTask || !branch.expanded)
             Accessible.name: text + ", " + details.text + (branch.activity.pending ? ", " + qsTr("%1 waiting for you").arg(branch.activity.pending) : "")
             Accessible.description: branch.modelData.path
             Accessible.selected: highlighted
@@ -227,21 +235,19 @@ Rectangle {
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
                     // A plan without tasks keeps the space, so all names start on one line.
-                    opacity: branch.active && !branch.activity.tasks ? 0 : 1
+                    opacity: branch.activity.tasks ? 1 : 0
                     enabled: opacity > 0
-                    hint: branch.open_ ? qsTr("Hide tasks") : qsTr("Show tasks")
+                    hint: branch.expanded ? qsTr("Hide tasks") : qsTr("Show tasks")
                     contentItem: DesktopGlyph {
-                        symbol: branch.open_ ? "expand_more" : "chevron_right"
+                        symbol: branch.expanded ? "expand_more" : "chevron_right"
                         size: 20
                         color: plan.ink
                     }
                     onClicked: {
-                        if (branch.active) {
+                        if (branch.active)
                             nav.folded = !nav.folded;
-                        } else {
-                            nav.folded = false;
+                        else
                             branch.open();
-                        }
                     }
                 }
                 ColumnLayout {
@@ -274,7 +280,7 @@ Rectangle {
             onClicked: branch.open()
         }
         Repeater {
-            model: branch.open_ ? nav.controller.model : null
+            model: branch.expanded ? nav.controller.model : null
             delegate: OutlineItem {
                 required property string title
                 required property string taskId

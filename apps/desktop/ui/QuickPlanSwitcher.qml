@@ -5,6 +5,7 @@ import Qt.labs.StyleKit as SK
 import Qavsi.Icons.Material
 import Qavsi.Material3.Style
 import Qavsi.Material3.Theme
+import "searchtext.js" as SearchText
 
 SK.Popup {
     id: popup
@@ -26,11 +27,11 @@ SK.Popup {
     }
 
     readonly property var matches: {
-        const terms = search.text.trim().toLowerCase().split(/\s+/);
+        const terms = SearchText.key(search.text.trim()).split(/\s+/);
         const results = [];
         for (let i = 0; i < plans.length; ++i) {
             const plan = plans[i];
-            const candidate = [plan.heading, plan.title, plan.folder, plan.path].join(" ").toLowerCase();
+            const candidate = SearchText.key([plan.heading, plan.title, plan.folder, plan.path].join(" "));
             if (terms.every(term => candidate.includes(term)))
                 results.push({
                     plan,

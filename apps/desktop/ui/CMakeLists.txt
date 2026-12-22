@@ -10,6 +10,7 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopDocument.qml
         DesktopNavigation.qml
         DesktopNavigationRow.qml
+        searchtext.js
         QuickPlanSwitcher.qml
         DesktopSettings.qml
         DesktopHeader.qml
