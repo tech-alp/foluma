@@ -1,0 +1,95 @@
+#pragma once
+
+#include <QColor>
+#include <QFont>
+#include <QPointer>
+#include <QQuickTextDocument>
+#include <QSyntaxHighlighter>
+#include <QVariantList>
+#include <QtQml/qqmlregistration.h>
+#include <vector>
+
+namespace foluma::quick
+{
+// Formats raw Markdown in place: markup keeps its characters but takes no width, except in the part that
+// holds the caret. Positions in the editor are therefore always positions in the Markdown.
+class LiveMarkdown : public QSyntaxHighlighter
+{
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(QQuickTextDocument *textDocument READ quickDocument WRITE setQuickDocument NOTIFY quickDocumentChanged)
+    // "heading", "paragraph" or "list"; anything else is left as plain text.
+    Q_PROPERTY(QString kind MEMBER kind_ NOTIFY styleChanged)
+    Q_PROPERTY(QFont font MEMBER font_ NOTIFY styleChanged)
+    Q_PROPERTY(bool struck MEMBER struck_ NOTIFY styleChanged)
+    Q_PROPERTY(QColor linkColor MEMBER linkColor_ NOTIFY styleChanged)
+    Q_PROPERTY(QColor markupColor MEMBER markupColor_ NOTIFY styleChanged)
+    Q_PROPERTY(QColor codeBackground MEMBER codeBackground_ NOTIFY styleChanged)
+    Q_PROPERTY(QString monospaceFamily MEMBER monospaceFamily_ NOTIFY styleChanged)
+    // Caret position whose markup is shown; -1 hides all markup.
+    Q_PROPERTY(int caret READ caret WRITE setCaret NOTIFY caretChanged)
+    // False when the text has something this cannot show in place (soft line breaks, HTML, images, entities).
+    Q_PROPERTY(bool exact READ exact NOTIFY exactChanged)
+    // List markers to draw in the margin: {position, label}, position being where the item text starts.
+    Q_PROPERTY(QVariantList markers READ markers NOTIFY markersChanged)
+public:
+    explicit LiveMarkdown(QObject *parent = nullptr);
+    ~LiveMarkdown() override;
+    QQuickTextDocument *quickDocument() const { return quickDocument_; }
+    void setQuickDocument(QQuickTextDocument *);
+    int caret() const { return caret_; }
+    void setCaret(int);
+    bool exact() const { return exact_; }
+    QVariantList markers() const { return markers_; }
+    // Moves a selection edge off hidden markup: a start to the next shown character, an end to just after
+    // the previous one.
+    Q_INVOKABLE int snap(int position, bool end) const;
+    // Next caret stop in the shown text, or -1 when there is none in this direction.
+    Q_INVOKABLE int step(int position, int direction) const;
+signals:
+    void quickDocumentChanged();
+    void styleChanged();
+    void caretChanged();
+    void exactChanged();
+    void markersChanged();
+
+protected:
+    void highlightBlock(const QString &) override;
+
+private:
+    enum Style : unsigned char
+    {
+        Bold = 1,
+        Italic = 2,
+        Code = 4,
+        Link = 8,
+        Hidden = 16,
+    };
+    // Markup that is shown together: an inline part with its delimiters, or a list marker.
+    struct Part
+    {
+        int start, end;
+        QString label = {};
+        int depth = 0;
+        bool holds(int caret) const { return caret >= start && (depth ? caret < end : caret <= end); }
+    };
+    void attach(QTextDocument *);
+    void parse();
+    void refresh();
+    void update(bool all);
+    void indentItems();
+    void publish();
+    bool hidden(int position) const;
+
+    QPointer<QQuickTextDocument> quickDocument_;
+    QMetaObject::Connection documentConnection_, changeConnection_, changedConnection_;
+    QString kind_, text_, monospaceFamily_;
+    QFont font_;
+    QColor linkColor_, markupColor_, codeBackground_;
+    std::vector<unsigned char> styles_;
+    std::vector<Part> parts_;
+    QVariantList markers_;
+    int caret_ = -1;
+    bool struck_ = false, dirty_ = true, edited_ = false, updating_ = false, parsedExact_ = true, exact_ = true;
+};
+} // namespace foluma::quick

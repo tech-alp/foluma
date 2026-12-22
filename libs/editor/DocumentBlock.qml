@@ -365,9 +365,12 @@ BlockSweep {
             readonly property alias editor: edit
             readonly property bool table: block.blockType === "table"
             readonly property bool code: block.blockType === "markdown" && /^ {0,3}(```|~~~)/.test(block.markdown)
-            // Rendered until the caret enters the block. Selecting keeps the rendering; positions map back
-            // to the raw Markdown, so notes and formatting still work on the source text.
-            readonly property bool rich: !edit.activeFocus && edit.selectionStart === edit.selectionEnd
+            // The editor formats its own text, so what is shown and what is edited are one item and share
+            // positions. Tables, code and text that cannot be formatted in place still show a rendering
+            // until the caret enters; rawAt and renderedAt map between the two.
+            readonly property bool live: formatter.exact
+            readonly property TextEdit shown: live ? edit : richText
+            readonly property bool rich: !live && !edit.activeFocus && edit.selectionStart === edit.selectionEnd
             readonly property real firstLineCenter: {
                 edit.contentHeight;
                 const first = edit.positionToRectangle(0);
@@ -378,6 +381,8 @@ BlockSweep {
             // Raw offset for a rendered position: rendered characters are matched in order and markup is
             // skipped. A start lands on the next shown character, an end right after the previous one.
             function rawAt(position: int, end: bool): int {
+                if (live)
+                    return formatter.snap(position, end);
                 const shown = richText.getText(0, richText.length);
                 const raw = block.content;
                 let next = 0;
@@ -393,8 +398,16 @@ BlockSweep {
                 }
                 return end ? next : raw.length;
             }
-            function richRange(): var {
-                if (richText.selectionStart === richText.selectionEnd)
+            // Raw range of the selection in this block, or null.
+            function selectedRange(): var {
+                if (edit.selectionStart !== edit.selectionEnd) {
+                    const from = live ? rawAt(edit.selectionStart, false) : edit.selectionStart;
+                    return {
+                        start: from,
+                        end: Math.max(from, live ? rawAt(edit.selectionEnd, true) : edit.selectionEnd)
+                    };
+                }
+                if (live || richText.selectionStart === richText.selectionEnd)
                     return null;
                 const start = rawAt(richText.selectionStart, false);
                 return {
@@ -402,31 +415,55 @@ BlockSweep {
                     end: Math.max(start, rawAt(richText.selectionEnd, true))
                 };
             }
-            function publishRich(): void {
+            function publishSelection(item: TextEdit): void {
                 if (view.hasRange)
                     return;
-                const range = richRange();
-                const quote = range ? block.content.substring(range.start, range.end) : "";
+                const range = selectedRange();
+                const quote = range ? edit.getText(range.start, range.end) : "";
                 if (!quote.trim().length) {
                     if (view.selection.blockId === block.blockId)
                         view.clearSelection();
                     return;
                 }
-                const mark = richText.positionToRectangle(richText.selectionStart);
-                const at = richText.mapToItem(view.contentItem, mark.x, mark.y);
+                const mark = item.positionToRectangle(item.selectionStart);
+                const at = item.mapToItem(view.contentItem, mark.x, mark.y);
                 const anchor = view.anchorFor(block.blockId, range.start, range.end, quote);
                 anchor.x = at.x;
                 anchor.y = at.y;
                 view.activeBlockId = block.blockId;
                 view.selection = anchor;
             }
+            // Asks for a note on the selection, or on the whole block when nothing is selected.
+            function annotate(item: TextEdit, position: point): void {
+                const at = item.mapToItem(null, position.x, position.y);
+                // Inside a cross-block selection the note quotes the whole selection.
+                if (view.inRange(block.index)) {
+                    view.annotateRequested(view.selection, at);
+                    return;
+                }
+                if (item.selectionStart === item.selectionEnd)
+                    item.selectAll();
+                const range = selectedRange();
+                const quote = range ? edit.getText(range.start, range.end) : "";
+                if (!quote.trim().length)
+                    return;
+                view.activeBlockId = block.blockId;
+                view.annotateRequested(view.anchorFor(block.blockId, range.start, range.end, quote), at);
+            }
+            // Hidden markup before the first or after the last shown character belongs to that edge.
+            function atStart(position: int): bool {
+                return position <= 0 || (live && formatter.snap(position, true) <= 0);
+            }
+            function atEnd(position: int): bool {
+                return position < 0 || (live ? formatter.snap(position, false) : position) >= shown.length;
+            }
             // Rendered position -> offset in the block's raw Markdown (prefix included). A selection that
             // starts at 0 or runs to the end takes the whole prefix or suffix.
             function markdownStart(from: int): int {
-                return from <= 0 ? 0 : Math.max(0, block.markdown.indexOf(block.content)) + rawAt(from, false);
+                return atStart(from) ? 0 : Math.max(0, block.markdown.indexOf(block.content)) + rawAt(from, false);
             }
             function markdownEnd(to: int): int {
-                return to < 0 || to >= richText.length ? block.markdown.length : Math.max(0, block.markdown.indexOf(block.content)) + rawAt(to, true);
+                return atEnd(to) ? block.markdown.length : Math.max(0, block.markdown.indexOf(block.content)) + rawAt(to, true);
             }
             function markdownSlice(from: int, to: int): string {
                 return table ? block.markdown : block.markdown.substring(markdownStart(from), markdownEnd(to));
@@ -438,17 +475,17 @@ BlockSweep {
                 return table ? "" : block.markdown.substring(markdownEnd(to));
             }
             function contentOffset(from: int): int {
-                return table || from <= 0 ? 0 : rawAt(from, false);
+                return table || atStart(from) ? 0 : rawAt(from, false);
             }
             function textOrigin(from: int): point {
-                const mark = richText.positionToRectangle(Math.max(0, from));
-                return richText.mapToItem(block, mark.x, mark.y);
+                const mark = shown.positionToRectangle(Math.max(0, from));
+                return shown.mapToItem(block, mark.x, mark.y);
             }
             function richPositionAt(scenePoint: point): int {
                 if (table)
                     return 0;
-                const local = richText.mapFromItem(null, scenePoint.x, scenePoint.y);
-                return richText.positionAt(local.x, local.y);
+                const local = shown.mapFromItem(null, scenePoint.x, scenePoint.y);
+                return shown.positionAt(local.x, local.y);
             }
             // Shows this block's part of a cross-block selection.
             property bool spanned: false
@@ -456,10 +493,10 @@ BlockSweep {
                 if (view.inRange(block.index)) {
                     const part = view.spanPart(block.index);
                     spanned = true;
-                    richText.select(part.from, part.to < 0 ? richText.length : part.to);
+                    shown.select(part.from, part.to < 0 ? shown.length : part.to);
                 } else if (spanned) {
                     spanned = false;
-                    richText.deselect();
+                    shown.deselect();
                 }
             }
             Connections {
@@ -468,9 +505,10 @@ BlockSweep {
                     area.applySpan();
                 }
             }
-            Component.onCompleted: applySpan()
             // Rendered position for a raw offset: the inverse of rawAt.
             function renderedAt(raw: int): int {
+                if (live)
+                    return raw;
                 const shown = richText.getText(0, richText.length);
                 const content = block.content;
                 let next = 0;
@@ -485,6 +523,8 @@ BlockSweep {
                 return shown.length;
             }
             function horizontalSelectionPosition(previous: int, direction: int): int {
+                if (live)
+                    return formatter.step(previous, direction);
                 const at = renderedAt(previous);
                 if (direction < 0 ? at <= 0 : at >= richText.length)
                     return -1;
@@ -523,9 +563,9 @@ BlockSweep {
                 return position;
             }
             function selectRendered(from: int, to: int): void {
-                const clamp = value => Math.max(0, Math.min(richText.length, value));
+                const clamp = value => Math.max(0, Math.min(shown.length, value));
                 if (!table)
-                    richText.select(clamp(Math.min(from, to)), clamp(Math.max(from, to)));
+                    shown.select(clamp(Math.min(from, to)), clamp(Math.max(from, to)));
             }
             function shiftSelect(anchorRow: int, text: Item, scenePoint: point): void {
                 if (anchorRow < 0 || anchorRow === block.index)
@@ -541,7 +581,7 @@ BlockSweep {
 
             Rich.MarkdownRenderer {
                 id: renderer
-                source: block.content
+                source: area.live ? "" : block.content
                 compact: true
                 paragraphLineHeight: block.blockType === "paragraph" ? view.paragraphLineHeight : 100
                 linkColor: view.accent
@@ -549,6 +589,38 @@ BlockSweep {
                 codeBackground: view.codeBackground
                 syntaxPalette: view.syntaxPalette
                 monospaceFamily: view.codeFont.family
+            }
+            Rich.LiveMarkdown {
+                id: formatter
+                textDocument: edit.textDocument
+                kind: block.blockType === "task" ? "heading" : block.blockType === "check" ? "paragraph" : block.blockType === "markdown" ? "list" : block.blockType
+                font: edit.font
+                struck: block.checked
+                linkColor: view.accent
+                markupColor: view.muted
+                codeBackground: view.codeBackground
+                monospaceFamily: view.codeFont.family
+                // While text is being selected markup stays hidden, so nothing moves under the pointer.
+                caret: edit.activeFocus && !edit.readOnly && !press.active && edit.selectionStart === edit.selectionEnd ? edit.cursorPosition : -1
+            }
+            Repeater {
+                model: area.live || edit.activeFocus ? formatter.markers : []
+                delegate: Text {
+                    id: marker
+                    required property var modelData
+                    readonly property rect mark: {
+                        edit.contentHeight;
+                        edit.width;
+                        return edit.positionToRectangle(modelData.position);
+                    }
+                    objectName: "listMarker_" + block.blockId
+                    x: edit.x + mark.x - width - 8
+                    y: edit.y + mark.y
+                    text: modelData.label
+                    textFormat: Text.PlainText
+                    font: edit.font
+                    color: view.muted
+                }
             }
             Text {
                 visible: block.blockType === "task"
@@ -608,24 +680,10 @@ BlockSweep {
                     if (anchor && anchor.blockId === block.blockId && anchor.end <= length && getText(anchor.start, anchor.end) === anchor.quote)
                         select(anchor.start, anchor.end);
                 }
-                function publishSelection(): void {
-                    const quote = getText(selectionStart, selectionEnd);
-                    if (!quote.trim().length) {
-                        if (view.selection.blockId === block.blockId && !richText.selectedText.length)
-                            view.clearSelection();
-                        return;
-                    }
-                    const mark = positionToRectangle(selectionStart);
-                    const at = mapToItem(view.contentItem, mark.x, mark.y);
-                    const anchor = view.anchorFor(block.blockId, selectionStart, selectionEnd, quote);
-                    anchor.x = at.x;
-                    anchor.y = at.y;
-                    view.activeBlockId = block.blockId;
-                    view.selection = anchor;
-                }
                 function loadModelText(): void {
                     text = base = block.content;
                     renderer.applyParagraphSpacing(textDocument);
+                    area.applySpan();
                 }
                 Component.onCompleted: {
                     loadModelText();
@@ -657,18 +715,18 @@ BlockSweep {
                             richText.deselect();
                     }
                     function onFormatRequested(marker: string): void {
-                        if (edit.activeFocus && edit.selectionStart !== edit.selectionEnd) {
-                            const a = edit.selectionStart;
-                            const b = edit.selectionEnd;
+                        const range = area.live || area.rich || edit.activeFocus ? area.selectedRange() : null;
+                        if (!range)
+                            return;
+                        if (edit.activeFocus) {
+                            const a = range.start;
+                            const b = range.end;
                             const value = edit.getText(a, b);
                             edit.remove(a, b);
                             edit.insert(a, marker + value + marker);
                             edit.select(a + marker.length, b + marker.length);
                             return;
                         }
-                        const range = area.rich ? area.richRange() : null;
-                        if (!range)
-                            return;
                         const raw = block.content;
                         view.blocks.setContent(block.blockId, raw.slice(0, range.start) + marker + raw.slice(range.start, range.end) + marker + raw.slice(range.end), view.session.revision);
                     }
@@ -683,7 +741,7 @@ BlockSweep {
                         commit();
                     }
                 }
-                onSelectedTextChanged: publishSelection()
+                onSelectedTextChanged: area.publishSelection(edit)
                 Keys.onShortcutOverride: event => {
                     if (view.blocks.editable && ((event.matches(StandardKey.Paste) && view.hasImageToPaste()) || event.matches(StandardKey.Undo) || event.matches(StandardKey.Redo)))
                         event.accepted = true;
@@ -802,6 +860,10 @@ BlockSweep {
                 HoverHandler {
                     cursorShape: Qt.IBeamCursor
                 }
+                PointHandler {
+                    id: press
+                    acceptedButtons: Qt.LeftButton
+                }
                 // Taps pass through to this editor under the rendering, so its handlers wait for raw mode.
                 TapHandler {
                     enabled: !area.rich
@@ -812,20 +874,13 @@ BlockSweep {
                         anchorRow = view.blocks.indexOf(view.activeBlockId)
                     onTapped: point => area.shiftSelect(anchorRow, edit, point.scenePosition)
                 }
-                TapHandler {
+                // Takes the right button before the editor does: its focus would drop a selection across blocks.
+                MouseArea {
+                    anchors.fill: parent
                     enabled: !area.rich
                     acceptedButtons: Qt.RightButton
-                    onTapped: point => {
-                        const hasSelection = edit.selectionStart !== edit.selectionEnd;
-                        const start = hasSelection ? edit.selectionStart : 0;
-                        const end = hasSelection ? edit.selectionEnd : edit.length;
-                        const quote = edit.getText(start, end);
-                        if (!quote.trim().length)
-                            return;
-                        edit.select(start, end);
-                        view.activeBlockId = block.blockId;
-                        view.annotateRequested(view.anchorFor(block.blockId, start, end, quote), edit.mapToItem(null, point.position.x, point.position.y));
-                    }
+                    cursorShape: Qt.IBeamCursor
+                    onClicked: mouse => area.annotate(edit, Qt.point(mouse.x, mouse.y))
                 }
             }
             Loader {
@@ -855,10 +910,10 @@ BlockSweep {
             Rectangle {
                 objectName: "blockSelectionCaret_" + block.blockId
                 readonly property var endpoint: view.keyboardSelection
-                readonly property rect mark: visible ? richText.positionToRectangle(endpoint.end) : Qt.rect(0, 0, 0, 0)
-                visible: richText.visible && view.activeFocus && view.hasRange && endpoint !== null && endpoint.row === block.index
-                x: richText.x + mark.x
-                y: richText.y + mark.y
+                readonly property rect mark: visible ? area.shown.positionToRectangle(endpoint.end) : Qt.rect(0, 0, 0, 0)
+                visible: area.shown.visible && view.activeFocus && view.hasRange && endpoint !== null && endpoint.row === block.index
+                x: edit.x + mark.x
+                y: edit.y + mark.y
                 width: Math.max(1, mark.width)
                 height: mark.height
                 color: view.foreground
@@ -876,7 +931,7 @@ BlockSweep {
                 textFormat: TextEdit.RichText
                 // The block gap comes from the list, so drop the renderer's paragraph and list margins.
                 // A done item reads as done: struck through and muted.
-                text: block.checked ? "<div style=\"text-decoration: line-through\">" + renderer.html + "</div>" : renderer.html
+                text: area.live ? "" : block.checked ? "<div style=\"text-decoration: line-through\">" + renderer.html + "</div>" : renderer.html
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true
                 persistentSelection: true
@@ -884,7 +939,7 @@ BlockSweep {
                 color: block.checked ? view.muted : view.foreground
                 selectionColor: view.selectionColor
                 selectedTextColor: view.selectedTextColor
-                onSelectedTextChanged: area.publishRich()
+                onSelectedTextChanged: area.publishSelection(richText)
                 HoverHandler {
                     cursorShape: Qt.IBeamCursor
                 }
@@ -911,21 +966,7 @@ BlockSweep {
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
-                    onTapped: point => {
-                        // Inside a cross-block selection the note quotes the whole selection.
-                        if (view.inRange(block.index)) {
-                            view.annotateRequested(view.selection, richText.mapToItem(null, point.position.x, point.position.y));
-                            return;
-                        }
-                        if (richText.selectionStart === richText.selectionEnd)
-                            richText.selectAll();
-                        const range = area.richRange();
-                        const quote = range ? block.content.substring(range.start, range.end) : "";
-                        if (!quote.trim().length)
-                            return;
-                        view.activeBlockId = block.blockId;
-                        view.annotateRequested(view.anchorFor(block.blockId, range.start, range.end, quote), richText.mapToItem(null, point.position.x, point.position.y));
-                    }
+                    onTapped: point => area.annotate(richText, point.position)
                 }
             }
         }

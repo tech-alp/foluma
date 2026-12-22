@@ -10,6 +10,8 @@ qt_add_qml_module(
     markdown_renderer.cpp
     markdown_table_model.hpp
     markdown_table_model.cpp
+    live_markdown.hpp
+    live_markdown.cpp
     source_highlighter.hpp
     source_highlighter.cpp
     QML_FILES

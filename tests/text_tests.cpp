@@ -9,6 +9,7 @@
 #include <QTextLayout>
 #include <QTextList>
 #include <QtTest>
+#include <live_markdown.hpp>
 #include <markdown_renderer.hpp>
 #include <source_highlighter.hpp>
 
@@ -30,7 +31,128 @@ class TextTests : public QObject
         }
         return {};
     }
+    // A TextEdit formatted by LiveMarkdown.
+    struct Live
+    {
+        QQmlEngine engine;
+        std::unique_ptr<QObject> root;
+        LiveMarkdown *format = nullptr;
+        QTextDocument *document = nullptr;
+        Live(const QString &kind, const QString &text)
+        {
+            QQmlComponent component(&engine);
+            component.setData("import QtQuick\nimport Foluma.Text\nTextEdit { id: e; width: 4000; font.pixelSize: 18; "
+                              "property alias live: l; LiveMarkdown { id: l; font: e.font; textDocument: "
+                              "e.textDocument; monospaceFamily: 'Menlo' } }",
+                              {});
+            root.reset(component.create());
+            format = root->property("live").value<LiveMarkdown *>();
+            format->setProperty("kind", kind);
+            root->setProperty("text", text);
+            document = root->property("textDocument").value<QQuickTextDocument *>()->textDocument();
+        }
+        QRectF at(int position) const
+        {
+            QRectF mark;
+            QMetaObject::invokeMethod(root.get(), "positionToRectangle", Q_RETURN_ARG(QRectF, mark),
+                                      Q_ARG(int, position));
+            return mark;
+        }
+        // Characters that take up room.
+        QString shown() const
+        {
+            const auto text = document->toPlainText();
+            QString out;
+            for (int i = 0; i < text.size(); ++i) {
+                if (text[i] == '\n' || text[i].isLowSurrogate() || at(i + 1).x() - at(i).x() > 0.5) {
+                    out += text[i];
+                }
+            }
+            return out;
+        }
+    };
 private slots:
+    void liveMarkdownHidesOnlyMarkup_data()
+    {
+        QTest::addColumn<QString>("kind");
+        QTest::addColumn<QString>("raw");
+        QTest::addColumn<QString>("shown");
+        QTest::addColumn<bool>("exact");
+        const auto row = [](const char *name, const char *kind, const char *raw, const char *shown, bool exact = true) {
+            QTest::newRow(name) << QString(kind) << QString::fromUtf8(raw) << QString::fromUtf8(shown) << exact;
+        };
+        row("plain", "paragraph", "Türkçe metin 🧪 a_b*", "Türkçe metin 🧪 a_b*");
+        row("inline", "paragraph", "ö **kalın** *i* `k` [ad](http://x.y/z-1)", "ö kalın i k ad");
+        row("nested", "paragraph", "***both*** **a *b* c** **x***y*", "both a b c xy");
+        row("code", "paragraph", "``x ` y`` `` `z` `` `**q**`", "x ` y `z` **q**");
+        row("escape", "paragraph", "\\*e\\* **\\_b**", "*e* _b");
+        row("autolink", "paragraph", "<http://a.b> z", "http://a.b z");
+        row("typing", "paragraph", "**a** ", "a ");
+        row("unclosed", "paragraph", "**a", "**a");
+        row("heading", "heading", "1. Setup `x`", "1. Setup x");
+        row("bullets", "list", "- a **b**\n  - c\n- [x] d", "a b\nc\nd");
+        row("numbers", "list", "9. a\n10. b", "a\nb");
+        // Shown by the rendered view instead; nothing the reader needs may disappear here.
+        row("entity", "paragraph", "a &amp; b", "a &amp; b", false);
+        row("last entity", "paragraph", "a &amp;", "a &amp;", false);
+        row("html", "paragraph", "a <b>c</b>", "a <b>c</b>", false);
+        row("image", "paragraph", "a ![alt](u.png)", "a ![alt](u.png)", false);
+        row("soft break", "paragraph", "a **b**\nc", "a b\nc", false);
+        row("loose list", "list", "- a\n\n- b", "a\n\nb", false);
+        row("code block", "table", "| **a** |", "| **a** |", false);
+    }
+    void liveMarkdownHidesOnlyMarkup()
+    {
+        QFETCH(QString, kind);
+        QFETCH(QString, raw);
+        QFETCH(QString, shown);
+        QFETCH(bool, exact);
+        Live live(kind, raw);
+        QVERIFY(live.format);
+        QCOMPARE(live.shown(), shown);
+        QCOMPARE(live.format->exact(), exact);
+        QCOMPARE(live.document->toPlainText(), raw);
+        // Walking the shown text visits every shown character once, in both directions.
+        QString walked;
+        for (int at = 0, next; (next = live.format->step(at, 1)) >= 0; at = next) {
+            walked += raw.mid(live.format->snap(at, false), next - live.format->snap(at, false));
+        }
+        QCOMPARE(walked, shown);
+        for (int at = int(raw.size()), next; (next = live.format->step(at, -1)) >= 0; at = next) {
+            QVERIFY(next < at);
+        }
+    }
+    void liveMarkdownShowsTheMarkupAtTheCaret()
+    {
+        Live live("paragraph", "a **b** c *d*");
+        const auto height = live.root->property("contentHeight");
+        live.format->setCaret(5);
+        QCOMPARE(live.shown(), QString("a **b** c d"));
+        live.format->setCaret(12);
+        QCOMPARE(live.shown(), QString("a b c *d*"));
+        QCOMPARE(live.root->property("contentHeight"), height);
+        live.format->setCaret(-1);
+        QCOMPARE(live.shown(), QString("a b c d"));
+        QCOMPARE(live.format->snap(2, false), 4);
+        QCOMPARE(live.format->snap(7, true), 5);
+    }
+    void liveMarkdownIndentIsUndoneWithItsTyping()
+    {
+        Live live("list", "- a");
+        const auto margin = [&](int line) { return live.document->findBlockByNumber(line).blockFormat().leftMargin(); };
+        QVERIFY(margin(0) > 0);
+        QVERIFY(!live.document->isUndoAvailable());
+        QCOMPARE(live.format->markers().size(), 1);
+        QMetaObject::invokeMethod(live.root.get(), "insert", Q_ARG(int, 3), Q_ARG(QString, "\n  - b"));
+        QCOMPARE(live.format->markers().size(), 2);
+        QVERIFY(margin(1) > margin(0));
+        QMetaObject::invokeMethod(live.root.get(), "undo");
+        QCOMPARE(live.document->toPlainText(), QString("- a"));
+        QVERIFY(!live.document->isUndoAvailable() && live.document->isRedoAvailable());
+        QMetaObject::invokeMethod(live.root.get(), "redo");
+        QCOMPARE(live.document->toPlainText(), QString("- a\n  - b"));
+        QVERIFY(margin(1) > margin(0));
+    }
     void previewHasReadableFormatsAndLiteralHostileContent()
     {
         MarkdownRenderer renderer;

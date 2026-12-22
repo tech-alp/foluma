@@ -76,6 +76,12 @@ struct DesktopUi
         return QTest::qWaitForWindowExposed(window);
     }
     QQuickItem *item(const QString &name) const { return named(window->contentItem(), name); }
+    // What a block shows: its editor, or the rendering for content that cannot be formatted in place.
+    QQuickItem *text(const QString &id) const
+    {
+        auto *rendered = item("blockRich_" + id);
+        return rendered && rendered->isVisible() ? rendered : item("blockEditor_" + id);
+    }
     // The block editor whose text contains `needle`.
     QQuickItem *editor(const QString &needle) const
     {
@@ -420,6 +426,28 @@ private slots:
         }
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void composedInputWorksInFormattedText()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nBir **kal** sonra\n", {960, 640}));
+        auto *text = ui.editor("Bir");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 9));
+        QTRY_VERIFY(text->hasActiveFocus());
+        text->setProperty("cursorPosition", 9);
+        QInputMethodEvent composing(QString::fromUtf8("´"), {});
+        QCoreApplication::sendEvent(text, &composing);
+        QVERIFY(text->property("inputMethodComposing").toBool());
+        QCOMPARE(text->property("text").toString(), "Bir **kal** sonra");
+        QInputMethodEvent done;
+        done.setCommitString(QString::fromUtf8("ın"));
+        QCoreApplication::sendEvent(text, &done);
+        QCOMPARE(text->property("text").toString(), QString::fromUtf8("Bir **kalın** sonra"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(ui.host.model()->source(), QString::fromUtf8("# Plan\n\nBir **kalın** sonra\n"));
+        QVERIFY(ui.host.model()->undo());
+        QTRY_COMPARE(text->property("text").toString(), "Bir **kal** sonra");
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void settingsChooseThemeColourAndStyle()
     {
         DesktopUi ui;
@@ -466,7 +494,7 @@ private slots:
         QVERIFY(view);
         // Scene point of a rendered text position in a block.
         const auto point = [&](const QString &id, int position) {
-            auto *rich = ui.item("blockRich_" + id);
+            auto *rich = ui.text(id);
             QRectF mark;
             QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, mark), Q_ARG(int, position));
             return rich->mapToScene(QPointF(mark.left() + 1, mark.center().y())).toPoint();
@@ -480,13 +508,13 @@ private slots:
         };
         // Whole blocks: from the start of b3 to the end of b5 copies their raw Markdown.
         (void) ui.window->grabWindow();
-        auto *last = ui.item("blockRich_b5");
+        auto *last = ui.text("b5");
         sweep(point("b3", 0), last->mapToScene(QPointF(last->width() - 2, last->height() / 2)).toPoint());
         QTRY_COMPARE(view->property("rangeStart").toInt(), 2);
         QCOMPARE(view->property("rangeEnd").toInt(), 4);
         // The rendering stays; each block shows its part of the selection.
-        QCOMPARE(ui.item("blockRich_b4")->property("selectedText").toString(), "Ayrıntı");
-        QVERIFY(ui.item("blockRich_b4")->isVisible());
+        QCOMPARE(ui.text("b4")->property("selectedText").toString(), "Ayrıntı");
+        QVERIFY(ui.text("b4")->isVisible());
         QVERIFY(view->hasActiveFocus());
         QTest::keySequence(ui.window, QKeySequence::Copy);
         QCOMPARE(QGuiApplication::clipboard()->text(), "Türkçe açıklama 🧪\n\n### Ayrıntı\n\n- Kontrol et.");
@@ -502,7 +530,7 @@ private slots:
         QTest::keyClick(ui.window, Qt::Key_Escape);
         QTRY_VERIFY(!popup->property("visible").toBool());
         // Partial ends: Delete keeps the head of the first block and merges the tail of the last.
-        sweep(point("b3", 7), point("b5", 3));
+        sweep(point("b3", 7), point("b5", 5));
         QTRY_COMPARE(view->property("rangeEnd").toInt(), 4);
         view->forceActiveFocus();
         QTest::keyClick(ui.window, Qt::Key_Delete);
@@ -518,7 +546,7 @@ private slots:
         QTRY_VERIFY(anchor->hasActiveFocus());
         QTest::keyClick(ui.window, Qt::Key_Escape);
         (void) ui.window->grabWindow();
-        auto *other = ui.item("blockRich_b4");
+        auto *other = ui.text("b4");
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::ShiftModifier,
                           other->mapToScene(QPointF(4, other->height() / 2)).toPoint());
         QTRY_COMPARE(view->property("rangeStart").toInt(), 3);
@@ -552,8 +580,8 @@ private slots:
         const auto blank = ((lastPixel + nextPixel) / 2).toPoint();
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, blank);
         QTRY_VERIFY(!view->property("hasRange").toBool());
-        QCOMPARE(ui.item("blockRich_b2")->property("selectedText").toString(), QString());
-        QCOMPARE(ui.item("blockRich_b3")->property("selectedText").toString(), QString());
+        QCOMPARE(ui.text("b2")->property("selectedText").toString(), QString());
+        QCOMPARE(ui.text("b3")->property("selectedText").toString(), QString());
         QCOMPARE(ui.host.model()->source(), QString::fromUtf8(source));
     }
 
@@ -570,7 +598,7 @@ private slots:
         mime.setUrls({QUrl::fromLocalFile(png)});
         (void) ui.window->grabWindow();
         // Pointer in the lower half of "First": the image goes right below it.
-        auto *first = ui.item("blockRich_b2");
+        auto *first = ui.text("b2");
         const auto at = first->mapToScene(QPointF(10, first->height() * 0.75)).toPoint();
         QDragEnterEvent enter(at, Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
         QCoreApplication::sendEvent(ui.window, &enter);
@@ -745,7 +773,7 @@ private slots:
             {960, 640}));
         auto *editor = ui.editor("A paragraph");
         auto *next = ui.editor("Next paragraph");
-        auto *preview = ui.item("blockRich_b2");
+        auto *preview = ui.text("b2");
         QVERIFY(editor && next && preview && preview->isVisible());
         QTRY_VERIFY(preview->property("lineCount").toInt() > 1);
         const auto lineCount = preview->property("lineCount");
@@ -868,7 +896,7 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(view, "positionViewAtEnd"));
         (void) ui.window->grabWindow();
         const auto lastId = model->blocks()->idAt(model->blocks()->rowCount() - 1);
-        auto *last = ui.item("blockRich_" + lastId);
+        auto *last = ui.text(lastId);
         QVERIFY(last && last->isVisible());
         const QString marker("Clipboard marker, never paste on click");
         QGuiApplication::clipboard()->setText(marker);
@@ -959,7 +987,7 @@ private slots:
         QVERIFY(ui.open(source, {1440, 960}));
         auto *view = ui.item("documentScroll");
         auto *first = ui.editor("First paragraph");
-        auto *last = ui.item("blockRich_b4");
+        auto *last = ui.text("b4");
         QVERIFY(view && first && last);
         (void) ui.window->grabWindow();
         const auto start = ui.at(first, 5);
@@ -1151,7 +1179,7 @@ private slots:
         };
         QRectF mark;
         QMetaObject::invokeMethod(raw, "positionToRectangle", Q_RETURN_ARG(QRectF, mark), Q_ARG(int, 40));
-        auto *intro = ui.item("blockRich_b1");
+        auto *intro = ui.text("b1");
         drag(raw->mapToScene(mark.center()).toPoint(), intro->mapToScene(QPointF(60, intro->height() / 2)).toPoint());
         QTRY_COMPARE(view->property("rangeStart").toInt(), 0);
         QCOMPARE(view->property("rangeEnd").toInt(), 1);
@@ -1159,7 +1187,7 @@ private slots:
         QTRY_VERIFY(ui.shown("blockTable_b2"));
         QVERIFY(!raw->isVisible() || raw->property("selectedText").toString().isEmpty());
         QVERIFY(ui.shown("blockRange_b2"));
-        QVERIFY(!ui.item("blockRich_b1")->property("selectedText").toString().isEmpty());
+        QVERIFY(!ui.text("b1")->property("selectedText").toString().isEmpty());
         QVERIFY(view->hasActiveFocus());
         QTest::keySequence(ui.window, QKeySequence::Copy);
         QVERIFY(QGuiApplication::clipboard()->text().endsWith("| beta | 20 |"));
@@ -1177,7 +1205,7 @@ private slots:
         QVERIFY2(ui.open(markdown, {1280, 800}), qPrintable(ui.warnings.join("\n")));
         auto *view = ui.item("documentScroll");
         (void) ui.window->grabWindow();
-        auto *first = ui.item("blockRich_b1");
+        auto *first = ui.text("b1");
         const auto from = first->mapToScene(QPointF(10, first->height() / 2)).toPoint();
         const auto bottom = view->mapToScene(QPointF(200, view->height() - 6)).toPoint();
         QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, from);
@@ -1255,7 +1283,7 @@ private slots:
         QTRY_VERIFY(view->property("hasRange").toBool());
         auto *caret = ui.item("blockSelectionCaret_b4");
         QVERIFY(caret && caret->isVisible());
-        auto *rendered = ui.item("blockRich_b4");
+        auto *rendered = ui.text("b4");
         QVERIFY(rendered);
         const auto selected = rendered->property("selectedText").toString();
         QCOMPARE(selected, QString("Ch"));
@@ -1294,7 +1322,7 @@ private slots:
             {960, 640}));
         auto *paragraph = ui.editor("Two notes");
         auto *view = ui.item("documentScroll");
-        auto *rendered = ui.item("blockRich_b3");
+        auto *rendered = ui.text("b3");
         auto *heading = ui.editor("First heading");
         QVERIFY(paragraph && view && heading && rendered);
         QTRY_VERIFY(paragraph->property("lineCount").toInt() > 1);
@@ -1320,7 +1348,7 @@ private slots:
         DesktopUi ui;
         QVERIFY(ui.open(QByteArray::fromStdString(fixture()), {1440, 960}));
         (void) ui.window->grabWindow();
-        auto *text = ui.item("blockRich_b3");
+        auto *text = ui.text("b3");
         QVERIFY(text && text->isVisible());
         const auto enter = [&ui](QQuickItem *item) {
             const auto position = item->mapToScene(item->boundingRect().center());
@@ -1353,7 +1381,7 @@ private slots:
         QVERIFY(ui.click("revealQuote_0"));
         QTRY_COMPARE(view->property("rangeStart").toInt(), 2);
         QCOMPARE(view->property("rangeEnd").toInt(), 4);
-        QCOMPARE(ui.item("blockRich_b4")->property("selectedText").toString(), "Ayrıntı");
+        QCOMPARE(ui.text("b4")->property("selectedText").toString(), "Ayrıntı");
     }
     void saveShortcutFlushesFocusedEditor()
     {
@@ -1394,15 +1422,19 @@ private slots:
         if (!captureDir.isEmpty()) {
             QVERIFY(ui.window->grabWindow().save(captureDir));
         }
-        // A list block is rendered until the caret enters it, then shows its raw Markdown.
+        // A list draws its bullet in the margin and keeps doing so while the caret is in its text.
         auto *list = ui.editor("- Kontrol et.");
-        auto *listRich = ui.item("blockRich_b5");
-        QVERIFY(list && listRich && listRich->isVisible());
+        QVERIFY(list && ui.shown("listMarker_b5") && !ui.shown("blockRich_b5"));
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(list, 4));
-        QTRY_VERIFY(list->hasActiveFocus() && !listRich->isVisible());
+        QTRY_VERIFY(list->hasActiveFocus());
+        QVERIFY(ui.shown("listMarker_b5"));
+        QCOMPARE(list->property("text").toString(), "- Kontrol et.");
+        // On the marker itself, the raw characters take the place of the bullet.
+        QTest::keyClick(ui.window, Qt::Key_Home);
+        QTRY_VERIFY(!ui.shown("listMarker_b5"));
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 3));
         QTRY_VERIFY(text->hasActiveFocus());
-        QVERIFY(listRich->isVisible());
+        QTRY_VERIFY(ui.shown("listMarker_b5"));
         QTest::keyClick(ui.window, Qt::Key_End);
         ui.typeText(" edited");
         QCOMPARE(model->source(), before);
@@ -2374,10 +2406,10 @@ private slots:
         (void) ui.window->grabWindow();
         auto text = ui.editor(quote);
         QVERIFY(text && text->isVisible());
-        // The anchor uses raw Markdown offsets; the selection itself is made on the rendered text.
+        // The anchor uses raw Markdown offsets, also when the block shows a rendering.
         const auto first = text->property("text").toString().indexOf(quote);
         const auto last = first + quote.size();
-        auto rich = ui.item("blockRich_" + text->objectName().mid(12));
+        auto rich = ui.text(text->objectName().mid(12));
         QVERIFY(rich && rich->isVisible());
         QString shown;
         QVERIFY(QMetaObject::invokeMethod(rich, "getText", Q_RETURN_ARG(QString, shown), Q_ARG(int, 0),
@@ -2395,8 +2427,7 @@ private slots:
         QTest::mouseMove(ui.window, (from + to) / 2);
         QTest::mouseMove(ui.window, to);
         QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, to);
-        QTRY_COMPARE(rich->property("selectedText").toString(), quote);
-        // Selecting keeps the rendering; only the caret switches a block to raw Markdown.
+        QTRY_COMPARE(ui.item("documentScroll")->property("selection").toMap().value("quote").toString(), quote);
         QVERIFY(rich->isVisible());
         const auto model = ui.host.model();
         QCOMPARE(model->source(), source);
