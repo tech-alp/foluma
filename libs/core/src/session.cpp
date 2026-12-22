@@ -59,11 +59,13 @@ Result Session::execute(const std::vector<Edit> &edits, std::uint64_t expected)
         // Ids never repeat in a session, also after undo, so a note cannot move to a newer block.
         nextBlockId_ = carryBlockIds(state_, candidate, std::max(nextBlockId_, state_.nextBlockId));
         // All allocations and validation precede the commit, including redo truncation.
-        auto nextHistory =
-            std::vector<Change>(history_.begin(), history_.begin() + static_cast<std::ptrdiff_t>(cursor_));
-        nextHistory.push_back({state_, candidate});
+        Change change{state_, candidate};
+        if (cursor_ == history_.capacity()) {
+            history_.reserve(2 * cursor_ + 1);
+        }
+        history_.erase(history_.begin() + static_cast<std::ptrdiff_t>(cursor_), history_.end());
+        history_.push_back(std::move(change));
         state_ = std::move(candidate);
-        history_ = std::move(nextHistory);
         cursor_ = history_.size();
         ++revision_;
     }
