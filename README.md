@@ -80,7 +80,7 @@ Yalnızca belirli bir grubu tekrar çalıştırmak için:
 
 Cforgo derleyici/triplet presetini ve vcpkg aracının bulunması veya edinilmesini sağlar. `vcpkg-configuration.json` ayrıca Foluma'nın resmi vcpkg git registry baseline'ını `9e593bb18ea69cc5095e012465dcd675a822ed0d` olarak sabitler. Cforgo mevcut `VCPKG_ROOT` değerini kullanabilir. Aracın sürümü ile registry baseline'ı ayrı kararlardır.
 
-Qavsi Material 3 ve Qavsi Icons commit’leri `cmake/Qavsi.cmake` içinde sabittir. Yalnızca desktop derlemesi bunları getirir. Qt 6.12 mevcut SDK’dan gelir; ilk yapılandırma ağ erişimi gerektirebilir.
+Qavsi Material 3 ve Qavsi Icons commit’leri `cmake/Qavsi.cmake` içinde, QtToastify commit’i `cmake/Toastify.cmake` içinde sabittir. Yalnızca desktop derlemesi bunları getirir. Qt 6.12 mevcut SDK’dan gelir; ilk yapılandırma ağ erişimi gerektirebilir.
 
 `vcpkg.json` şu sürümleri sabitler: cmark-gfm 0.29.0.13, nlohmann-json 3.12.0#2, json-schema-validator 2.4.0 ve testler için Catch2 3.15.3. İndirme, registry ve ikili paket önbellekleri için vcpkg’nin varsayılanları kullanılır; ilk yapılandırmadan önce elle klasör açılmaz. Cforgo kaynakları bu projeden değiştirilmez.
 

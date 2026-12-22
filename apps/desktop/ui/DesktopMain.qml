@@ -300,6 +300,13 @@ SK.ApplicationWindow {
             }
         }
     }
+    DesktopToasts {
+        parent: document
+        controller: window.controller
+        theme: materialStyle.tokens
+        reducedMotion: materialStyle.effectiveReducedMotion
+        commitEdit: () => document.commitActiveEdit()
+    }
     DesktopHeader {
         id: desktopHeader
         nativeMacControls: Qt.platform.os === "osx"

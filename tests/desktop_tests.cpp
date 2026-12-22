@@ -1145,6 +1145,40 @@ private slots:
         QCOMPARE(model->source(), before);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void deletingATaskOffersUndoUntilTheNextEdit()
+    {
+        const auto before = QString::fromStdString(fixture());
+        DesktopUi ui;
+        QVERIFY(ui.open(before.toUtf8(), {1440, 900}));
+        auto *model = ui.host.model();
+        const auto remove = [&] { return model->removeTask("a", model->revision()); };
+        QVERIFY(remove());
+        QTRY_VERIFY(ui.shown("actionButton"));
+        QTest::qWait(400);
+        QVERIFY(ui.click("actionButton"));
+        QCOMPARE(model->source(), before);
+        // Undo itself offers nothing, and undoing an added task is not a deletion.
+        QTRY_VERIFY(!ui.item("actionButton"));
+        QVERIFY(model->addTask("Yeni", "todo", model->revision()));
+        QVERIFY(model->undo());
+        QTest::qWait(50);
+        QVERIFY(!ui.item("actionButton"));
+
+        // The next edit ends the offer, so Undo never takes back something else.
+        QVERIFY(remove());
+        QTRY_VERIFY(ui.shown("actionButton"));
+        QVERIFY(model->addTask("Yeni", "todo", model->revision()));
+        QTRY_VERIFY(!ui.item("actionButton"));
+
+        // Another document has fewer tasks, but nobody deleted them.
+        QFile other(ui.dir.filePath("other.md"));
+        QVERIFY(other.open(QIODevice::WriteOnly) && other.write("# Boş\n") > 0);
+        other.close();
+        QVERIFY(ui.host.openPath(other.fileName()));
+        QTest::qWait(50);
+        QVERIFY(!ui.item("actionButton"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void documentMenuSitsBesideTheConversationToggle()
     {
         DesktopUi ui;

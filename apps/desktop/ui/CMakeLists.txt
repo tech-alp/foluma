@@ -2,6 +2,7 @@ set(desktop_qml_files ExternalLinkDialog.qml)
 set(desktop_import_path)
 if(FOLUMA_BUILD_DESKTOP)
     include("${PROJECT_SOURCE_DIR}/cmake/Qavsi.cmake")
+    include("${PROJECT_SOURCE_DIR}/cmake/Toastify.cmake")
     list(
         APPEND
         desktop_qml_files
@@ -16,7 +17,9 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopGlyph.qml
         ConversationPanel.qml
         ConversationMessage.qml
-        AnnotationPopup.qml)
+        AnnotationPopup.qml
+        DesktopToasts.qml)
+    list(APPEND desktop_import_path TARGET Toastify)
     list(APPEND desktop_import_path IMPORT_PATH "${QavsiMaterial3_QML_IMPORT_DIR}")
 endif()
 
@@ -55,7 +58,7 @@ target_link_libraries(
     PRIVATE foluma_agent_bridge)
 
 if(FOLUMA_BUILD_DESKTOP)
-    target_link_libraries(foluma_desktop_ui PUBLIC QavsiMaterial3::Style QavsiIcons::Material)
+    target_link_libraries(foluma_desktop_ui PUBLIC QavsiMaterial3::Style QavsiIcons::Material Toastifyplugin ToastifyStyleplugin)
     target_compile_definitions(foluma_desktop_ui PUBLIC FOLUMA_DESKTOP_IMPORT_PATH="${QavsiMaterial3_QML_IMPORT_DIR}")
     add_dependencies(foluma_desktop_ui QavsiIconsMaterialPlugin)
 endif()
