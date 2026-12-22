@@ -28,7 +28,7 @@ class LiveMarkdown : public QSyntaxHighlighter
     Q_PROPERTY(QString monospaceFamily MEMBER monospaceFamily_ NOTIFY styleChanged)
     // Caret position whose markup is shown; -1 hides all markup.
     Q_PROPERTY(int caret READ caret WRITE setCaret NOTIFY caretChanged)
-    // False when the text has something this cannot show in place (soft line breaks, HTML, images, entities).
+    // False when the text has something this cannot show in place (HTML, images, entities, loose lists).
     Q_PROPERTY(bool exact READ exact NOTIFY exactChanged)
     // List markers to draw in the margin: {position, label}, position being where the item text starts.
     Q_PROPERTY(QVariantList markers READ markers NOTIFY markersChanged)
@@ -46,6 +46,13 @@ public:
     Q_INVOKABLE int snap(int position, bool end) const;
     // Next caret stop in the shown text, or -1 when there is none in this direction.
     Q_INVOKABLE int step(int position, int direction) const;
+    // A line end inside a paragraph reads as a space, so the editor holds a stand-in for it: one character
+    // for one, so positions stay equal. Hard breaks keep their line end.
+    Q_INVOKABLE QString fromSource(const QString &source) const;
+    // Editor text, or a part of it, as Markdown.
+    Q_INVOKABLE QString toSource(const QString &text) const;
+    // The whole editor text to save. Joins the lines when typing made one of them start another block.
+    Q_INVOKABLE QString source();
 signals:
     void quickDocumentChanged();
     void styleChanged();
@@ -90,6 +97,7 @@ private:
     std::vector<Part> parts_;
     QVariantList markers_;
     int caret_ = -1;
-    bool struck_ = false, dirty_ = true, edited_ = false, updating_ = false, parsedExact_ = true, exact_ = true;
+    bool struck_ = false, dirty_ = true, paragraph_ = true, edited_ = false, updating_ = false, parsedExact_ = true,
+         exact_ = true;
 };
 } // namespace foluma::quick

@@ -426,6 +426,32 @@ private slots:
         }
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void wrappedSourceLinesFlowAndSurviveEditing()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nFirst **line\nsecond** line\nthird line\n\nEnd\n", {960, 640}));
+        auto *model = ui.host.model();
+        auto *text = ui.editor("First");
+        QVERIFY(text && !ui.shown("blockRich_b2"));
+        QCOMPARE(text->property("lineCount").toInt(), 1);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 2));
+        QTRY_VERIFY(text->hasActiveFocus());
+        // Focus alone changes nothing.
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QVERIFY(!model->canUndo());
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 2));
+        QTRY_VERIFY(text->hasActiveFocus());
+        QTest::keySequence(ui.window, QKeySequence::SelectAll);
+        QTest::keySequence(ui.window, QKeySequence::Copy);
+        QCOMPARE(QGuiApplication::clipboard()->text(), "First **line\nsecond** line\nthird line");
+        QCOMPARE(ui.item("documentScroll")->property("selection").toMap().value("quote").toString(),
+                 "First **line\nsecond** line\nthird line");
+        QTest::keyClick(ui.window, Qt::Key_End);
+        ui.typeText(" more");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(model->source(), "# Plan\n\nFirst **line\nsecond** line\nthird line more\n\nEnd\n");
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void composedInputWorksInFormattedText()
     {
         DesktopUi ui;

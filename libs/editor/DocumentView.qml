@@ -311,7 +311,10 @@ ListView {
     }
     // Copies the raw Markdown, so pasting elsewhere keeps the formatting.
     function copyRange(): void {
-        clipboard.text = spanParts().join("\n\n");
+        copyText(spanParts().join("\n\n"));
+    }
+    function copyText(text: string): void {
+        clipboard.text = text;
         clipboard.selectAll();
         clipboard.copy();
     }

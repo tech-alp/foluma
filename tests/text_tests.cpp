@@ -41,14 +41,15 @@ class TextTests : public QObject
         Live(const QString &kind, const QString &text)
         {
             QQmlComponent component(&engine);
-            component.setData("import QtQuick\nimport Foluma.Text\nTextEdit { id: e; width: 4000; font.pixelSize: 18; "
+            component.setData("import QtQuick\nimport Foluma.Text\nTextEdit { id: e; width: 4000; wrapMode: "
+                              "TextEdit.Wrap; font.pixelSize: 18; "
                               "property alias live: l; LiveMarkdown { id: l; font: e.font; textDocument: "
                               "e.textDocument; monospaceFamily: 'Menlo' } }",
                               {});
             root.reset(component.create());
             format = root->property("live").value<LiveMarkdown *>();
             format->setProperty("kind", kind);
-            root->setProperty("text", text);
+            root->setProperty("text", format->fromSource(text));
             document = root->property("textDocument").value<QQuickTextDocument *>()->textDocument();
         }
         QRectF at(int position) const
@@ -97,7 +98,10 @@ private slots:
         row("last entity", "paragraph", "a &amp;", "a &amp;", false);
         row("html", "paragraph", "a <b>c</b>", "a <b>c</b>", false);
         row("image", "paragraph", "a ![alt](u.png)", "a ![alt](u.png)", false);
-        row("soft break", "paragraph", "a **b**\nc", "a b\nc", false);
+        row("soft break", "paragraph", "a **b\nc** d \n  `e\nf`", "a b\u2005c d\u2005e\u2005f");
+        row("hard break", "paragraph", "a\\\nb  \n*c*", "a\nb\nc");
+        row("escaped backslash", "paragraph", "a\\\\\nb", "a\\\u2005b");
+        row("break in code", "paragraph", "`a  \nb`", "a\nb", false);
         row("loose list", "list", "- a\n\n- b", "a\n\nb", false);
         row("code block", "table", "| **a** |", "| **a** |", false);
     }
@@ -111,16 +115,34 @@ private slots:
         QVERIFY(live.format);
         QCOMPARE(live.shown(), shown);
         QCOMPARE(live.format->exact(), exact);
-        QCOMPARE(live.document->toPlainText(), raw);
+        QCOMPARE(live.format->source(), raw);
         // Walking the shown text visits every shown character once, in both directions.
         QString walked;
         for (int at = 0, next; (next = live.format->step(at, 1)) >= 0; at = next) {
-            walked += raw.mid(live.format->snap(at, false), next - live.format->snap(at, false));
+            walked +=
+                live.document->toPlainText().mid(live.format->snap(at, false), next - live.format->snap(at, false));
         }
         QCOMPARE(walked, shown);
         for (int at = int(raw.size()), next; (next = live.format->step(at, -1)) >= 0; at = next) {
             QVERIFY(next < at);
         }
+    }
+    void liveMarkdownFlowsWrappedLinesLikeSpaces()
+    {
+        const QString raw("one two three\nfour five six\nseven **eight\nnine** ten eleven twelve");
+        Live wrapped("paragraph", raw), flat("paragraph", QString(raw).replace('\n', ' '));
+        for (int width = 60; width < 700; width += 7) {
+            wrapped.root->setProperty("width", width);
+            flat.root->setProperty("width", width);
+            QCOMPARE(wrapped.root->property("contentHeight"), flat.root->property("contentHeight"));
+            for (int i = 0; i <= raw.size(); ++i) {
+                QVERIFY(std::abs(wrapped.at(i).x() - flat.at(i).x()) < 2);
+                QCOMPARE(wrapped.at(i).y(), flat.at(i).y());
+            }
+        }
+        // Typing that would turn a line into a list or a heading joins the lines instead.
+        QMetaObject::invokeMethod(wrapped.root.get(), "insert", Q_ARG(int, 14), Q_ARG(QString, "- "));
+        QCOMPARE(wrapped.format->source(), QString(raw).replace('\n', ' ').insert(14, "- "));
     }
     void liveMarkdownShowsTheMarkupAtTheCaret()
     {

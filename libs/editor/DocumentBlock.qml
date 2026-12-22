@@ -419,7 +419,7 @@ BlockSweep {
                 if (view.hasRange)
                     return;
                 const range = selectedRange();
-                const quote = range ? edit.getText(range.start, range.end) : "";
+                const quote = range ? edit.source(range.start, range.end) : "";
                 if (!quote.trim().length) {
                     if (view.selection.blockId === block.blockId)
                         view.clearSelection();
@@ -444,7 +444,7 @@ BlockSweep {
                 if (item.selectionStart === item.selectionEnd)
                     item.selectAll();
                 const range = selectedRange();
-                const quote = range ? edit.getText(range.start, range.end) : "";
+                const quote = range ? edit.source(range.start, range.end) : "";
                 if (!quote.trim().length)
                     return;
                 view.activeBlockId = block.blockId;
@@ -660,12 +660,26 @@ BlockSweep {
                 readonly property bool singleLine: block.blockType === "heading" || block.blockType === "task"
                 // Model text when editing began; typing is unsaved while text differs from it.
                 property string base
+                // Part of the text as Markdown; line ends inside a paragraph have a stand-in in the editor.
+                function source(from: int, to: int): string {
+                    return formatter.toSource(getText(from, to));
+                }
+                function saved(): bool {
+                    return text === formatter.fromSource(block.content);
+                }
                 function commit(): bool {
-                    if (text === block.content)
+                    if (saved())
                         return true;
-                    if (!view.blocks.setContent(block.blockId, text, view.session.revision))
+                    const written = formatter.source();
+                    if (!view.blocks.setContent(block.blockId, written, view.session.revision))
                         return false;
-                    base = block.content;
+                    base = formatter.fromSource(block.content);
+                    // Saving may have joined lines; show what was saved.
+                    if (block.content === written && text !== base) {
+                        const at = cursorPosition;
+                        text = base;
+                        cursorPosition = at;
+                    }
                     return true;
                 }
                 function applyFocus(): void {
@@ -677,11 +691,11 @@ BlockSweep {
                 }
                 function applyReveal(): void {
                     const anchor = view.reveal;
-                    if (anchor && anchor.blockId === block.blockId && anchor.end <= length && getText(anchor.start, anchor.end) === anchor.quote)
+                    if (anchor && anchor.blockId === block.blockId && anchor.end <= length && source(anchor.start, anchor.end) === anchor.quote)
                         select(anchor.start, anchor.end);
                 }
                 function loadModelText(): void {
-                    text = base = block.content;
+                    text = base = formatter.fromSource(block.content);
                     renderer.applyParagraphSpacing(textDocument);
                     area.applySpan();
                 }
@@ -735,7 +749,7 @@ BlockSweep {
                     if (activeFocus) {
                         view.clearRange();
                         richText.deselect();
-                        base = block.content;
+                        base = formatter.fromSource(block.content);
                         view.activeBlockId = block.blockId;
                     } else {
                         commit();
@@ -747,6 +761,15 @@ BlockSweep {
                         event.accepted = true;
                 }
                 Keys.onPressed: event => {
+                    const cut = event.matches(StandardKey.Cut) && !readOnly;
+                    if ((cut || event.matches(StandardKey.Copy)) && selectionStart !== selectionEnd) {
+                        // The clipboard gets the Markdown, not the stand-ins for line ends.
+                        view.copyText(source(selectionStart, selectionEnd));
+                        if (cut)
+                            remove(selectionStart, selectionEnd);
+                        event.accepted = true;
+                        return;
+                    }
                     if (!view.blocks.editable)
                         return;
                     // Cocoa can mark dedicated arrow keys as keypad events, even without a modifier held.
@@ -767,7 +790,7 @@ BlockSweep {
                             const anchor = cursorPosition === selectionStart ? selectionEnd : selectionStart;
                             const x = block.selectionX(cursorPosition);
                             commit();
-                            if (text === block.content)
+                            if (saved())
                                 view.beginKeyboardSelection(block.index, anchor, direction, x, true);
                             event.accepted = true;
                         }
@@ -781,7 +804,7 @@ BlockSweep {
                         if (Math.abs(caret.y - edge.y) < 0.5) {
                             const x = mapToItem(view, caret.x, caret.y).x;
                             commit();
-                            if (text === block.content) {
+                            if (saved()) {
                                 if (navigationModifiers === Qt.ShiftModifier) {
                                     const anchor = cursorPosition === selectionStart ? selectionEnd : selectionStart;
                                     view.beginKeyboardSelection(block.index, anchor, direction, x, false);
@@ -798,7 +821,7 @@ BlockSweep {
                     const redo = event.matches(StandardKey.Redo);
                     if (undo || redo) {
                         // An uncommitted change belongs to the editor; committed changes belong to the document.
-                        if (text !== block.content || (redo && canRedo))
+                        if (!saved() || (redo && canRedo))
                             return;
                         if (undo && view.session.canUndo) {
                             view.session.undo();
@@ -811,8 +834,8 @@ BlockSweep {
                     }
                     if (!event.matches(StandardKey.Paste) || !view.hasImageToPaste())
                         return;
-                    const before = getText(0, cursorPosition).replace(/\s+$/, "");
-                    const after = getText(cursorPosition, length).replace(/^\s+/, "");
+                    const before = source(0, cursorPosition).replace(/\s+$/, "");
+                    const after = source(cursorPosition, length).replace(/^\s+/, "");
                     if (block.blockType === "paragraph" && before && after) {
                         if (view.pasteImage(block.blockId, before, after)) {
                             loadModelText();
@@ -835,8 +858,8 @@ BlockSweep {
                     const modifiers = event.modifiers & ~Qt.KeypadModifier;
                     if (modifiers === Qt.NoModifier && !area.code && !area.table && (singleLine || block.blockType === "paragraph")) {
                         if (!singleLine && cursorPosition > 0 && cursorPosition < length) {
-                            const left = getText(0, selectionStart);
-                            const right = getText(selectionEnd, length);
+                            const left = source(0, selectionStart);
+                            const right = source(selectionEnd, length);
                             const row = block.index;
                             if (left.trim() && right.trim() && view.blocks.setContent(block.blockId, left + "\n\n" + right, view.session.revision)) {
                                 loadModelText();

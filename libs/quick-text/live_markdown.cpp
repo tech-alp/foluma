@@ -14,9 +14,48 @@ namespace foluma::quick
 namespace
 {
 constexpr qreal itemIndent = 26;
+// FOUR-PER-EM SPACE: lines may wrap at it, and nobody types it.
+constexpr QChar softBreak(0x2005);
 bool isPunctuation(QChar value)
 {
     return value.unicode() < 128 && std::ispunct(value.unicode());
+}
+// Two spaces or an unescaped backslash before a line end keep the break.
+bool isHardBreak(const QString &text, qsizetype lineEnd)
+{
+    auto slash = lineEnd;
+    while (slash > 0 && text[slash - 1] == '\\') {
+        --slash;
+    }
+    return (lineEnd - slash) % 2 || (lineEnd > 1 && text[lineEnd - 1] == ' ' && text[lineEnd - 2] == ' ');
+}
+using Ast = std::unique_ptr<cmark_node, decltype(&cmark_node_free)>;
+Ast parseSource(const QByteArray &source)
+{
+    return {cmark_parse_document(source.constData(), source.size(), CMARK_OPT_DEFAULT), cmark_node_free};
+}
+bool isOneParagraph(const Ast &root)
+{
+    const auto node = root ? cmark_node_first_child(root.get()) : nullptr;
+    return node && !cmark_node_next(node) && cmark_node_get_type(node) == CMARK_NODE_PARAGRAPH;
+}
+// What a parse says apart from line ends and the spaces around them.
+QByteArray outline(const Ast &root)
+{
+    QByteArray out;
+    const std::unique_ptr<cmark_iter, decltype(&cmark_iter_free)> iter(cmark_iter_new(root.get()), cmark_iter_free);
+    for (auto event = cmark_iter_next(iter.get()); event != CMARK_EVENT_DONE; event = cmark_iter_next(iter.get())) {
+        const auto node = cmark_iter_get_node(iter.get());
+        const auto type = cmark_node_get_type(node);
+        if (type == CMARK_NODE_TEXT) {
+            out += QByteArray(cmark_node_get_literal(node)).replace(' ', "");
+        }
+        else if (type != CMARK_NODE_SOFTBREAK && type != CMARK_NODE_LINEBREAK) {
+            out += '<' + QByteArray::number(int(event)) + cmark_node_get_type_string(node);
+            out += type == CMARK_NODE_CODE ? QByteArray(cmark_node_get_literal(node)) : QByteArray();
+        }
+    }
+    return out;
 }
 } // namespace
 LiveMarkdown::LiveMarkdown(QObject *parent) : QSyntaxHighlighter(parent)
@@ -133,6 +172,28 @@ int LiveMarkdown::step(int position, int direction) const
     finder.setPosition(snap(position, direction < 0));
     return int(direction < 0 ? finder.toPreviousBoundary() : finder.toNextBoundary());
 }
+QString LiveMarkdown::fromSource(const QString &source) const
+{
+    auto text = source;
+    if (kind_ != "paragraph" || source.contains(softBreak)) {
+        return text;
+    }
+    for (qsizetype i = 1; i < text.size(); ++i) {
+        if (text[i] == '\n' && !isHardBreak(text, i)) {
+            text[i] = softBreak;
+        }
+    }
+    return text;
+}
+QString LiveMarkdown::toSource(const QString &text) const
+{
+    return kind_ == "paragraph" ? QString(text).replace(softBreak, '\n') : text;
+}
+QString LiveMarkdown::source()
+{
+    parse();
+    return paragraph_ ? toSource(text_) : QString(text_).replace(softBreak, ' ');
+}
 void LiveMarkdown::parse()
 {
     if (!dirty_ || !document()) {
@@ -144,12 +205,26 @@ void LiveMarkdown::parse()
     parts_.clear();
     const bool heading = kind_ == "heading", list = kind_ == "list";
     parsedExact_ = heading || list || kind_ == "paragraph";
+    paragraph_ = true;
     if (!parsedExact_ || text_.isEmpty()) {
         return;
     }
     // A heading's text is parsed as a heading, so "1. Setup" does not become a list.
     const QByteArray prefix = heading ? "# " : "";
-    const auto source = prefix + text_.toUtf8();
+    // A paragraph is read as one line: line ends count as spaces there, and cmark's positions are not
+    // reliable after indented lines, hard breaks and code that wraps.
+    auto flat = text_;
+    if (!heading && !list) {
+        for (qsizetype i = 0; i < flat.size(); ++i) {
+            if (flat[i] == '\n' && i > 0 && flat[i - 1] == '\\') {
+                flat[i - 1] = ' ';
+            }
+            if (flat[i] == '\n' || flat[i] == softBreak) {
+                flat[i] = ' ';
+            }
+        }
+    }
+    const auto source = prefix + flat.toUtf8();
     // UTF-16 position of every byte, and the first byte of every line.
     std::vector<int> positions;
     std::vector<int> lines{0};
@@ -168,8 +243,12 @@ void LiveMarkdown::parse()
         }
     }
     positions.push_back(position);
-    const std::unique_ptr<cmark_node, decltype(&cmark_node_free)> root(
-        cmark_parse_document(source.constData(), source.size(), CMARK_OPT_DEFAULT), cmark_node_free);
+    const auto root = parseSource(source);
+    if (flat != text_) {
+        const auto written = parseSource(toSource(text_).toUtf8());
+        paragraph_ = isOneParagraph(written);
+        parsedExact_ = paragraph_ && root && outline(written) == outline(root);
+    }
     const auto at = [&](int line, int column) {
         if (line < 1 || line > int(lines.size())) {
             return -1;
@@ -205,16 +284,16 @@ void LiveMarkdown::parse()
         std::vector<int> escapes;
         const int first = raw;
         for (const auto value : literal) {
-            if (raw + 1 < text_.size() && text_[raw] == '\\' && isPunctuation(text_[raw + 1])) {
+            if (raw + 1 < flat.size() && flat[raw] == '\\' && isPunctuation(flat[raw + 1])) {
                 escapes.push_back(raw++);
             }
-            if (raw >= text_.size() || text_[raw] != value) {
+            if (raw >= flat.size() || flat[raw] != value) {
                 return false;
             }
             ++raw;
         }
         // Left over text means the literal is not what was written, as in "&amp;" read as "&".
-        if (const int end = endOf(node); end > raw && !QStringView(text_).mid(raw, end - raw).trimmed().isEmpty()) {
+        if (const int end = endOf(node); end > raw && !QStringView(flat).mid(raw, end - raw).trimmed().isEmpty()) {
             return false;
         }
         for (int i = first; i < raw; ++i) {
@@ -236,9 +315,9 @@ void LiveMarkdown::parse()
             ++ticks;
         }
         // CommonMark strips one space next to the backticks on each side.
-        const int pad = QStringView(text_).mid(inner).startsWith(literal) ? 0 : 1;
+        const int pad = QStringView(flat).mid(inner).startsWith(literal) ? 0 : 1;
         const int shown = inner + pad, end = shown + int(literal.size()) + pad + ticks;
-        if (!ticks || end > text_.size() || QStringView(text_).mid(shown, literal.size()) != literal ||
+        if (!ticks || end > text_.size() || QStringView(flat).mid(shown, literal.size()) != literal ||
             text_[end - 1] != '`') {
             return false;
         }
@@ -334,9 +413,46 @@ void LiveMarkdown::parse()
             inlines(inlines, node);
         }
     }
-    // Blank lines and wrapped lines need the flowing layout of the rendered view.
-    if (int(lines.size()) != (list ? itemLines : 1)) {
-        parsedExact_ = false;
+    if (list || heading) {
+        // Blank lines and wrapped lines need the flowing layout of the rendered view.
+        parsedExact_ = parsedExact_ && int(lines.size()) == (list ? itemLines : 1);
+    }
+    else {
+        parsedExact_ = parsedExact_ && isOneParagraph(root);
+        // Spaces around a line end are not shown, and neither is the backslash of a hard break.
+        for (int i = 0; paragraph_ && i < text_.size(); ++i) {
+            if (text_[i] != softBreak && text_[i] != '\n') {
+                continue;
+            }
+            if (text_[i] == '\n' && ((styles_[i] & Code) || !isHardBreak(text_, i))) {
+                // Shown as a break, but it is a space.
+                parsedExact_ = false;
+            }
+            if (hidden(i)) {
+                continue;
+            }
+            int start = i, end = i + 1;
+            if (text_[i] == '\n' && start > 0 && text_[start - 1] == '\\') {
+                --start;
+            }
+            while (start > 0 && text_[start - 1] == ' ') {
+                --start;
+            }
+            while (end < text_.size() && (text_[end] == ' ' || text_[end] == '\t')) {
+                ++end;
+            }
+            for (int k = start; k < end; ++k) {
+                if (k != i) {
+                    styles_[k] |= Hidden;
+                }
+            }
+            if (start < i) {
+                parts_.push_back({start, i});
+            }
+            if (end > i + 1) {
+                parts_.push_back({i + 1, end});
+            }
+        }
     }
     std::sort(parts_.begin(), parts_.end(), [](const Part &a, const Part &b) { return a.start < b.start; });
 }
@@ -408,7 +524,7 @@ void LiveMarkdown::highlightBlock(const QString &line)
             while (part != parts_.cend() && part->end <= position) {
                 ++part;
             }
-            if (part != parts_.cend() && part->holds(caret_)) {
+            if (part != parts_.cend() && part->start <= position && part->holds(caret_)) {
                 format.setForeground(markupColor_);
             }
             else {
@@ -441,6 +557,12 @@ void LiveMarkdown::highlightBlock(const QString &line)
         }
         if (struck_) {
             format.setFontStrikeOut(true);
+        }
+        if (line[i] == softBreak && kind_ == "paragraph") {
+            // As wide as a space, but small: the font may lack this character and take it from a taller one.
+            format.setProperty(QTextFormat::FontPixelSize, 1);
+            format.setFontLetterSpacingType(QFont::AbsoluteSpacing);
+            format.setFontLetterSpacing(fullMetrics.horizontalAdvance(' ') - smallMetrics.horizontalAdvance(line[i]));
         }
         if (!format.isEmpty()) {
             setFormat(i, 1, format);
