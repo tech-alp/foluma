@@ -107,7 +107,9 @@ SK.Frame {
             objectName: "kanban-done-" + root.taskId
             Layout.minimumWidth: 24
             Layout.preferredHeight: 30
-            enabled: root.editable
+            // The drag replica looks like the card it stands for, so it is not dimmed.
+            enabled: root.editable || root.replica
+            hoverEnabled: !root.replica
             checked: root.done
             Accessible.name: qsTr("Tamamlandı: %1").arg(root.title)
             onClicked: root.statusRequested(checked ? "done" : "todo")
@@ -207,7 +209,7 @@ SK.Frame {
             objectName: "kanban-delete-" + root.taskId
             flat: true
             // Keeps its place so the title does not reflow on hover.
-            visible: root.editable
+            visible: root.editable || root.replica
             enabled: hoverState.hovered
             opacity: enabled ? 1 : 0
             Layout.preferredWidth: 24

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Foluma.Plan
 
@@ -9,7 +10,6 @@ Item {
     onEditableChanged: if (!editable && dragging)
         cancel(moveController.token)
     property color foreground: textPalette.text
-    property color ghostColor: textPalette.base
     property color accentColor: textPalette.highlight
     property bool motionEnabled: true
     readonly property alias controller: moveController
@@ -21,7 +21,6 @@ Item {
     property point previewOffset: Qt.point(16, 16)
     property string previewStatus: "todo"
     property var columns: ({})
-    property var cardPalette
     property string announcement: ""
     property string gestureTaskId: ""
     property PlanListModel gestureModel
@@ -177,17 +176,23 @@ Item {
         width: Math.min(root.previewSize.width, root.width)
         height: Math.min(root.previewSize.height, root.height)
         Accessible.ignored: true
-        clip: true
 
+        RectangularShadow {
+            anchors.fill: parent
+            radius: 8
+            blur: 24
+            offset.y: 8
+            color: Qt.rgba(0, 0, 0, 0.4)
+        }
         KanbanCard {
             anchors.fill: parent
+            clip: true
             taskId: moveController.taskId
             title: moveController.title
             description: root.gestureTaskId.length ? root.sourceModel.task(root.gestureTaskId).description || "" : ""
             status: root.previewStatus
             dragLayer: root
             replica: true
-            palette: root.cardPalette
         }
         Rectangle {
             anchors.fill: parent

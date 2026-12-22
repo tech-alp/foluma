@@ -509,6 +509,7 @@ private slots:
         QVERIFY2(ui.root, qPrintable(ui.warnings.join("\n")));
         QCOMPARE(ui.model.done()->rowCount(), 0);
         const auto original = ui.model.source();
+        const auto titleWidth = ui.item("kanban-title-a")->width();
         QVERIFY(ui.start("a"));
         QVERIFY(ui.dragging());
         auto ghost = ui.item("dragGhost");
@@ -520,9 +521,12 @@ private slots:
         auto drop = ui.item("drop-done");
         QVERIFY(drop);
         QTRY_VERIFY(drop->property("containsDrag").toBool());
-        auto highlight = ui.item("drop-highlight-done");
-        QVERIFY(highlight);
-        QVERIFY(highlight->isVisible());
+        auto marker = ui.item("drop-placeholder-done");
+        QVERIFY(marker);
+        QTRY_VERIFY(marker->isVisible());
+        QCOMPARE(marker->property("color").value<QColor>().alpha(), 0);
+        // The held card wraps its title exactly like the card it stands for.
+        QCOMPARE(ui.item("dragGhostTitle")->width(), titleWidth);
         QCOMPARE(ui.model.revision(), 0);
         QVERIFY(ghost->x() >= 0);
         QVERIFY(ghost->y() >= 0);

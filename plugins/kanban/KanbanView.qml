@@ -159,7 +159,5 @@ Control {
         editable: root.editable
         foreground: root.foreground
         accentColor: root.accent
-        ghostColor: root.palette.base
-        cardPalette: root.palette
     }
 }

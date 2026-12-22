@@ -220,6 +220,37 @@ private slots:
         QVERIFY(ui.item("documentKanban")->mapToScene(QPointF{}).y() <
                 ui.item("documentPlanMap")->mapToScene(QPointF{}).y());
     }
+    void heldCardKeepsItsColourInBothThemes()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("documentKanban"));
+        const auto id = ui.host.model()->todo()->index(0, 0).data(foluma::quick::PlanListModel::Id).toString();
+        const auto colour = [&](QQuickItem *item) {
+            const auto image = ui.window->grabWindow();
+            return image.pixelColor((item->mapToScene({14, 5}) * image.devicePixelRatio()).toPoint()).name();
+        };
+        for (const bool dark : {false, true, false}) {
+            ui.window->setProperty("darkTheme", dark);
+            QTest::qWait(300);
+            auto *card = ui.item("kanban-card-" + id);
+            const auto resting = colour(card);
+            const auto at = card->mapToScene({card->width() * 0.6, card->height() / 2}).toPoint();
+            QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, at);
+            for (int step = 1; step <= 12; ++step) {
+                QTest::mouseMove(ui.window, at + QPoint(step * 25, step * 4));
+            }
+            auto *ghost = ui.item("dragGhost");
+            QTRY_VERIFY(ghost->isVisible());
+            QCOMPARE(colour(ghost), resting);
+            QTest::keyClick(ui.window, Qt::Key_Escape);
+            QTest::mouseRelease(ui.window, Qt::LeftButton);
+            QTRY_VERIFY(!ghost->isVisible());
+        }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void kanbanGalleryOpensBothToolbarMenus()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
