@@ -110,6 +110,8 @@ SK.ApplicationWindow {
         property alias colorScheme: window.colorScheme
         property alias textOffset: window.textOffset
         property alias showConversation: window.showConversation
+        property alias textFace: document.textFace
+        property alias narrowPage: document.narrowPage
     }
     DesktopSettings {
         id: settingsPopup

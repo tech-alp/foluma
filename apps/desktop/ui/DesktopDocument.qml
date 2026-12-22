@@ -49,7 +49,28 @@ Item {
     property var revealedAnchor: null
     // Block that the + menu inserts after; empty appends at the end.
     property string insertTarget
-    readonly property int pad: width >= 620 ? 43 : 25
+    readonly property int pad: Math.max(width >= 620 ? 43 : 25, narrowPage ? (width - 720) / 2 : 0)
+    // Chosen in the document menu and kept by the window: "sans", "serif" or "mono", and a page of easy line length.
+    property string textFace: "sans"
+    property bool narrowPage: false
+    readonly property string textFamily: {
+        const wanted = {
+            serif: ["Georgia", "Noto Serif", "DejaVu Serif", "Times New Roman"],
+            mono: ["Menlo", "Cascadia Mono", "Consolas", "Noto Sans Mono", "DejaVu Sans Mono"]
+        }[textFace];
+        if (!wanted)
+            return "";
+        const installed = Qt.fontFamilies();
+        return wanted.find(family => installed.includes(family)) ?? (textFace === "mono" ? "monospace" : "serif");
+    }
+    function inTextFace(base: font): font {
+        return textFamily ? Qt.font({
+            family: textFamily,
+            pixelSize: base.pixelSize,
+            weight: base.weight,
+            letterSpacing: base.letterSpacing
+        }) : base;
+    }
     // User text size step from settings, added to the responsive base size.
     property int textOffset: 0
     // Space the window keeps free for the traffic lights and sidebar toggle when the sidebar is hidden.
@@ -307,6 +328,27 @@ Item {
                 enabled: !!doc.controller.path
                 onTriggered: doc.reloadRequested()
             }
+            SK.MenuSeparator {}
+            FaceItem {
+                face: "sans"
+                text: qsTr("Sans serif")
+            }
+            FaceItem {
+                face: "serif"
+                text: qsTr("Serif")
+            }
+            FaceItem {
+                face: "mono"
+                text: qsTr("Monospaced")
+            }
+            SK.MenuSeparator {}
+            SK.MenuItem {
+                objectName: "narrowPage"
+                text: qsTr("Narrow page")
+                checkable: true
+                checked: doc.narrowPage
+                onTriggered: doc.narrowPage = checked
+            }
         }
         EditorTool {
             id: docMenuButton
@@ -326,6 +368,18 @@ Item {
             }
             Accessible.name: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
             onClicked: doc.toggleConversation()
+        }
+    }
+    component FaceItem: SK.MenuItem {
+        id: faceItem
+        required property string face
+        objectName: "textFace_" + face
+        checkable: true
+        checked: doc.textFace === face
+        // One face is always chosen; a click must not clear it.
+        onTriggered: {
+            doc.textFace = face;
+            checked = Qt.binding(() => doc.textFace === faceItem.face);
         }
     }
     // Tools never take focus, so the block editor keeps its cursor and selection.
@@ -587,11 +641,12 @@ Item {
         selectionColor: doc.theme.secondaryContainer
         selectedTextColor: doc.theme.secondaryContainerForeground
         highlightColor: doc.theme.secondaryContainer
+        bodyFont.family: doc.textFamily || Application.font.family
         bodyFont.pixelSize: doc.bodySize
         bodyFont.letterSpacing: 0.18
-        titleFont: doc.theme.headlineMedium
-        headingFont: doc.theme.headlineSmall
-        subheadingFont: doc.theme.titleMedium
+        titleFont: doc.inTextFace(doc.theme.headlineMedium)
+        headingFont: doc.inTextFace(doc.theme.headlineSmall)
+        subheadingFont: doc.inTextFace(doc.theme.titleMedium)
         views: [
             Kanban.KanbanBlock {
                 host: page
@@ -820,7 +875,7 @@ Item {
                         Layout.fillWidth: true
                         text: doc.controller.model.graph.title || ""
                         textFormat: Text.PlainText
-                        font: doc.width >= 720 ? doc.theme.displayLarge : doc.theme.headlineMedium
+                        font: doc.inTextFace(doc.width >= 720 ? doc.theme.displayLarge : doc.theme.headlineMedium)
                         wrapMode: Text.Wrap
                         color: doc.theme.surfaceForeground
                     }

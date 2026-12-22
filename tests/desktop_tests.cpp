@@ -1216,6 +1216,45 @@ private slots:
         QCOMPARE(source(), "Ilk\n\nIkincix satir\n\nDuz\n\n- madde\n");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void documentMenuChoosesTheTextFaceAndPageWidth()
+    {
+        {
+            DesktopUi ui;
+            QVERIFY(ui.open("# Baslik\n\nMetin\n", {1586, 800}));
+            const auto family = [&](const char *text) {
+                return ui.editor(text)->property("font").value<QFont>().family();
+            };
+            const auto usual = family("Metin");
+            const auto width = ui.editor("Metin")->width();
+            const auto choose = [&](const char *item) {
+                return ui.click("openDocumentMenu") && QTest::qWaitFor([&] { return ui.shown(item); }) &&
+                       ui.click(item);
+            };
+            QVERIFY(choose("textFace_serif"));
+            QTRY_VERIFY(family("Metin") != usual);
+            QCOMPARE(family("Baslik"), family("Metin"));
+            // Choosing the same face again keeps it.
+            QTRY_VERIFY(!ui.shown("textFace_serif"));
+            QVERIFY(choose("textFace_serif"));
+            QTRY_VERIFY(!ui.shown("textFace_serif"));
+            QVERIFY(ui.click("openDocumentMenu"));
+            QTRY_VERIFY(ui.shown("textFace_serif"));
+            QVERIFY(ui.item("textFace_serif")->property("checked").toBool());
+            QVERIFY(!ui.item("textFace_sans")->property("checked").toBool());
+            QVERIFY(ui.click("narrowPage"));
+            QTRY_VERIFY(ui.editor("Metin")->width() < width - 100);
+            QVERIFY(ui.editor("Metin")->width() <= 740);
+            QVERIFY(!ui.host.model()->canUndo());
+            QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+        }
+        // Both choices are there at the next start.
+        DesktopUi again;
+        QVERIFY(again.open("Metin\n", {1586, 800}));
+        auto *document = again.item("desktopDocument");
+        QCOMPARE(document->property("textFace").toString(), "serif");
+        QVERIFY(document->property("narrowPage").toBool());
+        QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join("\n")));
+    }
     void downArrowAtDocumentEndKeepsCaretInLastParagraph()
     {
         DesktopUi ui;
