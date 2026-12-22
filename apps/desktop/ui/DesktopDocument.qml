@@ -362,7 +362,7 @@ Item {
         SK.Button {
             id: chatToggle
             objectName: "toggleConversation"
-            icon.name: "material:dock_to_right"
+            icon.name: "material:chat"
             display: SK.Button.IconOnly
             SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
             contentItem: Material3ButtonContent {
@@ -370,6 +370,7 @@ Item {
             }
             background: ToolSurface {
                 tool: chatToggle
+                active: doc.conversationOpen
             }
             Accessible.name: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
             onClicked: doc.toggleConversation()

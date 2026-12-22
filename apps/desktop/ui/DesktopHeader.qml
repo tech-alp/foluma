@@ -24,7 +24,8 @@ Item {
         SK.Button {
             id: navigationButton
             objectName: "toggleNavigation"
-            icon.name: "material:dock_to_left"
+            // The name tells where the content goes; the strip in the icon is on the left, like the sidebar.
+            icon.name: "material:dock_to_right"
             Accessible.name: qsTr("Toggle sidebar")
             display: SK.Button.IconOnly
             SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
