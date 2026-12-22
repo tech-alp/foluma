@@ -989,6 +989,7 @@ BlockSweep {
                     deselect();
                     focus = false;
                     view.forceActiveFocus(Qt.OtherFocusReason);
+                    view.editingEnded();
                 }
                 function enter(event): void {
                     if (readOnly || inputMethodComposing)

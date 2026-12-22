@@ -267,6 +267,7 @@ SK.ApplicationWindow {
                 Layout.fillHeight: true
                 controller: window.controller
                 textOffset: window.textOffset
+                reducedMotion: materialStyle.effectiveReducedMotion
                 leadingInset: window.showNavigation ? 0 : desktopHeader.width - 8
                 onOpenRequested: openDialog.open()
                 onSaveAsRequested: saveDialog.open()
@@ -304,6 +305,7 @@ SK.ApplicationWindow {
         theme: materialStyle.tokens
         reducedMotion: materialStyle.effectiveReducedMotion
         commitEdit: () => document.commitActiveEdit()
+        bottomOffset: document.toolbarSpace ? document.toolbarSpace - 12 : 24
     }
     DesktopHeader {
         id: desktopHeader

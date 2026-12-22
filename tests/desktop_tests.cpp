@@ -1204,7 +1204,10 @@ private slots:
             auto *item = ui.item(name);
             return item->mapRectToScene(item->boundingRect());
         };
-        QVERIFY(box("editorToolbar").right() <= box("openDocumentMenu").left());
+        // The toolbar floats in the middle of the page, near its lower edge.
+        const auto pageBox = box("desktopDocument");
+        QVERIFY(qAbs(box("editorToolbar").center().x() - pageBox.center().x()) < 1);
+        QCOMPARE(pageBox.bottom() - box("editorToolbar").bottom(), 24.0);
         QVERIFY(box("openDocumentMenu").right() <= box("toggleConversation").left());
         QVERIFY(ui.click("openDocumentMenu"));
         QTRY_VERIFY(ui.shown("undoDocumentAction"));
@@ -1306,6 +1309,61 @@ private slots:
         QVERIFY(document->property("narrowPage").toBool());
         QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join("\n")));
     }
+    void toolbarFollowsEditing()
+    {
+        DesktopUi ui;
+        QByteArray text;
+        for (int n = 0; n < 40; ++n) {
+            text += "Line " + QByteArray::number(n) + "\n\n";
+        }
+        QVERIFY(ui.open(text, {1080, 700}));
+        auto *model = ui.host.model();
+        QVERIFY(!ui.shown("toolbarUndo"));
+        auto *first = ui.editor("Line 0");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(first, 6));
+        QTRY_VERIFY(ui.shown("toolbarUndo"));
+        QVERIFY(!ui.item("toolbarUndo")->isEnabled());
+        ui.typeText(" more");
+        // Undo takes back typing that is still open in the block.
+        QTRY_VERIFY(ui.item("toolbarUndo")->isEnabled());
+        QVERIFY(ui.click("toolbarUndo"));
+        QCOMPARE(model->source(), QString::fromUtf8(text));
+        QVERIFY(ui.click("toolbarRedo"));
+        QTRY_VERIFY(model->source().startsWith("Line 0 more\n"));
+        // The caret never goes behind the toolbar.
+        auto *toolbar = ui.item("editorToolbar");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(ui.editor("Line 1"), 2));
+        for (int n = 0; n < 20; ++n) {
+            QTest::keyClick(ui.window, Qt::Key_Down);
+        }
+        auto *caretBlock = ui.window->activeFocusItem();
+        QVERIFY(caretBlock->property("cursorPosition").isValid());
+        QVERIFY(caretBlock->mapToScene({0, caretBlock->height()}).y() <= toolbar->mapToScene({0, 0}).y());
+        // + adds a block below the active one.
+        QVERIFY(ui.click("toolbarMain"));
+        QTRY_VERIFY(ui.shown("toolbarBlock_1"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("toolbarBlock_1"));
+        QVERIFY(ui.shown("toolbarUndo"));
+        QVERIFY(ui.click("toolbarMain"));
+        QTRY_VERIFY(ui.shown("toolbarBlock_1"));
+        QVERIFY(ui.click("toolbarBlock_1"));
+        QTRY_VERIFY(model->source().contains("```text\nCode\n```"));
+        QTRY_VERIFY(!ui.shown("toolbarBlock_1"));
+        // A list goes below the active block; its menu stays above the bar.
+        QVERIFY(ui.click("toolbarLists"));
+        QTRY_VERIFY(ui.shown("textType_1"));
+        auto *lastType = ui.item("textType_1");
+        QVERIFY(lastType->mapToScene({0, lastType->height()}).y() < toolbar->mapToScene({0, 0}).y());
+        auto *page = ui.item("desktopDocument");
+        QVERIFY(lastType->mapToScene({lastType->width(), 0}).x() < page->mapToScene({page->width(), 0}).x());
+        QVERIFY(ui.click("textType_1"));
+        QTRY_VERIFY(model->source().contains("\n1. Item\n"));
+        QVERIFY(ui.click("toolbarDone"));
+        QTRY_VERIFY(!ui.shown("toolbarUndo"));
+        QVERIFY(ui.shown("toolbarMain"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void headingMenuChangesTheBlockWithTheCaret()
     {
         DesktopUi ui;
@@ -1314,6 +1372,7 @@ private slots:
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 6));
         QTRY_VERIFY(text->hasActiveFocus());
         text->setProperty("cursorPosition", 6);
+        QTRY_VERIFY(ui.shown("toolbarHeading"));
         QVERIFY(ui.click("toolbarHeading"));
         QTRY_VERIFY(ui.shown("textType_2"));
         QVERIFY(text->hasActiveFocus());
@@ -1331,17 +1390,22 @@ private slots:
         // Tools in the selection bar have one corner radius, at rest and pressed.
         QMetaObject::invokeMethod(ui.editor("Ikinci"), "select", Q_ARG(int, 0), Q_ARG(int, 6));
         QTRY_VERIFY(ui.shown("selectionBold"));
-        for (const auto *name :
-             {"selectionBold", "selectionStrikethrough", "addNote", "toolbarHeading", "toggleConversation"}) {
+        for (const auto *name : {"selectionBold", "selectionStrikethrough", "addNote", "toggleConversation"}) {
             auto *tool = ui.item(name);
-            auto *surface = tool->property("background").value<QQuickItem *>();
-            QCOMPARE(surface->property("radius").toReal(), 8.0);
-            const auto rest = surface->property("color").value<QColor>();
+            // The style draws the surface inside the button's background.
+            QQuickItem *surface = nullptr;
+            for (auto *part : tool->findChildren<QQuickItem *>()) {
+                if (part->property("stateOpacity").isValid() && part->property("plateHeight").isValid()) {
+                    surface = part;
+                }
+            }
+            QVERIFY2(surface, name);
+            QTRY_COMPARE(surface->property("radius").toReal(), 8.0);
             const auto at = tool->mapToScene(tool->boundingRect().center()).toPoint();
             QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, at);
             QVERIFY(tool->property("pressed").toBool());
             QCOMPARE(surface->property("radius").toReal(), 8.0);
-            QVERIFY(surface->property("color").value<QColor>() != rest);
+            QTRY_VERIFY(surface->property("rippleVisible").toBool());
             // Released outside, so the tool does nothing.
             QTest::mouseMove(ui.window, QPoint(2, 2));
             QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, QPoint(2, 2));
@@ -1998,6 +2062,9 @@ private slots:
         QTRY_VERIFY(model->source().contains("Türkçe açıklama 🧪 edited\n"));
         QVERIFY(ui.editor("🧪 edited") == text);
         // Without a caret the heading menu adds a block below the active one.
+        QTRY_VERIFY(!ui.shown("toolbarHeading"));
+        QVERIFY(ui.click("toolbarMain"));
+        QTRY_VERIFY(ui.shown("toolbarHeading"));
         QVERIFY(ui.click("toolbarHeading"));
         QTRY_VERIFY(ui.shown("textType_3"));
         QVERIFY(ui.click("textType_3"));

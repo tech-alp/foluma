@@ -53,6 +53,7 @@ Item {
     // Chosen in the document menu and kept by the window: "sans", "serif" or "mono", and a page of easy line length.
     property string textFace: "sans"
     property bool narrowPage: false
+    property bool reducedMotion: false
     readonly property string textFamily: {
         const wanted = {
             serif: ["Georgia", "Noto Serif", "DejaVu Serif", "Times New Roman"],
@@ -111,6 +112,46 @@ Item {
     }
     function insertBlock(markdown: string): void {
         page.insertAfter(insertTarget, markdown);
+    }
+    // Blocks that typing cannot make, for insertTarget.
+    readonly property var blockEntries: {
+        const entries = [];
+        // Images are stored relative to the Markdown file, so an unsaved document has nowhere to put them.
+        if (controller.path)
+            entries.push({
+                label: qsTr("Image…"),
+                symbol: "image",
+                image: true
+            });
+        entries.push({
+            label: qsTr("Code block"),
+            symbol: "code",
+            markdown: "```text\n" + qsTr("Code") + "\n```"
+        });
+        const plan = controller.model.planBlockId;
+        if (plan && !(blocks.block(insertTarget).taskId || "")) {
+            for (const view of page.views) {
+                if (!controller.model.source.includes("{{" + view.type + " "))
+                    entries.push({
+                        label: view.title,
+                        symbol: view.type === "kanban" ? "view_kanban" : "account_tree",
+                        markdown: '{{' + view.type + ' source="' + plan + '"}}\n{{/' + view.type + '}}'
+                    });
+            }
+        } else if (!controller.model.editable && !controller.model.diagnostic) {
+            entries.push({
+                label: qsTr("New plan"),
+                symbol: "account_tree",
+                plan: true
+            });
+        }
+        return entries;
+    }
+    function addBlock(entry: var): void {
+        if (entry.image)
+            imageChooser.open();
+        else
+            insertBlock(entry.plan ? controller.newPlanMarkdown() : entry.markdown);
     }
     // Block types that text can turn into. Plan sections use level 2, so plan headings start one level lower.
     readonly property var textTypes: [
@@ -231,12 +272,19 @@ Item {
             page.clearSelection();
             page.activeBlockId = "";
             page.positionViewAtBeginning();
+            doc.editing = false;
         }
     }
+    // The toolbar opens with the first caret in the page. It stays open until Done or Escape,
+    // so a click in another panel does not move it.
+    property bool editing: false
+    readonly property bool typing: page.activeFocus && Window.activeFocusItem?.cursorPosition !== undefined
+    onTypingChanged: if (typing)
+        editing = true
 
-    // One row like a unified title bar: editor tools, document menu, conversation toggle.
+    // One row like a unified title bar: document menu and conversation toggle.
     // The window registers titleControls as clickable inside its draggable title band.
-    readonly property list<Item> titleControls: [editorToolbar, docMenuButton, chatToggle]
+    readonly property list<Item> titleControls: [docMenuButton, chatToggle]
     RowLayout {
         id: titleRow
         anchors.left: parent.left
@@ -245,57 +293,6 @@ Item {
         anchors.rightMargin: 9
         height: 48
         spacing: 8
-        // As wide as the buttons on the right, so the tools stay in the middle.
-        Item {
-            Layout.preferredWidth: docMenuButton.width + chatToggle.width + titleRow.spacing
-            Layout.minimumWidth: 0
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-        // These tools add blocks; the selection bar formats selected text.
-        RowLayout {
-            id: editorToolbar
-            objectName: "editorToolbar"
-            spacing: 1
-            visible: doc.blocks.editable
-            MenuTool {
-                id: headingTool
-                objectName: "toolbarHeading"
-                letter: "H"
-                hint: qsTr("Text and headings")
-                onClicked: {
-                    const at = mapToItem(doc, 0, height);
-                    headingsMenu.x = at.x;
-                    headingsMenu.y = at.y;
-                    headingsMenu.open();
-                }
-            }
-            EditorTool {
-                symbol: "check_box"
-                hint: qsTr("Add checklist item")
-                onClicked: page.insertAfter(page.activeBlockId, "- [ ] " + qsTr("Task"))
-            }
-            MenuTool {
-                id: listTool
-                symbol: "format_list_bulleted"
-                hint: qsTr("Add list")
-                onClicked: {
-                    doc.insertTarget = page.activeBlockId;
-                    listsMenu.popup(listTool, 0, height);
-                }
-            }
-            EditorTool {
-                symbol: "image"
-                // Images are stored relative to the Markdown file, so an unsaved document has nowhere to put them.
-                enabled: !!doc.controller.path
-                hint: enabled ? qsTr("Insert local image") : qsTr("Save the document first to insert images")
-                onClicked: {
-                    doc.insertTarget = page.activeBlockId;
-                    imageChooser.open();
-                }
-            }
-        }
         Item {
             Layout.fillWidth: true
         }
@@ -364,13 +361,9 @@ Item {
             objectName: "toggleConversation"
             icon.name: "material:chat"
             display: SK.Button.IconOnly
-            SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+            SK.StyleVariation.variations: ["square", "iconExtraSmall", doc.conversationOpen ? "iconTonal" : "iconStandard"]
             contentItem: Material3ButtonContent {
                 control: chatToggle
-            }
-            background: ToolSurface {
-                tool: chatToggle
-                active: doc.conversationOpen
             }
             Accessible.name: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
             onClicked: doc.toggleConversation()
@@ -389,57 +382,14 @@ Item {
         }
     }
     // Tools never take focus, so the block editor keeps its cursor and selection.
-    // The style sizes the icon button around its 48 px target; a forced size misplaces the state layer.
     component EditorTool: DesktopTool {
-        id: editorTool
         property bool active: false
         focusPolicy: Qt.NoFocus
-        SK.StyleVariation.variations: ["iconExtraSmall", "iconStandard"]
-        background: ToolSurface {
-            tool: editorTool
-            active: editorTool.active
-        }
-    }
-    // One corner in every state; the bar around the tools has the larger one. Qavsi's icon buttons are
-    // round until they are checked, and a theme's variations win over any that the app adds to the style.
-    component ToolSurface: Rectangle {
-        required property SK.Button tool
-        property bool active: false
-        implicitWidth: 30
-        implicitHeight: 30
-        radius: doc.theme.radiusSmall
-        color: Qt.tint(active ? doc.theme.secondaryContainer : "transparent", Qt.alpha(doc.theme.surfaceForeground, !tool.enabled ? 0 : tool.down ? doc.theme.interactionOpacity : tool.hovered ? doc.theme.hoverOpacity : 0))
-    }
-    // A tool that opens a menu says so with an arrow.
-    component MenuTool: EditorTool {
-        id: menuTool
-        property string letter
-        contentItem: RowLayout {
-            spacing: 0
-            DesktopGlyph {
-                visible: !menuTool.letter
-                symbol: menuTool.symbol
-                size: 20
-                color: doc.theme.surfaceVariantForeground
-            }
-            Text {
-                visible: !!menuTool.letter
-                text: menuTool.letter
-                font.family: doc.theme.titleMedium.family
-                font.pixelSize: 18
-                font.weight: Font.DemiBold
-                color: doc.theme.surfaceVariantForeground
-            }
-            DesktopGlyph {
-                symbol: "expand_more"
-                size: 16
-                color: doc.theme.surfaceVariantForeground
-            }
-        }
+        SK.StyleVariation.variations: ["square", "iconExtraSmall", active ? "iconTonal" : "iconStandard"]
     }
     // Takes no focus, so the caret stays in the block that changes.
     SK.Popup {
-        id: headingsMenu
+        id: typesMenu
         parent: doc
         width: 260
         height: types.implicitHeight + 16
@@ -449,23 +399,34 @@ Item {
         bottomPadding: 8
         focus: false
         closePolicy: SK.Popup.CloseOnPressOutside
+        // Headings change the block with the caret; lists add a block below the active one.
+        property bool lists: false
         property string current
-        onAboutToShow: current = page.draftAfterId ? (doc.textTypes.find(type => type.prefix === page.draftPrefix)?.label ?? "") : page.activeBlockId ? doc.textTypeName(page.activeBlockId) : ""
+        function show(tool: Item, showLists: bool): void {
+            lists = showLists;
+            x = Math.min(tool.mapToItem(doc, 0, 0).x, doc.width - width - 8);
+            open();
+        }
+        y: toolbar.y - height - 12
+        onAboutToShow: current = lists ? "" : page.draftAfterId ? (doc.textTypes.find(type => type.prefix === page.draftPrefix)?.label ?? "") : page.activeBlockId ? doc.textTypeName(page.activeBlockId) : ""
         background: RaisedSurface {}
         contentItem: Column {
             id: types
             Repeater {
-                model: doc.textTypes.slice(0, doc.typeKeys)
+                model: typesMenu.lists ? doc.textTypes.filter(type => ["- ", "1. "].includes(type.prefix)) : doc.textTypes.slice(0, doc.typeKeys)
                 delegate: TypeRow {
                     required property int index
                     objectName: "textType_" + index
                     width: types.width
                     height: 40
-                    keys: doc.typeKeyName(index)
-                    highlighted: modelData.label === headingsMenu.current
+                    keys: typesMenu.lists ? "" : doc.typeKeyName(index)
+                    highlighted: modelData.label === typesMenu.current
                     onClicked: {
-                        headingsMenu.close();
-                        doc.chooseType(modelData);
+                        typesMenu.close();
+                        if (typesMenu.lists)
+                            doc.insertBlock(modelData.prefix + qsTr("Item"));
+                        else
+                            doc.chooseType(modelData);
                     }
                 }
             }
@@ -555,38 +516,9 @@ Item {
                 symbol: "notes",
                 group: add,
                 markdown: qsTr("Text")
-            }, {
-                label: qsTr("Code block"),
-                symbol: "code",
-                group: add,
-                markdown: "```text\n" + qsTr("Code") + "\n```"
-            });
-            if (doc.controller.path)
-                entries.push({
-                    label: qsTr("Image…"),
-                    symbol: "image",
-                    group: add,
-                    image: true
-                });
-            const plan = doc.controller.model.planBlockId;
-            if (plan && !(doc.blocks.block(doc.insertTarget).taskId || "")) {
-                for (const view of page.views) {
-                    if (!doc.controller.model.source.includes("{{" + view.type + " "))
-                        entries.push({
-                            label: view.title,
-                            symbol: view.type === "kanban" ? "view_kanban" : "account_tree",
-                            group: add,
-                            markdown: '{{' + view.type + ' source="' + plan + '"}}\n{{/' + view.type + '}}'
-                        });
-                }
-            } else if (!doc.controller.model.editable && !doc.controller.model.diagnostic) {
-                entries.push({
-                    label: qsTr("New plan"),
-                    symbol: "account_tree",
-                    group: add,
-                    plan: true
-                });
-            }
+            }, ...doc.blockEntries.map(entry => Object.assign({
+                    group: add
+                }, entry)));
             if (!fromDraft) {
                 const firstInsert = entries.findIndex(item => item.group === add);
                 entries.push(...entries.splice(0, firstInsert));
@@ -608,10 +540,7 @@ Item {
                     fromDraft = false;
                     page.closeDraft();
                 }
-                if (entry.image)
-                    imageChooser.open();
-                else
-                    doc.insertBlock(entry.plan ? doc.controller.newPlanMarkdown() : entry.markdown);
+                doc.addBlock(entry);
             }
             close();
         }
@@ -683,18 +612,6 @@ Item {
             }
         }
     }
-    SK.Menu {
-        id: listsMenu
-        SK.MenuItem {
-            text: qsTr("Bulleted list")
-            onTriggered: doc.insertBlock("- " + qsTr("Item"))
-        }
-        SK.MenuItem {
-            text: qsTr("Numbered list")
-            onTriggered: doc.insertBlock("1. " + qsTr("Item"))
-        }
-    }
-
     Plan.PlanDocumentView {
         id: page
         objectName: "documentScroll"
@@ -717,6 +634,8 @@ Item {
         selectionColor: doc.theme.secondaryContainer
         selectedTextColor: doc.theme.secondaryContainerForeground
         highlightColor: doc.theme.secondaryContainer
+        bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
+        onEditingEnded: doc.editing = false
         bodyFont.family: doc.textFamily || Application.font.family
         bodyFont.pixelSize: doc.bodySize
         bodyFont.letterSpacing: 0.18
@@ -983,7 +902,7 @@ Item {
             x: doc.pad
             width: page.width - doc.pad * 2
             topPadding: 28
-            bottomPadding: 47
+            bottomPadding: Math.max(47, page.bottomInset)
             spacing: 16
 
             // The blank end of the document is an insertion target, not the previous editor.
@@ -1180,9 +1099,7 @@ Item {
                 id: noteTool
                 objectName: "addNote"
                 focusPolicy: Qt.NoFocus
-                background: ToolSurface {
-                    tool: noteTool
-                }
+                SK.StyleVariation.variations: ["square", "buttonSmall", "ghost"]
                 symbol: "add_comment"
                 text: qsTr("Add note")
                 onClicked: doc.requestNote()
@@ -1261,11 +1178,48 @@ Item {
         // The selection only marked the passage while the note card was open.
         onClosed: page.clearSelection()
     }
-    // The heading menu has no focus, so it cannot see Escape itself.
+    // Space above the lower edge that the toolbar covers, for messages that must stay above it.
+    readonly property real toolbarSpace: page.bottomInset
+    EditorToolbar {
+        id: toolbar
+        objectName: "editorToolbar"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        visible: doc.blocks.editable
+        theme: doc.theme
+        reducedMotion: doc.reducedMotion
+        editing: doc.editing
+        canUndo: (doc.controller.model.canUndo || page.hasOpenTyping) && !doc.controller.model.hasDrafts
+        canRedo: doc.controller.model.canRedo && !doc.controller.model.hasDrafts
+        blockEntries: doc.blockEntries
+        onEditRequested: doc.editing = true
+        onDoneRequested: {
+            if (!page.commitActiveEdit())
+                return;
+            page.forceActiveFocus(Qt.OtherFocusReason);
+            doc.editing = false;
+        }
+        // Open typing becomes one step first, so Undo takes it back.
+        onUndoRequested: {
+            if (page.commitActiveEdit())
+                doc.controller.model.undo();
+        }
+        onRedoRequested: doc.controller.model.redo()
+        onChecklistRequested: page.insertAfter(page.activeBlockId, "- [ ] " + qsTr("Task"))
+        onHeadingsRequested: typesMenu.show(toolbar, false)
+        onListsRequested: tool => {
+            doc.insertTarget = page.activeBlockId;
+            typesMenu.show(tool, true);
+        }
+        onMenuAboutToOpen: doc.insertTarget = page.activeBlockId
+        onInsertRequested: entry => doc.addBlock(entry)
+    }
+    // This menu has no focus, so it cannot see Escape itself.
     Shortcut {
         sequence: "Escape"
-        enabled: headingsMenu.visible
-        onActivated: headingsMenu.close()
+        enabled: typesMenu.visible
+        onActivated: typesMenu.close()
     }
     Instantiator {
         model: doc.typeKeys

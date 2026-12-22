@@ -15,6 +15,7 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopSettings.qml
         DesktopHeader.qml
         DesktopTool.qml
+        EditorToolbar.qml
         DesktopGlyph.qml
         ConversationPanel.qml
         ConversationMessage.qml

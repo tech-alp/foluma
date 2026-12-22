@@ -116,7 +116,14 @@ if(TARGET foluma_desktop)
     qavsi_icons_add_material_fonts(foluma_desktop_tests ALL)
     add_test(NAME foluma_desktop COMMAND foluma_desktop_tests)
     add_test(NAME foluma_desktop_smoke COMMAND foluma_desktop --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/release-plan.md")
+    # Desktop components that need no controller are tested in QML.
+    find_package(Qt6 6.12 REQUIRED COMPONENTS QuickTest)
+    qt_add_executable(foluma_desktop_qml_tests desktop-qml/main.cpp desktop-qml/tst_EditorToolbar.qml)
+    target_link_libraries(foluma_desktop_qml_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::QuickTest)
+    target_compile_definitions(foluma_desktop_qml_tests PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/desktop-qml")
+    qavsi_icons_add_material_fonts(foluma_desktop_qml_tests ALL)
+    add_test(NAME foluma_desktop_qml COMMAND foluma_desktop_qml_tests)
     set_tests_properties(
-        foluma_desktop foluma_desktop_smoke
+        foluma_desktop foluma_desktop_smoke foluma_desktop_qml
         PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
 endif()

@@ -9,6 +9,8 @@ Toastify {
     required property ViewerController controller
     required property Material3Theme theme
     property bool reducedMotion: false
+    // Keeps messages above whatever floats at the bottom of the page.
+    property real bottomOffset: 24
     // Saves open typing first; returns false when that is not possible.
     required property var commitEdit
     property int knownTasks: 0
@@ -103,7 +105,7 @@ Toastify {
             })
         iconSize: 20
         cornerRadius: toasts.theme.feedbackCornerRadius
-        toastOffset: 24
+        toastOffset: toasts.bottomOffset
         animation: ({
                 enterDuration: toasts.reducedMotion ? 0 : 225,
                 exitDuration: toasts.reducedMotion ? 0 : 195

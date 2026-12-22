@@ -131,7 +131,7 @@ ListView {
         const row = blocks.indexOf(id);
         if (row < 0)
             return;
-        positionViewAtIndex(row, ListView.Contain);
+        showRow(row);
         forceLayout();
         const target = itemAtIndex(row);
         if (target)
@@ -424,10 +424,23 @@ ListView {
             focusTextAt(blocks.idAt(0), 0);
         return true;
     }
+    // Height at the lower edge that the host covers, for example with a floating toolbar.
+    property real bottomInset: 0
+    // The block with the caret has typing that is not in the document yet; `base` is its saved text.
+    readonly property bool hasOpenTyping: activeFocus && Window.activeFocusItem?.base !== undefined && Window.activeFocusItem.text !== Window.activeFocusItem.base
+    // Escape in a text block ended editing.
+    signal editingEnded
+    function showRow(row: int): void {
+        positionViewAtIndex(row, ListView.Contain);
+        const item = itemAtIndex(row);
+        const hidden = item ? item.y + item.height - (contentY + height - bottomInset) : 0;
+        if (hidden > 0)
+            contentY = Math.min(contentY + hidden, item.y);
+    }
     function showBlock(id: string): void {
         const row = blocks.indexOf(id);
         if (row >= 0)
-            positionViewAtIndex(row, ListView.Contain);
+            showRow(row);
     }
     // Each editable block owns one TextEdit. At its edge, transfer the caret
     // to the next text block without focusing non-text views such as embedded views.
@@ -446,7 +459,7 @@ ListView {
         return -1;
     }
     function moveCaret(row: int, direction: int, x: real, horizontal: bool): bool {
-        positionViewAtIndex(row, ListView.Contain);
+        showRow(row);
         forceLayout();
         const target = itemAtIndex(row);
         if (!target)
@@ -466,7 +479,7 @@ ListView {
             const type = blocks.block(blocks.idAt(row)).blockType;
             if (type === "image" || type === "table" || blockViews[type])
                 continue;
-            positionViewAtIndex(row, ListView.Contain);
+            showRow(row);
             forceLayout();
             const item = itemAtIndex(row);
             return item ? {
@@ -566,7 +579,7 @@ ListView {
         const state = keyboardSelection;
         const useAnchor = direction < 0 ? state.anchorRow < state.row : state.anchorRow > state.row;
         const row = useAnchor ? state.anchorRow : state.row;
-        positionViewAtIndex(row, ListView.Contain);
+        showRow(row);
         forceLayout();
         const target = itemAtIndex(row);
         if (!target)
