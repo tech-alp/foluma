@@ -1,6 +1,7 @@
 #include "test_helpers.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <foluma/session.hpp>
 
 using namespace foluma;
 TEST_CASE("natural Markdown task order owns titles and descriptions")
@@ -162,4 +163,68 @@ TEST_CASE("registered plan views use the same source without copying plan data")
     REQUIRE(plain.blocks.size() == 1);
     CHECK(plain.blocks.front().type == "view-source");
     CHECK(plain.source == unknown);
+}
+
+TEST_CASE("moving a rendered plan view cannot turn it into task description")
+{
+    const auto codec = planCodec();
+    const auto source = replaced(fixture(), "## İlk iş",
+                                 "{{kanban source=\"main\"}}\n{{/kanban}}\n\n"
+                                 "{{plan-map source=\"main\"}}\n{{/plan-map}}\n\n## İlk iş");
+    const auto state = codec->parse(source);
+    const auto task = std::ranges::find(state.blocks, "task", &Block::type);
+    REQUIRE(task != state.blocks.end());
+    for (const auto *type : {"kanban", "plan-map"}) {
+        const auto view = std::ranges::find(state.blocks, type, &Block::type);
+        REQUIRE(view != state.blocks.end());
+        CHECK_THROWS(codec->apply(state, {{"doc", view->id, "block.move", task->id}}));
+
+        const auto moved = codec->apply(state, {{"doc", view->id, "block.move", state.blocks.front().id}});
+        CHECK(moved.blocks.front().type == type);
+        CHECK(plan(moved).tasks.front().description == plan(state).tasks.front().description);
+    }
+    CHECK(state.source == source);
+}
+
+TEST_CASE("a view move validates the insertion boundary and is one undo step")
+{
+    const std::string marker = "{{kanban source=\"main\"}}\n{{/kanban}}";
+    const auto source = fixture() + "\n" + marker + "\n";
+    Session session(planCodec(), source);
+    const auto &state = session.state();
+    const auto view = std::ranges::find(state.blocks, "kanban", &Block::type);
+    const auto secondTask =
+        std::ranges::find_if(state.blocks, [](const Block &b) { return b.type == "task" && b.taskId == "b"; });
+    const auto notes = std::ranges::find_if(
+        state.blocks, [](const Block &b) { return b.type == "heading" && b.level == 2 && b.taskId.empty(); });
+    REQUIRE(view != state.blocks.end());
+    REQUIRE(secondTask != state.blocks.end());
+    REQUIRE(notes != state.blocks.end());
+
+    for (const auto &anchor : {secondTask->id, notes->id}) {
+        // Both are insert-before; the preceding section still owns the gap.
+        CHECK_FALSE(session.execute({{"doc", view->id, "block.move", anchor}}, 0));
+        CHECK(session.state().source == source);
+        CHECK(session.revision() == 0);
+        CHECK_FALSE(session.canUndo());
+    }
+    const auto viewId = view->id;
+    const auto firstHeading = state.blocks.front().id;
+    REQUIRE(session.execute({{"doc", viewId, "block.move", firstHeading}}, 0));
+    CHECK(session.state().source.starts_with(marker + "\n\n"));
+    CHECK(session.state().blocks.front().id == viewId);
+    REQUIRE(session.undo(1));
+    CHECK(session.state().source == source);
+}
+
+TEST_CASE("moving a section heading cannot strand a view inside a task")
+{
+    const auto source = fixture() + "\n{{kanban source=\"main\"}}\n{{/kanban}}\n";
+    Session session(planCodec(), source);
+    const auto &state = session.state();
+    const auto heading = std::ranges::find_if(
+        state.blocks, [](const Block &b) { return b.type == "heading" && b.level == 2 && b.taskId.empty(); });
+    REQUIRE(heading != state.blocks.end());
+    CHECK_FALSE(session.execute({{"doc", heading->id, "block.move", state.blocks.front().id}}, 0));
+    CHECK(session.state().source == source);
 }

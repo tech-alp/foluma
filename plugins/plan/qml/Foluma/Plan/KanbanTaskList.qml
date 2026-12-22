@@ -3,6 +3,7 @@ import QtQuick
 ListView {
     id: root
     required property KanbanDragLayer dragLayer
+    required property Item dropArea
     required property string columnStatus
     readonly property bool showPlaceholder: dragLayer.dragging && dragLayer.hoverStatus === columnStatus
     property int placeholderIndex: -1
@@ -55,7 +56,6 @@ ListView {
     onContentYChanged: updatePlaceholder()
     readonly property real placeholderHeight: dragLayer.previewSize.height
     readonly property int motionDuration: dragLayer.motionEnabled ? 160 : 0
-    property bool edgeScrollEnabled: true
     property real edgeScrollVelocity: 0
     objectName: "kanban-list-" + columnStatus
     clip: true
@@ -105,7 +105,7 @@ ListView {
     }
     FrameAnimation {
         id: scrollDriver
-        running: root.edgeScrollEnabled && root.visible && root.dragLayer.dragging && root.dragLayer.hoverStatus === root.columnStatus
+        running: root.visible && root.dragLayer.dragging && root.dragLayer.hoverStatus === root.columnStatus
         onTriggered: root.advanceScroll(frameTime)
         onRunningChanged: if (!running) {
             root.edgeScrollVelocity = 0;
@@ -124,10 +124,11 @@ ListView {
         width: root.width
         height: root.showPlaceholder && root.placeholderIndex === root.count ? root.placeholderHeight + root.spacing : 0
     }
-    Rectangle {
+    KanbanInsertionMarker {
         id: placeholder
         parent: root.contentItem
-        objectName: "drop-placeholder-" + root.columnStatus
+        dragLayer: root.dragLayer
+        columnStatus: root.columnStatus
         readonly property Item nextItem: {
             const scrollPosition = root.contentY;
             return root.itemAtIndex(root.placeholderIndex);
@@ -137,20 +138,5 @@ ListView {
         width: root.width
         height: root.placeholderHeight
         visible: root.showPlaceholder
-        radius: 8
-        color: Qt.rgba(root.dragLayer.accentColor.r, root.dragLayer.accentColor.g, root.dragLayer.accentColor.b, 0.08)
-        border.width: 2
-        border.color: root.dragLayer.accentColor
-        Accessible.ignored: true
-        Text {
-            anchors.centerIn: parent
-            width: parent.width - 24
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: qsTr("+ %1 sütununa taşı").arg(root.dragLayer.statusLabel(root.columnStatus))
-            textFormat: Text.PlainText
-            color: root.dragLayer.foreground
-            Accessible.ignored: true
-        }
     }
 }

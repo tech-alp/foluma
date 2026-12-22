@@ -487,30 +487,98 @@ std::string applyBlockEdit(const State &state, const Edit &edit)
         removeBlock(source, block->begin, block->tail);
         return source;
     }
-    if (edit.operation == "block.move") {
-        const auto target = find(*value);
-        if (target == block) {
-            throw std::runtime_error("A block cannot move onto itself");
-        }
-        const auto chunk = source.substr(block->begin, block->tail - block->begin);
-        const auto removed = removeBlock(source, block->begin, block->tail);
-        if (target > block) {
-            insertBlock(source, target->tail - removed, chunk, eol);
-        }
-        else {
-            source.insert(target->begin, chunk + eol + eol);
-        }
-        return source;
-    }
     throw std::runtime_error("Unknown operation: " + edit.operation);
+}
+// A move is an operation on two known block identities, not on input text.
+struct BlockMove
+{
+    const Block &block;
+    const Block &anchor;
+    bool after;
+};
+
+BlockMove resolveMove(const State &state, const Edit &edit)
+{
+    if (edit.documentId != state.documentId) {
+        fail("Document ID mismatch");
+    }
+    const auto *anchorId = std::get_if<std::string>(&edit.value);
+    if (!anchorId) {
+        fail("A block move requires a destination block");
+    }
+    const auto source = std::ranges::find(state.blocks, edit.taskId, &Block::id);
+    const auto anchor = std::ranges::find(state.blocks, *anchorId, &Block::id);
+    if (source == state.blocks.end() || anchor == state.blocks.end() || source == anchor) {
+        fail("A block move requires distinct, known blocks");
+    }
+    if (source->type == "task") {
+        fail("Move a task with task commands");
+    }
+    return {*source, *anchor, source < anchor};
+}
+
+bool insideTaskAtDestination(const State &state, const BlockMove &move)
+{
+    if (move.after) {
+        return !move.anchor.taskId.empty();
+    }
+
+    // Inserting before a task or a section heading still belongs to the
+    // previous section, until that heading has actually been crossed.
+    const auto anchor = std::ranges::find(state.blocks, move.anchor.id, &Block::id);
+    return anchor != state.blocks.begin() && !(anchor - 1)->taskId.empty();
+}
+
+std::string writeMove(const State &state, const BlockMove &move)
+{
+    const std::string eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    auto source = state.source;
+    const auto chunk = source.substr(move.block.begin, move.block.tail - move.block.begin);
+    const auto removed = removeBlock(source, move.block.begin, move.block.tail);
+    if (move.after) {
+        insertBlock(source, move.anchor.tail - removed, chunk, eol);
+    }
+    else {
+        source.insert(move.anchor.begin, chunk + eol + eol);
+    }
+    return source;
 }
 } // namespace
 State MarkdownCodec::apply(const State &state, const std::vector<Edit> &edits) const
 {
     if (!edits.empty() && edits.front().operation.starts_with("block.")) {
         if (edits.size() == 1) {
-            // Reparse validates the result; a plan rejects text that breaks its task sections.
-            return parse(applyBlockEdit(state, edits.front()));
+            const auto &edit = edits.front();
+            if (edit.operation != "block.move") {
+                return parse(applyBlockEdit(state, edit));
+            }
+            const auto move = resolveMove(state, edit);
+            const auto views = state.model ? registry_.get(state.type)->viewBlocks() : std::vector<ViewBlockSpec>{};
+            const auto isView = [&](const Block &block) {
+                return std::ranges::any_of(views, [&](const ViewBlockSpec &view) { return view.type == block.type; });
+            };
+            if (isView(move.block) && insideTaskAtDestination(state, move)) {
+                fail("Plan views must stay outside task sections");
+            }
+            auto candidate = parse(writeMove(state, move));
+            // Moving a heading can also change the scope of a view that did not
+            // itself move. Keep that view intact, even if another becomes visible.
+            const auto activeViews = [&](const State &snapshot) {
+                std::vector<std::pair<std::string, std::string>> result;
+                for (const auto &block : snapshot.blocks) {
+                    if (isView(block)) {
+                        result.emplace_back(block.type, snapshot.source.substr(block.begin, block.tail - block.begin));
+                    }
+                }
+                std::ranges::sort(result);
+                return result;
+            };
+            const auto before = activeViews(state);
+            const auto after = activeViews(candidate);
+            if (!std::ranges::includes(after, before)) {
+                fail("A move cannot move an existing plan view into a task section");
+            }
+            return candidate;
         }
         // Text and remove commands on distinct blocks form one step, so one undo restores a
         // multi-block selection edit (for example a delete that merges two blocks).

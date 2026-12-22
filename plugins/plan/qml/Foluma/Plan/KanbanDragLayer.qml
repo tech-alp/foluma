@@ -81,7 +81,7 @@ Item {
             const list = columns[status];
             if (!list || !list.visible)
                 continue;
-            const target = list.parent.parent;
+            const target = list.dropArea;
             const point = target.mapFromItem(root, position.x, position.y);
             if (point.x >= 0 && point.y >= 0 && point.x < target.width && point.y < target.height)
                 return status;
@@ -176,6 +176,7 @@ Item {
         width: Math.min(root.previewSize.width, root.width)
         height: Math.min(root.previewSize.height, root.height)
         Accessible.ignored: true
+        clip: true
 
         KanbanCard {
             anchors.fill: parent

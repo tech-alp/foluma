@@ -12,13 +12,18 @@ Item {
     required property AbstractItemModel tasks
     required property KanbanDragLayer dragLayer
 
+    onTaskListChanged: if (taskList)
+        dragLayer.columns[status] = taskList
+    Component.onDestruction: delete dragLayer.columns[status]
+
     signal addRequested(string status)
-    readonly property alias taskList: list
+    readonly property Item taskList: list.item
     property bool fitContents: false
     implicitHeight: columnLayout.implicitHeight + 2 * inset
     property bool showBorder: false
     property bool showProgress: false
-    readonly property int completedCount: status === "done" ? list.count : 0
+    readonly property int taskCount: taskList ? taskList.count : 0
+    readonly property int completedCount: status === "done" ? taskCount : 0
     required property color outline
     required property real inset
     Rectangle {
@@ -61,7 +66,7 @@ Item {
                 objectName: "kanbanColumnCount-" + root.status
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: qsTr("%n görev", "", list.count)
+                text: qsTr("%n görev", "", root.taskCount)
                 color: palette.placeholderText
             }
         }
@@ -70,72 +75,26 @@ Item {
             Layout.fillWidth: true
             spacing: 8
             SK.Label {
-                text: qsTr("%1 / %2").arg(root.completedCount).arg(list.count)
+                text: qsTr("%1 / %2").arg(root.completedCount).arg(root.taskCount)
                 color: root.dragLayer.foreground
             }
             SK.ProgressBar {
                 objectName: "kanbanProgress-" + root.status
                 Layout.fillWidth: true
                 from: 0
-                to: Math.max(1, list.count)
+                to: Math.max(1, root.taskCount)
                 value: root.completedCount
                 Accessible.name: qsTr("%1 sütununun ilerlemesi").arg(root.title)
             }
         }
-        KanbanTaskList {
+        Loader {
             id: list
             Layout.fillWidth: true
-            // Fills the column only as far as its cards, so "Add task" sits right below them.
-            Layout.fillHeight: true
-            Layout.preferredHeight: root.fitContents ? contentHeight : -1
-            Layout.maximumHeight: contentHeight
-            interactive: !root.fitContents
-            edgeScrollEnabled: !root.fitContents
-            // Takes nearly all spare height; the spacer below keeps the rest so the header stays on top.
-            Layout.verticalStretchFactor: 1000
-            spacing: 8
-            columnStatus: root.status
-            dragLayer: root.dragLayer
-            model: root.tasks
-
-            delegate: Item {
-                id: slot
-                required property int index
-                required property string taskId
-                required property string title
-                required property string status
-                required property string note
-                required property string description
-                required property bool reviewed
-                readonly property real insertionGap: list.gapBefore(index)
-                width: list.width
-                height: (isSource ? 0 : card.implicitHeight) + insertionGap
-                readonly property bool isSource: root.dragLayer.dragging && taskId === root.dragLayer.controller.taskId
-
-                function focusTask(): void {
-                    card.focusTask();
-                }
-
-                KanbanCard {
-                    id: card
-                    width: slot.width
-                    y: slot.insertionGap
-                    Behavior on y {
-                        NumberAnimation {
-                            duration: list.motionDuration
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-                    taskId: slot.taskId
-                    title: slot.title
-                    description: slot.description
-                    status: slot.status
-                    dragLayer: root.dragLayer
-                    onSelected: root.taskSelected(taskId)
-                    onStatusRequested: value => root.statusRequested(taskId, value)
-                    onDeleteRequested: root.deleteRequested(taskId)
-                }
-            }
+            Layout.fillHeight: !root.fitContents
+            Layout.preferredHeight: root.taskList ? root.taskList.implicitHeight : 0
+            Layout.maximumHeight: root.fitContents ? Layout.preferredHeight : root.taskList ? root.taskList.contentHeight : 0
+            Layout.verticalStretchFactor: root.fitContents ? -1 : 1000
+            sourceComponent: root.fitContents ? embeddedList : scrollingList
         }
         SK.Button {
             Layout.alignment: Qt.AlignHCenter
@@ -149,6 +108,63 @@ Item {
         Item {
             Layout.fillHeight: true
             Layout.verticalStretchFactor: 1
+        }
+    }
+
+    Component {
+        id: embeddedList
+        KanbanEmbeddedTaskList {
+            dragLayer: root.dragLayer
+            dropArea: root
+            columnStatus: root.status
+            model: root.tasks
+            delegate: taskSlot
+        }
+    }
+
+    Component {
+        id: scrollingList
+        KanbanTaskList {
+            dragLayer: root.dragLayer
+            dropArea: root
+            columnStatus: root.status
+            spacing: 8
+            model: root.tasks
+            delegate: taskSlot
+        }
+    }
+
+    Component {
+        id: taskSlot
+        Item {
+            id: slot
+            required property int index
+            required property string taskId
+            required property string title
+            required property string status
+            required property string description
+            readonly property real insertionGap: root.taskList ? root.taskList.gapBefore(index) : 0
+            readonly property bool isSource: root.dragLayer.dragging && taskId === root.dragLayer.controller.taskId
+            width: list.width
+            height: isSource ? 0 : card.implicitHeight + insertionGap
+
+            function focusTask(): void {
+                card.focusTask();
+            }
+
+            KanbanCard {
+                id: card
+                width: slot.width
+                y: slot.insertionGap
+                taskId: slot.taskId
+                title: slot.title
+                description: slot.description
+                status: slot.status
+                dragLayer: root.dragLayer
+                onSelected: root.taskSelected(taskId)
+                onStatusRequested: value => root.statusRequested(taskId, value)
+                onDeleteRequested: root.deleteRequested(taskId)
+            }
         }
     }
 }

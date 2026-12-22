@@ -25,8 +25,6 @@ SK.Frame {
 
     property bool editingTitle: false
     property var titleRevision
-    property string bodyPrefix: ""
-    property string bodySuffix: ""
 
     onEditableChanged: if (!editable) {
         singleClick.stop();
@@ -47,12 +45,7 @@ SK.Frame {
         if (!editable || dragLayer.dragging)
             return;
         titleRevision = dragLayer.sourceModel.revision;
-        const body = description.replace(/\r\n/g, "\n");
-        bodyPrefix = body.match(/^(?:[ \t]*\n)*/)[0];
-        const editableBody = body.slice(bodyPrefix.length);
-        bodySuffix = editableBody.match(/(?:\n[ \t]*)*$/)[0];
-        const content = editableBody.slice(0, editableBody.length - bodySuffix.length);
-        titleEditor.text = content.length ? title + "\n" + content : title;
+        titleEditor.text = dragLayer.sourceModel.kanbanTaskDraft(taskId);
         editorArea.initialContentHeight = titleEditor.contentHeight;
         editorArea.contentY = 0;
         editingTitle = true;
@@ -202,14 +195,7 @@ SK.Frame {
                                 insert(cursorPosition, "\n");
                                 return;
                             }
-                            const lineBreak = text.indexOf("\n");
-                            const title = (lineBreak < 0 ? text : text.slice(0, lineBreak)).trim();
-                            if (!root.editable || !title.length)
-                                return;
-                            const content = lineBreak < 0 ? "" : text.slice(lineBreak + 1);
-                            const originalBody = root.description.replace(/\r\n/g, "\n");
-                            const body = content.length ? root.bodyPrefix + content + root.bodySuffix : originalBody.trim().length ? "" : originalBody;
-                            if (root.dragLayer.sourceModel.editKanbanTask(root.taskId, title, body, root.titleRevision))
+                            if (root.editable && root.dragLayer.sourceModel.commitKanbanTaskDraft(root.taskId, text, root.titleRevision))
                                 root.finishTitleEdit();
                         }
                     }

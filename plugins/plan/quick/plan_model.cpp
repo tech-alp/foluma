@@ -1,5 +1,6 @@
 #include "plan_model.hpp"
 #include <QPointer>
+#include <QRegularExpression>
 #include <QUuid>
 #include <algorithm>
 
@@ -274,22 +275,57 @@ bool PlanListModel::setStatus(const QString &id, const QString &value, qulonglon
 {
     return submit({{session_->state().documentId, id.toStdString(), "status", value.toUtf8().toStdString()}}, expected);
 }
-bool PlanListModel::editKanbanTask(const QString &id, const QString &title, QString description, qulonglong expected)
+namespace
+{
+struct TaskBody
+{
+    QString prefix, content, suffix;
+};
+
+TaskBody separateTaskBody(QString body)
+{
+    static const QRegularExpression leading(QStringLiteral(R"(\A(?:[ \t]*\n)*)"));
+    static const QRegularExpression trailing(QStringLiteral(R"((?:\n[ \t]*)*\z)"));
+    body.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    const auto prefixEnd = leading.match(body).capturedEnd();
+    const auto suffixBegin = trailing.match(body, prefixEnd).capturedStart();
+    return {body.left(prefixEnd), body.mid(prefixEnd, suffixBegin - prefixEnd), body.mid(suffixBegin)};
+}
+} // namespace
+
+QString PlanListModel::kanbanTaskDraft(const QString &id) const
 {
     const auto current = task(id);
+    const auto title = current["title"].toString();
+    const auto body = separateTaskBody(current["description"].toString());
+    return body.content.isEmpty() ? title : title + u'\n' + body.content;
+}
+
+bool PlanListModel::commitKanbanTaskDraft(const QString &id, const QString &draft, qulonglong expected)
+{
+    const auto current = task(id);
+    if (expected != session_->revision() || current.empty()) {
+        return false;
+    }
+    const auto lineBreak = draft.indexOf(u'\n');
+    const auto title = (lineBreak < 0 ? draft : draft.left(lineBreak)).trimmed();
+    if (title.isEmpty()) {
+        return false;
+    }
+    const auto content = lineBreak < 0 ? QString{} : draft.mid(lineBreak + 1);
+    const auto original = current["description"].toString();
+    const auto body = separateTaskBody(original);
     const auto documentId = session_->state().documentId;
     const auto taskId = id.toStdString();
     std::vector<Edit> edits;
-    if (const auto trimmed = title.trimmed(); trimmed != current["title"].toString()) {
-        edits.push_back({documentId, taskId, "renameTask", trimmed.toStdString()});
+    if (title != current["title"].toString()) {
+        edits.push_back({documentId, taskId, "renameTask", title.toStdString()});
     }
-    const auto original = current["description"].toString();
-    auto normalized = original;
-    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
-    if (!description.isEmpty() && !description.endsWith(u'\n')) {
-        description += u'\n';
-    }
-    if (description != normalized) {
+    if (content != body.content) {
+        auto description = content.isEmpty() ? QString{} : body.prefix + content + body.suffix;
+        if (!description.isEmpty() && !description.endsWith(u'\n')) {
+            description += u'\n';
+        }
         if (original.contains(QStringLiteral("\r\n")) ||
             (original.isEmpty() && session_->state().source.contains("\r\n"))) {
             description.replace(u'\n', QStringLiteral("\r\n"));

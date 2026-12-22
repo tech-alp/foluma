@@ -136,8 +136,6 @@ Control {
                     status: ["todo", "doing", "done"][index]
                     tasks: [root.sourceModel.todo, root.sourceModel.doing, root.sourceModel.done][index]
                     dragLayer: boardDrag
-                    Component.onCompleted: boardDrag.columns[status] = taskList
-                    Component.onDestruction: delete boardDrag.columns[status]
                     onAddRequested: column => root.openTaskDialog(column)
                     onTaskSelected: id => root.selectTask(id)
                     onStatusRequested: (id, status) => boardDrag.changeStatus(id, status)

@@ -271,6 +271,49 @@ private slots:
         QTRY_VERIFY(!ui.shown("kanbanToggleProgress"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void tallKanbanCardDoesNotOverlapFollowingCard()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        auto source = sample.readAll();
+        const auto begin = source.indexOf("<!-- foluma-task:theme -->");
+        const auto end = source.indexOf("\n## ", begin);
+        QVERIFY(begin >= 0 && end > begin);
+        source.replace(begin, end - begin,
+                       "<!-- foluma-task:theme -->\n\n"
+                       "A long description which wraps across several lines in a narrow card.\n\n\n\n"
+                       "Second paragraph.\n\n\n\nThird paragraph.\n\nFourth paragraph.\n");
+        DesktopUi ui;
+        QVERIFY2(ui.open(source, {1050, 960}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("kanban-card-theme") && ui.shown("kanban-card-reference"));
+        const auto bounds = [&](const QString &name) {
+            auto *item = ui.item(name);
+            return item ? item->mapRectToScene(item->boundingRect()) : QRectF{};
+        };
+        const auto separated = [&] {
+            return bounds("kanban-card-reference").top() >= bounds("kanban-card-theme").bottom() + 7;
+        };
+        const auto target = bounds("kanban-card-reference");
+        const auto destination = QPoint(qRound(target.center().x()), qRound(target.top() + 6));
+        QVERIFY(ui.window->contentItem()->contains(destination));
+        const auto *board = ui.item("documentKanban");
+        QVERIFY(board);
+        const auto initialHeight = board->height();
+        ui.drag(ui.item("kanban-title-theme"), destination);
+        QTRY_VERIFY(ui.item("kanbanDrag")->property("dragging").toBool());
+        QTRY_VERIFY(ui.shown("drop-placeholder-done"));
+        const auto placeholder = bounds("drop-placeholder-done");
+        QVERIFY(placeholder.height() > 100);
+        QTRY_VERIFY(bounds("kanban-card-reference").top() >= placeholder.bottom() + 7);
+        QTRY_VERIFY(board->height() > initialHeight);
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, destination);
+        QTRY_COMPARE(ui.host.model()->task("theme").value("status").toString(), QStringLiteral("done"));
+        QTRY_VERIFY(separated());
+        QTRY_VERIFY(!ui.shown("drop-placeholder-done"));
+        QCOMPARE(ui.item("drag-handle-theme")->opacity(), 0.0);
+        QCOMPARE(ui.item("kanban-status-theme")->opacity(), 0.0);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void kanbanGallerySupportsTypingEditingAndAdding()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
@@ -283,6 +326,12 @@ private slots:
         auto *list = ui.item("kanban-list-todo");
         QVERIFY(list);
         QVERIFY(!list->property("interactive").toBool());
+        const auto cardsSeparated = [&] {
+            const auto *first = ui.item("kanban-card-layout");
+            const auto *second = ui.item("kanban-card-reorder");
+            return first && second && second->mapToScene({0, 0}).y() >= first->mapToScene({0, first->height()}).y() + 7;
+        };
+        QTRY_VERIFY(cardsSeparated());
         const auto height = board->height();
         QTRY_VERIFY(ui.shown("kanban-title-layout"));
         auto *title = ui.item("kanban-title-layout");
@@ -307,6 +356,7 @@ private slots:
         }
         const auto draft = editor->property("text").toString();
         QVERIFY2(draft.endsWith(QStringLiteral("\n\n\nek satir")), qPrintable(draft));
+        QTRY_VERIFY(cardsSeparated());
         QTest::keyClick(ui.window, Qt::Key_Return);
         QTRY_VERIFY(!ui.shown("kanban-title-editor-layout"));
         QVERIFY(model->task("layout").value("description").toString().contains("\n\n\nek satir"));
@@ -314,6 +364,7 @@ private slots:
         QVERIFY(detail);
         const auto html = detail->property("text").toString();
         QVERIFY(html.contains("<p>&nbsp;<br/>&nbsp;</p><p>ek satir</p>"));
+        QTRY_VERIFY(cardsSeparated());
         QTRY_VERIFY(board->height() > height);
         QTRY_VERIFY(list->height() >= list->property("contentHeight").toReal() - 1);
 
@@ -340,6 +391,15 @@ private slots:
         QTRY_COMPARE(model->rowCount(), count + 2);
         QTRY_VERIFY(board->height() > beforeAddition);
         QTRY_VERIFY(list->height() >= list->property("contentHeight").toReal() - 1);
+        const auto savedDescription = model->task("layout").value("description").toString();
+        QVERIFY(ui.host.save());
+        QVERIFY(ui.host.reload());
+        QCOMPARE(ui.host.model()->task("layout").value("description").toString(), savedDescription);
+        QTRY_VERIFY(ui.shown("kanban-description-layout"));
+        QVERIFY(ui.item("kanban-description-layout")
+                    ->property("text")
+                    .toString()
+                    .contains("<p>&nbsp;<br/>&nbsp;</p><p>ek satir</p>"));
     }
     void settingsChangeAppearance()
     {

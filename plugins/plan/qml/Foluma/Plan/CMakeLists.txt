@@ -43,6 +43,8 @@ qt_add_qml_module(
     KanbanCardDrag.qml
     KanbanToolbar.qml
     KanbanTaskList.qml
+    KanbanEmbeddedTaskList.qml
+    KanbanInsertionMarker.qml
     PlanMapPalette.qml
     PlanMapIcon.qml
     PlanMapRelation.qml
