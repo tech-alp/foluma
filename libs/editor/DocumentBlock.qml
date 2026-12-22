@@ -34,7 +34,19 @@ BlockSweep {
         const horizontal = editor.mapFromItem(view, x, 0).x;
         editor.deselect();
         editor.cursorPosition = editor.positionAt(horizontal, line.y + line.height / 2, TextEdit.CursorBetweenCharacters);
+        // A short line must not pull the caret left for the lines after it.
+        view.goalColumn = {
+            blockId,
+            at: editor.cursorPosition,
+            x
+        };
         return true;
+    }
+    function arrow(key: int, extend: bool): bool {
+        return !!body.item?.arrow && body.item.arrow(key, extend);
+    }
+    function newLine(): bool {
+        return !!body.item?.newLine && body.item.newLine();
     }
 
     function focusDraft(): void {
@@ -209,14 +221,26 @@ BlockSweep {
                         if (view.closeDraft())
                             view.focusTextAt(block.blockId, -1);
                         event.accepted = true;
-                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && event.modifiers === Qt.NoModifier) {
-                        if (text.trim()) {
-                            const row = view.blocks.indexOf(block.blockId);
-                            if (view.closeDraft())
-                                view.draftAfterId = view.blocks.idAt(row + 1);
-                        }
+                    } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & ~Qt.KeypadModifier)) {
+                        view.continueDraft();
                         event.accepted = true;
+                    } else if (view.isArrow(event)) {
+                        event.accepted = arrow(event.key, !!(event.modifiers & Qt.ShiftModifier));
                     }
+                }
+                // Leaves the draft at its edge; movement inside its text belongs to Qt.
+                function arrow(key: int, extend: bool): bool {
+                    const before = key === Qt.Key_Left || key === Qt.Key_Up;
+                    const caret = positionToRectangle(cursorPosition);
+                    if (key === Qt.Key_Left || key === Qt.Key_Right) {
+                        if ((!extend && selectionStart !== selectionEnd) || cursorPosition !== (before ? 0 : length))
+                            return false;
+                    } else if (Math.abs(caret.y - positionToRectangle(before ? 0 : length).y) >= 0.5) {
+                        return false;
+                    }
+                    const anchor = cursorPosition === selectionStart ? selectionEnd : selectionStart;
+                    view.leaveDraft(anchor, cursorPosition, mapToItem(view, caret.x, caret.y).x, key, extend);
+                    return true;
                 }
                 Component.onCompleted: {
                     text = view.draftText;
@@ -560,6 +584,113 @@ BlockSweep {
                 const localX = edit.mapFromItem(view, x, 0).x;
                 return edit.positionAt(localX, y, TextEdit.CursorBetweenCharacters);
             }
+            // A list marker is drawn in the margin and takes no width, so the caret never stops in it.
+            function itemStart(position: int): int {
+                if (!live || block.blockType !== "markdown")
+                    return position;
+                const start = lineStart(position);
+                const marker = edit.text.substring(start).match(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/);
+                return marker ? Math.max(position, start + marker[0].length) : position;
+            }
+            function lineStart(position: int): int {
+                return position > 0 ? edit.text.lastIndexOf("\n", position - 1) + 1 : 0;
+            }
+            // Moves the caret, or the moving end of the selection, where Qt cannot: over a list marker and
+            // into the next block. False leaves the key to Qt.
+            function arrow(key: int, extend: bool): bool {
+                const before = key === Qt.Key_Left || key === Qt.Key_Up;
+                const direction = before ? -1 : 1;
+                const horizontal = key === Qt.Key_Left || key === Qt.Key_Right;
+                const at = edit.cursorPosition;
+                const caret = edit.positionToRectangle(at);
+                if (horizontal) {
+                    if (!extend && edit.selectionStart !== edit.selectionEnd)
+                        return false;
+                    const start = lineStart(at);
+                    let next = -1;
+                    if (before && start > 0 && at <= itemStart(start))
+                        next = start - 1;
+                    else if (!before && edit.text[at] === "\n")
+                        next = itemStart(at + 1);
+                    if (next >= 0) {
+                        if (extend)
+                            edit.moveCursorSelection(next, TextEdit.SelectCharacters);
+                        else
+                            edit.cursorPosition = next;
+                        return true;
+                    }
+                    if (before ? at > itemStart(0) : at < edit.length)
+                        return false;
+                } else if (Math.abs(caret.y - edit.positionToRectangle(before ? 0 : edit.length).y) >= 0.5) {
+                    return false;
+                }
+                const anchor = at === edit.selectionStart ? edit.selectionEnd : edit.selectionStart;
+                const goal = view.goalColumn;
+                const x = goal && goal.blockId === block.blockId && goal.at === at ? goal.x : edit.mapToItem(view, caret.x, caret.y).x;
+                edit.commit();
+                if (!edit.saved())
+                    return true;
+                if (!extend)
+                    view.moveCaretToAdjacentBlock(block.blockId, direction, x, horizontal);
+                else if (!view.beginKeyboardSelection(block.index, anchor, direction, x, horizontal) && !horizontal)
+                    edit.select(anchor, before ? 0 : edit.length);
+                return true;
+            }
+            // Enter: splits the text, continues a list, or opens an empty line. False leaves the key to Qt.
+            function newLine(): bool {
+                if (code || table)
+                    return false;
+                const row = block.index;
+                if (edit.selectionStart !== edit.selectionEnd)
+                    edit.remove(edit.selectionStart, edit.selectionEnd);
+                if (block.blockType === "markdown")
+                    return continueList();
+                const box = block.blockType === "check" ? "- [ ] " : "";
+                const at = edit.cursorPosition;
+                const left = edit.source(0, at).replace(/\s+$/, "");
+                const right = edit.source(at, edit.length).replace(/^\s+/, "");
+                if (left && right) {
+                    const split = edit.singleLine ? view.blocks.setContent(block.blockId, left, view.session.revision) && view.blocks.insertAfter(block.blockId, right, view.session.revision) : view.blocks.setContent(block.blockId, left + "\n\n" + box + right, view.session.revision);
+                    if (split) {
+                        edit.loadModelText();
+                        view.focusTextAt(view.blocks.idAt(row + 1), 0);
+                    }
+                    return true;
+                }
+                if (!edit.commit())
+                    return true;
+                // Enter before the first character opens the empty line above the text.
+                if (!left && right && row > 0) {
+                    view.draftAfterId = view.blocks.idAt(row - 1);
+                    return true;
+                }
+                view.draftPrefix = left ? box : "";
+                view.draftAfterId = block.blockId;
+                return true;
+            }
+            // The next line of a list or quote gets its own marker; Enter on an empty item ends the list.
+            function continueList(): bool {
+                const start = lineStart(edit.cursorPosition);
+                const rest = edit.text.indexOf("\n", start);
+                const end = rest < 0 ? edit.length : rest;
+                const line = edit.text.substring(start, end);
+                const marker = line.match(/^([ \t]*)(?:([-*+>])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\][ \t]+)?/);
+                if (!marker)
+                    return false;
+                if (!line.substring(marker[0].length).trim()) {
+                    if (start === 0)
+                        return true;
+                    edit.remove(start - 1, end);
+                    if (rest < 0 && edit.commit())
+                        view.draftAfterId = block.blockId;
+                    return true;
+                }
+                const at = Math.max(edit.cursorPosition, start + marker[0].length);
+                const next = "\n" + marker[1] + (marker[2] || (Number(marker[3]) + 1) + marker[4]) + marker[5] + (marker[6] ? "[ ] " : "");
+                edit.insert(at, next);
+                edit.cursorPosition = at + next.length;
+                return true;
+            }
             function sweepPositionAt(scenePoint: point): int {
                 if (rich)
                     return table ? 0 : richPositionAt(scenePoint);
@@ -586,6 +717,7 @@ BlockSweep {
                     view.selectSpan(anchorRow, 0, block.index, pos);
                 else
                     view.selectSpan(block.index, pos, anchorRow, -1);
+                view.adoptRange(anchorRow > block.index);
                 text.deselect();
                 view.forceActiveFocus();
             }
@@ -685,11 +817,12 @@ BlockSweep {
                     if (!view.blocks.setContent(block.blockId, written, view.session.revision))
                         return false;
                     base = formatter.fromSource(block.content);
-                    // Saving may have joined lines; show what was saved.
-                    if (block.content === written && text !== base) {
+                    // Saving may have joined lines or moved some text to new blocks. Show what this block
+                    // has now; the old text would be saved a second time.
+                    if (text !== base) {
                         const at = cursorPosition;
                         text = base;
-                        cursorPosition = at;
+                        cursorPosition = Math.min(at, length);
                     }
                     return true;
                 }
@@ -761,10 +894,19 @@ BlockSweep {
                         richText.deselect();
                         base = formatter.fromSource(block.content);
                         view.activeBlockId = block.blockId;
+                        leaveMarker();
                     } else {
                         commit();
                     }
                 }
+                function leaveMarker(): void {
+                    if (!activeFocus || selectionStart !== selectionEnd)
+                        return;
+                    const start = area.itemStart(cursorPosition);
+                    if (start !== cursorPosition)
+                        cursorPosition = start;
+                }
+                onCursorPositionChanged: leaveMarker()
                 onSelectedTextChanged: area.publishSelection(edit)
                 Keys.onShortcutOverride: event => {
                     if (view.blocks.editable && ((event.matches(StandardKey.Paste) && view.hasImageToPaste()) || event.matches(StandardKey.Undo) || event.matches(StandardKey.Redo)))
@@ -786,6 +928,13 @@ BlockSweep {
                     const navigationModifiers = event.modifiers & ~Qt.KeypadModifier;
                     if (navigationModifiers === Qt.NoModifier && !inputMethodComposing && (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete)) {
                         const direction = event.key === Qt.Key_Backspace ? -1 : 1;
+                        // Backspace at the start of a list item joins it to the item above.
+                        const start = area.lineStart(cursorPosition);
+                        if (direction < 0 && selectionStart === selectionEnd && cursorPosition > start && cursorPosition === area.itemStart(start)) {
+                            remove(Math.max(0, start - 1), cursorPosition);
+                            event.accepted = true;
+                            return;
+                        }
                         const whole = length > 0 && selectionStart === 0 && selectionEnd === length;
                         const edge = selectionStart === selectionEnd && cursorPosition === (direction < 0 ? 0 : length);
                         if ((whole || edge) && commit() && view.eraseParagraphBoundary(block.blockId, direction, whole)) {
@@ -793,38 +942,8 @@ BlockSweep {
                             return;
                         }
                     }
-                    const horizontal = event.key === Qt.Key_Left || event.key === Qt.Key_Right;
-                    if (navigationModifiers === Qt.ShiftModifier && horizontal && !inputMethodComposing) {
-                        const direction = event.key === Qt.Key_Left ? -1 : 1;
-                        if (cursorPosition === (direction < 0 ? 0 : length)) {
-                            const anchor = cursorPosition === selectionStart ? selectionEnd : selectionStart;
-                            const x = block.selectionX(cursorPosition);
-                            commit();
-                            if (saved())
-                                view.beginKeyboardSelection(block.index, anchor, direction, x, true);
-                            event.accepted = true;
-                        }
-                        return;
-                    }
-                    if ((navigationModifiers === Qt.NoModifier || navigationModifiers === Qt.ShiftModifier) && !inputMethodComposing && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
-                        const direction = event.key === Qt.Key_Up ? -1 : 1;
-                        const caret = positionToRectangle(cursorPosition);
-                        const edge = positionToRectangle(direction < 0 ? 0 : length);
-                        // Leave movement within a wrapped or multiline block to Qt.
-                        if (Math.abs(caret.y - edge.y) < 0.5) {
-                            const x = mapToItem(view, caret.x, caret.y).x;
-                            commit();
-                            if (saved()) {
-                                if (navigationModifiers === Qt.ShiftModifier) {
-                                    const anchor = cursorPosition === selectionStart ? selectionEnd : selectionStart;
-                                    view.beginKeyboardSelection(block.index, anchor, direction, x, false);
-                                } else {
-                                    view.moveCaretToAdjacentBlock(block.blockId, direction, x);
-                                }
-                            }
-                            // At the document edge, do not fall through to Qt focus navigation.
-                            event.accepted = true;
-                        }
+                    if (view.isArrow(event) && !inputMethodComposing) {
+                        event.accepted = area.arrow(event.key, navigationModifiers === Qt.ShiftModifier);
                         return;
                     }
                     const undo = event.matches(StandardKey.Undo);
@@ -865,22 +984,8 @@ BlockSweep {
                 function enter(event): void {
                     if (readOnly || inputMethodComposing)
                         return;
-                    const modifiers = event.modifiers & ~Qt.KeypadModifier;
-                    if (modifiers === Qt.NoModifier && !area.code && !area.table && (singleLine || block.blockType === "paragraph")) {
-                        if (!singleLine && cursorPosition > 0 && cursorPosition < length) {
-                            const left = source(0, selectionStart);
-                            const right = source(selectionEnd, length);
-                            const row = block.index;
-                            if (left.trim() && right.trim() && view.blocks.setContent(block.blockId, left + "\n\n" + right, view.session.revision)) {
-                                loadModelText();
-                                view.focusTextAt(view.blocks.idAt(row + 1), 0);
-                                event.accepted = true;
-                                return;
-                            }
-                        }
-                        if (commit())
-                            view.draftAfterId = block.blockId;
-                        event.accepted = true;
+                    if (!(event.modifiers & ~Qt.KeypadModifier)) {
+                        event.accepted = area.newLine();
                     } else if (singleLine || (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
                         commit();
                         event.accepted = true;

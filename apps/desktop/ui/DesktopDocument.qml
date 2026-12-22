@@ -926,13 +926,8 @@ Item {
             linking = false;
             editor?.forceActiveFocus();
         }
-        property bool used: false
-        onVisibleChanged: {
-            if (visible)
-                used = true;
-            else
-                linking = false;
-        }
+        onVisibleChanged: if (!visible)
+            linking = false
         x: Math.max(8, Math.min(page.x + (anchor.x || 0) - page.contentX, doc.width - width - 12))
         y: textTop - height - 6 >= page.y ? textTop - height - 6 : page.y + (anchor.bottom ?? (anchor.y || 0) + 32) - page.contentY + 6
         visible: !annotation.visible && !pointer.active && !!anchor.quote && textTop > page.y - 24 && textTop < page.y + page.height
@@ -958,11 +953,15 @@ Item {
             anchors.centerIn: parent
             visible: !selectionBar.linking
             spacing: 1
-            // Qavsi finishes a combobox later, which crashes when the window closes first; so wait for use.
+            // A closed combobox leaves a StyleKit reader behind, and the next engine in the process
+            // crashes on it (Qt 6.12; only tests open a second one). So it is made only when shown.
             Loader {
                 id: typeTool
                 visible: !!selectionBar.typeName
-                active: selectionBar.used
+                property bool used: false
+                active: used
+                onVisibleChanged: if (visible)
+                    used = true
                 Layout.preferredWidth: 150
                 sourceComponent: SK.ComboBox {
                     objectName: "selectionType"

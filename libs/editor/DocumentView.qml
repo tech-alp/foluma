@@ -77,6 +77,56 @@ ListView {
         draftAfterId = "";
         return id;
     }
+    // Enter in the draft: saves its text and goes on below it, in the same list when it is one.
+    function continueDraft(): void {
+        const row = blocks.indexOf(draftAfterId);
+        const list = !!draftPrefix && !draftPrefix.startsWith("#");
+        if (!draftText.trim()) {
+            draftPrefix = "";
+            return;
+        }
+        if (!closeDraft())
+            return;
+        const id = blocks.idAt(row + 1);
+        if (!list) {
+            draftAfterId = id;
+            return;
+        }
+        focusTextAt(id, -1);
+        itemAtIndex(row + 1)?.newLine();
+    }
+    // Moves the caret out of the draft. Text in it is saved first, and the caret goes on from there.
+    function leaveDraft(anchor: int, at: int, x: real, key: int, extend: bool): void {
+        const row = blocks.indexOf(draftAfterId);
+        const text = draftText;
+        const direction = key === Qt.Key_Left || key === Qt.Key_Up ? -1 : 1;
+        const horizontal = key === Qt.Key_Left || key === Qt.Key_Right;
+        if (text.trim()) {
+            if (!closeDraft())
+                return;
+            const id = blocks.idAt(row + 1);
+            const marker = Math.max(0, blocks.block(id).content.length - text.length);
+            focusTextAt(id, marker + at);
+            const item = itemAtIndex(row + 1);
+            item?.restoreSelection(marker + anchor, marker + at);
+            item?.arrow(key, extend);
+            return;
+        }
+        const from = direction < 0 ? row + 1 : row;
+        const target = textRow(from, direction);
+        if (target < 0)
+            return;
+        closeDraft();
+        moveCaret(target, direction, x, horizontal);
+        const item = itemAtIndex(target);
+        if (extend && !horizontal && item)
+            item.restoreSelection(item.selectionEdge(direction), item.verticalSelectionPosition(-1, direction, x));
+    }
+    // Arrow keys alone or with Shift; Cocoa can mark dedicated arrow keys as keypad events.
+    function isArrow(event: var): bool {
+        const modifiers = event.modifiers & ~Qt.KeypadModifier;
+        return (modifiers === Qt.NoModifier || modifiers === Qt.ShiftModifier) && [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(event.key);
+    }
     function focusTextAt(id: string, offset: int): void {
         const row = blocks.indexOf(id);
         if (row < 0)
@@ -224,11 +274,14 @@ ListView {
     }
     property int sweepRow: -1
     function endSweep(): void {
+        const backwards = !!sweepAnchor && sweepAnchor.row === rangeEnd;
         sweepAnchor = null;
         sweepRow = -1;
         // Keyboard copy and delete act on the view while text across blocks is selected.
-        if (hasRange)
+        if (hasRange) {
+            adoptRange(backwards);
             forceActiveFocus();
+        }
     }
     Timer {
         objectName: "sweepScroll"
@@ -324,21 +377,30 @@ ListView {
     }
     // Deletes the selected text: the first block keeps its head, takes the last block's tail, and
     // the blocks in between go, all as one undo step.
-    function removeRange(): void {
+    // `text` takes its place, and the caret goes after it.
+    function removeRange(text: string): bool {
         const first = itemAtIndex(rangeStart);
         const last = itemAtIndex(rangeEnd);
         if (!blocks.editable || !first || !last)
-            return;
+            return false;
         const removed = [];
         for (let row = rangeStart + 1; row <= rangeEnd; ++row)
             removed.push(blocks.idAt(row));
-        const keep = first.markdownHead(rangeFrom) + last.markdownTail(rangeTo);
-        const id = blocks.idAt(rangeStart);
+        const keep = first.markdownHead(rangeFrom) + text + last.markdownTail(rangeTo);
+        const row = rangeStart;
+        const id = blocks.idAt(row);
+        const at = first.contentOffset(rangeFrom) + text.length;
         // A rejected edit (for example a task heading in the range) reports through the model.
-        if (blocks.replaceRange(id, keep, removed, session.revision)) {
-            clearRange();
-            activeBlockId = keep.trim().length ? id : "";
-        }
+        if (!blocks.replaceRange(id, keep, removed, session.revision))
+            return false;
+        clearRange();
+        if (keep.trim().length)
+            focusTextAt(id, at);
+        else if (row > 0)
+            focusTextAt(blocks.idAt(row - 1), -1);
+        else
+            focusTextAt(blocks.idAt(0), 0);
+        return true;
     }
     function showBlock(id: string): void {
         const row = blocks.indexOf(id);
@@ -347,21 +409,33 @@ ListView {
     }
     // Each editable block owns one TextEdit. At its edge, transfer the caret
     // to the next text block without focusing non-text views such as embedded views.
-    function moveCaretToAdjacentBlock(id: string, direction: int, x: real): bool {
+    function moveCaretToAdjacentBlock(id: string, direction: int, x: real, horizontal: bool): bool {
         const index = blocks.indexOf(id);
-        if (index < 0)
-            return false;
-        for (let row = index + direction; row >= 0 && row < count; row += direction) {
-            const type = blocks.block(blocks.idAt(row)).blockType;
-            if (type === "image" || blockViews[type])
-                continue;
-            positionViewAtIndex(row, ListView.Contain);
-            forceLayout();
-            const target = itemAtIndex(row);
-            return !!target && target.focusCaret(direction, x);
-        }
-        return false;
+        const row = index < 0 ? -1 : textRow(index, direction);
+        return row >= 0 && moveCaret(row, direction, x, horizontal);
     }
+    // Next row after `from` that has text to put the caret in, or -1.
+    function textRow(from: int, direction: int): int {
+        for (let row = from + direction; row >= 0 && row < count; row += direction) {
+            const type = blocks.block(blocks.idAt(row)).blockType;
+            if (type !== "image" && !blockViews[type])
+                return row;
+        }
+        return -1;
+    }
+    function moveCaret(row: int, direction: int, x: real, horizontal: bool): bool {
+        positionViewAtIndex(row, ListView.Contain);
+        forceLayout();
+        const target = itemAtIndex(row);
+        if (!target)
+            return false;
+        if (!horizontal)
+            return target.focusCaret(direction, x);
+        target.focusTextOffset(direction < 0 ? -1 : 0);
+        return true;
+    }
+    // Column that Up and Down keep while they cross blocks; valid while the caret is still at `at`.
+    property var goalColumn: null
     // The view owns keyboard selection only while it spans blocks. Within a block
     // the focused TextEdit owns the selection again.
     property var keyboardSelection: null
@@ -380,11 +454,11 @@ ListView {
         }
         return null;
     }
-    function beginKeyboardSelection(row: int, anchor: int, direction: int, x: real, horizontal: bool): void {
+    function beginKeyboardSelection(row: int, anchor: int, direction: int, x: real, horizontal: bool): bool {
         const target = keyboardSelectionNeighbor(row, direction);
         const origin = itemAtIndex(row);
         if (!target || !origin)
-            return;
+            return false;
         const renderedAnchor = origin.renderedOffset(anchor);
         const raw = horizontal ? target.item.selectionEdge(direction) : target.item.verticalSelectionPosition(-1, direction, x);
         origin.releaseEditorFocus();
@@ -400,6 +474,39 @@ ListView {
             end
         };
         selectSpan(row, renderedAnchor, target.row, end);
+        return true;
+    }
+    // Lets the arrow keys go on from a range made with the mouse; `backwards` when it began at its end.
+    function adoptRange(backwards: bool): void {
+        const ends = [
+            {
+                row: rangeStart,
+                at: rangeFrom
+            },
+            {
+                row: rangeEnd,
+                at: rangeTo
+            }
+        ];
+        for (const end of ends) {
+            const type = blocks.block(blocks.idAt(end.row)).blockType;
+            const item = itemAtIndex(end.row);
+            if (!item || type === "image" || type === "table" || blockViews[type])
+                return;
+            end.raw = end.at < 0 ? item.selectionEdge(-1) : item.contentOffset(end.at);
+            end.at = item.renderedOffset(end.raw);
+            end.x = item.selectionX(end.raw);
+        }
+        const [anchor, moving] = backwards ? ends.reverse() : ends;
+        keyboardSelection = {
+            anchorRow: anchor.row,
+            anchor: anchor.raw,
+            renderedAnchor: anchor.at,
+            row: moving.row,
+            raw: moving.raw,
+            x: moving.x,
+            end: moving.at
+        };
     }
     function continueKeyboardSelection(direction: int, horizontal: bool): void {
         const state = keyboardSelection;
@@ -410,11 +517,11 @@ ListView {
         let raw = horizontal ? target.horizontalSelectionPosition(state.raw, direction) : target.verticalSelectionPosition(state.raw, direction, state.x);
         if (raw < 0) {
             const neighbor = keyboardSelectionNeighbor(row, direction);
-            if (!neighbor)
+            if (!neighbor && horizontal)
                 return;
-            row = neighbor.row;
-            target = neighbor.item;
-            raw = horizontal ? target.selectionEdge(direction) : target.verticalSelectionPosition(-1, direction, state.x);
+            row = neighbor?.row ?? row;
+            target = neighbor?.item ?? target;
+            raw = !neighbor ? target.selectionEdge(-direction) : horizontal ? target.selectionEdge(direction) : target.verticalSelectionPosition(-1, direction, state.x);
         }
         if (row === state.anchorRow) {
             clearRange();
@@ -626,9 +733,16 @@ ListView {
             }
         }
         if (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete) {
-            removeRange();
+            removeRange("");
         } else if (event.key === Qt.Key_Escape) {
             clearRange();
+        } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && modifiers === Qt.NoModifier) {
+            const row = rangeStart;
+            if (removeRange(""))
+                itemAtIndex(row)?.newLine();
+        } else if (event.text >= " " && event.text !== "\x7f" && !(modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
+            // Typing replaces the selection.
+            removeRange(event.text);
         } else {
             return;
         }

@@ -945,6 +945,159 @@ private slots:
         QVERIFY(std::abs(next->mapToScene(QPointF()).y() - nextY) <= 1);
     }
 
+    void arrowKeysLeaveTheEmptyLine()
+    {
+        const QByteArray source("## One\n\nfirst\n\nsecond line\n");
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {960, 640}));
+        auto *first = ui.editor("first");
+        auto *second = ui.editor("second");
+        const auto openDraft = [&] {
+            first->forceActiveFocus();
+            first->setProperty("cursorPosition", 5);
+            QTest::keyClick(ui.window, Qt::Key_Return);
+            return QTest::qWaitFor([&] { return ui.shown("paragraphDraftPlaceholder"); });
+        };
+        for (const auto &[key, target, at] :
+             {std::tuple{Qt::Key_Up, first, 0}, std::tuple{Qt::Key_Left, first, 5}, std::tuple{Qt::Key_Down, second, 0},
+              std::tuple{Qt::Key_Right, second, 0}}) {
+            QVERIFY(openDraft());
+            QTest::keyClick(ui.window, key, Qt::KeypadModifier);
+            QCOMPARE(ui.window->activeFocusItem(), target);
+            QCOMPARE(target->property("cursorPosition").toInt(), at);
+            QTRY_VERIFY(!ui.shown("paragraphDraftEditor"));
+        }
+        QVERIFY(openDraft());
+        QTest::keyClick(ui.window, Qt::Key_Up, Qt::ShiftModifier);
+        QCOMPARE(first->property("selectedText").toString(), QString("first"));
+        QCOMPARE(ui.host.model()->source(), QString(source));
+        QVERIFY(openDraft());
+        ui.typeText("new");
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QCOMPARE(ui.window->activeFocusItem(), second);
+        QCOMPARE(ui.host.model()->source(), QString("## One\n\nfirst\n\nnew\n\nsecond line\n"));
+    }
+    void sideArrowsCrossBlocksAndUpDownKeepTheColumn()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("a long first paragraph\n\nab\n\nanother long paragraph\n", {960, 640}));
+        auto *first = ui.editor("first");
+        auto *middle = ui.editor("ab");
+        auto *last = ui.editor("another");
+        middle->forceActiveFocus();
+        middle->setProperty("cursorPosition", 2);
+        QTest::keyClick(ui.window, Qt::Key_Right);
+        QCOMPARE(ui.window->activeFocusItem(), last);
+        QCOMPARE(last->property("cursorPosition").toInt(), 0);
+        QTest::keyClick(ui.window, Qt::Key_Left);
+        QCOMPARE(ui.window->activeFocusItem(), middle);
+        QCOMPARE(middle->property("cursorPosition").toInt(), 2);
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 15);
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QCOMPARE(ui.window->activeFocusItem(), last);
+        QVERIFY(qAbs(ui.at(last, last->property("cursorPosition").toInt()).x() - ui.at(first, 15).x()) < 8);
+    }
+    void enterContinuesListsAndSavesThemOnce()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("- one\n- two\n\nafter\n", {960, 640}));
+        auto *model = ui.host.model();
+        auto *list = ui.editor("- one");
+        const auto caret = [&] { return list->property("cursorPosition").toInt(); };
+        list->forceActiveFocus();
+        list->setProperty("cursorPosition", 0);
+        QCOMPARE(caret(), 2);
+        list->setProperty("cursorPosition", 5);
+        QTest::keyClick(ui.window, Qt::Key_Right);
+        QCOMPARE(caret(), 8);
+        QTest::keyClick(ui.window, Qt::Key_Left);
+        QCOMPARE(caret(), 5);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        ui.typeText("x");
+        QCOMPARE(list->property("text").toString(), QString("- one\n- x\n- two"));
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(list->property("text").toString(), QString("- one\n- two"));
+        list->setProperty("cursorPosition", 11);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.shown("paragraphDraftPlaceholder"));
+        ui.typeText("end");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QCOMPARE(model->source(), QString("- one\n- two\n\nend\n\nafter\n"));
+        // Saving that moves text to a new block must not write that text again later.
+        list = ui.editor("- one");
+        list->forceActiveFocus();
+        list->setProperty("text", "- one\n\n# two");
+        ui.editor("after")->forceActiveFocus();
+        list->forceActiveFocus();
+        ui.editor("after")->forceActiveFocus();
+        QCOMPARE(model->source().count("two"), 1);
+    }
+    void enterSplitsHeadingsAndContinuesChecklists()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Big title\n\n- [ ] milk\n\nafter\n", {960, 640}));
+        auto *model = ui.host.model();
+        auto *title = ui.editor("Big title");
+        title->forceActiveFocus();
+        title->setProperty("cursorPosition", 3);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QCOMPARE(model->source(), QString("# Big\n\ntitle\n\n- [ ] milk\n\nafter\n"));
+        QTRY_VERIFY(ui.editor("title") && ui.editor("title")->hasActiveFocus());
+        auto *check = ui.editor("milk");
+        check->forceActiveFocus();
+        check->setProperty("cursorPosition", 4);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        ui.typeText("tea\n");
+        QTRY_VERIFY(ui.shown("paragraphDraftPlaceholder"));
+        ui.typeText("egg");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QCOMPARE(model->blocks()->rowCount(), 6);
+        for (int row = 2; row < 5; ++row) {
+            QCOMPARE(model->blocks()->block(model->blocks()->idAt(row)).value("blockType").toString(),
+                     QString("check"));
+        }
+        // Enter before the first character opens the line above.
+        auto *after = ui.editor("after");
+        after->forceActiveFocus();
+        after->setProperty("cursorPosition", 0);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        ui.typeText("above");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QVERIFY2(model->source().endsWith("egg\n\nabove\n\nafter\n"), qPrintable(model->source()));
+    }
+    void keyboardContinuesAMouseSelectionAndTypingReplacesIt()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("first one\n\nsecond one\n\nthird one\n", {960, 640}));
+        auto *view = ui.item("documentScroll");
+        const auto from = ui.at(ui.editor("first"), 5);
+        const auto to = ui.at(ui.editor("second"), 6);
+        QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, from);
+        for (int step = 1; step <= 8; ++step) {
+            QTest::mouseMove(ui.window, from + (to - from) * step / 8);
+        }
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, to);
+        QTRY_VERIFY(view->property("hasRange").toBool());
+        QCOMPARE(view->property("rangeEnd").toInt(), 1);
+        const auto end = view->property("rangeTo").toInt();
+        QTest::keyClick(ui.window, Qt::Key_Right, Qt::ShiftModifier);
+        QCOMPARE(view->property("rangeTo").toInt(), end + 1);
+        QTest::keyClick(ui.window, Qt::Key_Down, Qt::ShiftModifier);
+        QCOMPARE(view->property("rangeEnd").toInt(), 2);
+        QTest::keyClick(ui.window, Qt::Key_Up, Qt::ShiftModifier);
+        const auto start = view->property("rangeFrom").toInt();
+        const auto stop = view->property("rangeTo").toInt();
+        ui.typeText("x");
+        const auto joined = QString("first one").left(start) + "x" + QString("second one").mid(stop);
+        QCOMPARE(ui.host.model()->source(), joined + "\n\nthird one\n");
+        auto *text = ui.editor(joined);
+        QVERIFY(text && text->hasActiveFocus());
+        QCOMPARE(text->property("cursorPosition").toInt(), start + 1);
+    }
     void downArrowAtDocumentEndKeepsCaretInLastParagraph()
     {
         DesktopUi ui;
@@ -1581,9 +1734,10 @@ private slots:
         QTRY_VERIFY(list->hasActiveFocus());
         QVERIFY(ui.shown("listMarker_b5"));
         QCOMPARE(list->property("text").toString(), "- Kontrol et.");
-        // On the marker itself, the raw characters take the place of the bullet.
+        // The caret does not enter the marker, so the bullet stays.
         QTest::keyClick(ui.window, Qt::Key_Home);
-        QTRY_VERIFY(!ui.shown("listMarker_b5"));
+        QTRY_COMPARE(list->property("cursorPosition").toInt(), 2);
+        QVERIFY(ui.shown("listMarker_b5"));
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 3));
         QTRY_VERIFY(text->hasActiveFocus());
         QTRY_VERIFY(ui.shown("listMarker_b5"));
