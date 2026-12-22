@@ -263,7 +263,7 @@ Controls.ScrollView {
             padding: 14
             contentItem: Text {
                 text: complete.text
-                color: "white"
+                color: root.mapTheme.actionForeground
                 font.family: root.mapTheme.fontFamily
                 font.pixelSize: 15
                 wrapMode: Text.Wrap

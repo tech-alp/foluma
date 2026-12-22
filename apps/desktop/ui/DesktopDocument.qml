@@ -731,6 +731,26 @@ Item {
             },
             Plan.PlanMapBlock {
                 host: page
+                mapTheme: Plan.PlanMapPalette {
+                    fontFamily: doc.theme.bodyMedium.family
+                    surfaceCanvas: doc.theme.surfaceContainerLow
+                    surfaceContainer: doc.theme.surfaceContainerHigh
+                    surfaceRaised: doc.theme.surfaceContainerHighest
+                    outlineSubtle: doc.theme.outlineVariant
+                    contentPrimary: doc.theme.surfaceForeground
+                    contentSecondary: doc.theme.surfaceVariantForeground
+                    actionPrimary: doc.theme.primary
+                    actionForeground: doc.theme.primaryForeground
+                    actionContent: doc.theme.secondaryContainerForeground
+                    actionContainer: doc.theme.secondaryContainer
+                    statusSuccess: doc.theme.tertiary
+                    statusSuccessContent: doc.theme.tertiaryContainerForeground
+                    statusSuccessContainer: doc.theme.tertiaryContainer
+                    statusWarning: doc.theme.error
+                    // The error text sits on it, so it stays a surface.
+                    statusWarningContainer: doc.theme.surfaceContainerHighest
+                    connector: doc.theme.outline
+                }
             }
         ]
         markerFont: doc.theme.labelLarge

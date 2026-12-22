@@ -19,7 +19,7 @@ Controls.CheckBox {
         Text {
             anchors.centerIn: parent
             text: "✓"
-            color: "white"
+            color: root.mapTheme.actionForeground
             font.pixelSize: 16
             visible: root.checked
             Accessible.ignored: true

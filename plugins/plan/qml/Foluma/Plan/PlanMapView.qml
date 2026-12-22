@@ -21,8 +21,9 @@ Controls.Control {
     palette.buttonText: mapTheme.contentPrimary
     palette.windowText: mapTheme.contentPrimary
     palette.text: mapTheme.contentPrimary
+    palette.placeholderText: mapTheme.contentSecondary
     palette.highlight: mapTheme.actionPrimary
-    palette.highlightedText: "white"
+    palette.highlightedText: mapTheme.actionForeground
     background: Rectangle {
         color: root.mapTheme.surfaceCanvas
     }
@@ -91,7 +92,7 @@ Controls.Control {
                                 anchors.centerIn: parent
                                 text: "✓"
                                 visible: stage.checked || stage.modelData.completed === stage.modelData.total && stage.modelData.total > 0
-                                color: "white"
+                                color: root.mapTheme.actionForeground
                                 font.pixelSize: 13
                                 Accessible.ignored: true
                             }
@@ -101,7 +102,7 @@ Controls.Control {
                             Layout.preferredHeight: 28
                             Layout.alignment: Qt.AlignTop
                             radius: 14
-                            color: stage.checked ? "#d7e8ff" : root.mapTheme.surfaceRaised
+                            color: stage.checked ? root.mapTheme.surfaceContainer : root.mapTheme.surfaceRaised
                             Text {
                                 anchors.centerIn: parent
                                 text: stage.index + 1

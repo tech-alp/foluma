@@ -217,6 +217,12 @@ private slots:
         QVERIFY2(ui.open(sample.readAll(), {1440, 960}), qPrintable(ui.warnings.join("\n")));
         QTRY_VERIFY(ui.shown("documentKanban"));
         QTRY_VERIFY(ui.shown("documentPlanMap"));
+        auto *tokens = ui.window->property("materialStyle").value<QObject *>()->property("tokens").value<QObject *>();
+        QVERIFY(tokens);
+        auto *mapTheme = ui.item("documentPlanMap")->property("mapTheme").value<QObject *>();
+        QVERIFY(mapTheme);
+        QCOMPARE(mapTheme->property("surfaceCanvas").value<QColor>(),
+                 tokens->property("surfaceContainerLow").value<QColor>());
         QVERIFY(ui.item("documentKanban")->mapToScene(QPointF{}).y() <
                 ui.item("documentPlanMap")->mapToScene(QPointF{}).y());
     }

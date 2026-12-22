@@ -51,8 +51,9 @@ PlanQanavaGraph {
             height: members.reduce((v, n) => Math.max(v, n.y + 126), 0) - y + 12
             z: -2
             radius: 20
-            color: ["#0b1c8f59", "#0b0066ff", "#0b986400", "#0b66758c"][index % 4]
-            border.color: ["#351c8f59", "#350066ff", "#35986400", "#3566758c"][index % 4]
+            readonly property color tint: [root.mapTheme.statusSuccess, root.mapTheme.actionPrimary, root.mapTheme.statusWarning, root.mapTheme.contentSecondary][index % 4]
+            color: Qt.alpha(tint, 0.04)
+            border.color: Qt.alpha(tint, 0.2)
             Accessible.ignored: true
         }
     }

@@ -30,8 +30,8 @@ Controls.Button {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: 9
-            color: root.down ? root.mapTheme.actionContainer : root.link.status === "done" ? "#eff9f5" : root.mapTheme.surfaceRaised
-            border.color: root.link.status === "done" ? "#d5e9e0" : root.mapTheme.outlineSubtle
+            color: root.down ? root.mapTheme.actionContainer : root.link.status === "done" ? Qt.alpha(root.mapTheme.statusSuccessContainer, 0.5) : root.mapTheme.surfaceRaised
+            border.color: root.link.status === "done" ? root.mapTheme.statusSuccessContainer : root.mapTheme.outlineSubtle
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 12
@@ -41,7 +41,7 @@ Controls.Button {
                     Layout.preferredWidth: 27
                     Layout.preferredHeight: 27
                     radius: 14
-                    color: root.link.status === "done" ? "#dcefe6" : "#e3e8ef"
+                    color: root.link.status === "done" ? root.mapTheme.statusSuccessContainer : root.mapTheme.outlineSubtle
                     Text {
                         anchors.centerIn: parent
                         text: root.link.number

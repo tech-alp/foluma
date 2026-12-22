@@ -419,7 +419,7 @@ Item {
             radius: 7
         }
         contentItem: Text {
-            text: stagePicker.displayText
+            text: stagePicker.displayText || qsTr("Aşama seç")
             color: root.mapTheme.contentPrimary
             font.family: root.mapTheme.fontFamily
             font.pixelSize: 13

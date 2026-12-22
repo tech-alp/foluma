@@ -154,12 +154,12 @@ Controls.Button {
                 implicitWidth: nowLabel.implicitWidth + 12
                 implicitHeight: 20
                 radius: 5
-                color: "#d6e9ff"
+                color: root.mapTheme.actionContainer
                 Text {
                     id: nowLabel
                     anchors.centerIn: parent
                     text: qsTr("Şimdi burada")
-                    color: root.mapTheme.actionPrimary
+                    color: root.mapTheme.actionContent
                     font.family: root.mapTheme.fontFamily
                     font.pixelSize: 11
                     Accessible.ignored: true
