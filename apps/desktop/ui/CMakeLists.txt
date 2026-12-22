@@ -18,6 +18,10 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopGlyph.qml
         ConversationPanel.qml
         ConversationMessage.qml
+        ConversationNote.qml
+        ConversationQuote.qml
+        ConversationSuggestion.qml
+        changedlines.js
         AnnotationPopup.qml
         DesktopToasts.qml)
     list(APPEND desktop_import_path TARGET Toastify)

@@ -2454,19 +2454,19 @@ private slots:
         QVERIFY(!review->agentEndpoint().isEmpty());
         QVERIFY(instruction.contains(QStringLiteral("poll ") + review->agentEndpoint()));
         QVERIFY(instruction.contains(QStringLiteral("reply ") + review->agentEndpoint()));
-        QCOMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent not connected");
+        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Not connected");
 
         QProcess poll;
         poll.start(QStringLiteral(FOLUMA_CLI), {"poll", review->agentEndpoint()});
         QVERIFY(poll.waitForStarted());
-        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent ready");
+        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Ready");
         poll.terminate();
         QTRY_COMPARE(poll.state(), QProcess::NotRunning);
-        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent not connected");
+        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Not connected");
 
         const auto previousEndpoint = review->agentEndpoint();
         poll.start(QStringLiteral(FOLUMA_CLI), {"poll", previousEndpoint});
-        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Agent ready");
+        QTRY_COMPARE(ui.item("agentConnectionStatus")->property("text").toString(), "Ready");
         QVERIFY(ui.host.reload(true));
         QTRY_COMPARE(poll.state(), QProcess::NotRunning);
         QVERIFY(!review->agentReady());
@@ -2710,11 +2710,8 @@ private slots:
             const auto id = review->messages().last().toMap().value("id").toString();
             QCOMPARE(review->proposal(id).value("changes").toList().size(), 2);
             const auto index = QString::number(review->messages().size() - 1);
-            const auto reviewButton = QStringLiteral("viewConversationSuggestion_") + index;
             const auto acceptButton = QStringLiteral("acceptProposal_") + index;
             const auto rejectButton = QStringLiteral("rejectProposal_") + index;
-            QTRY_VERIFY(ui.shown(reviewButton));
-            QVERIFY(ui.click(reviewButton));
             if (accept) {
                 QTRY_VERIFY(ui.shown(acceptButton));
                 QVERIFY(QMetaObject::invokeMethod(ui.item(acceptButton), "clicked"));
@@ -2771,7 +2768,7 @@ private slots:
         const QVariantMap anchor{{"taskId", "a"}, {"revision", revision}, {"start", 0}, {"end", 4}, {"quote", "Task"}};
         QVERIFY(review->queueNote(anchor, "Add an acceptance test"));
         QCOMPARE(listener.state(), QProcess::Running);
-        QVERIFY(review->sendQueuedNote(0));
+        QVERIFY(review->sendQueuedNotes());
         QTRY_COMPARE(listener.state(), QProcess::NotRunning);
         QCOMPARE(listener.exitCode(), 0);
         const auto json = QJsonDocument::fromJson(listener.readAllStandardOutput()).object();
@@ -2805,8 +2802,6 @@ private slots:
         QCOMPARE(review->requests().size(), 1);
         QCOMPARE(model->source(), before);
         QCOMPARE(disk(), savedBeforeReview);
-        QTRY_VERIFY(ui.item("viewConversationSuggestion_0"));
-        QVERIFY(ui.click("viewConversationSuggestion_0"));
         QTRY_VERIFY(ui.item("acceptProposal") && ui.item("acceptProposal")->isVisible());
         QVERIFY(QMetaObject::invokeMethod(ui.item("acceptProposal"), "clicked"));
         QTRY_VERIFY(model->source().contains("Validate offline retry."));
@@ -3005,7 +3000,7 @@ private slots:
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, revisit);
         QTRY_COMPARE(documentView->property("activeBlock").toMap().value("blockId").toString(), "b3");
         QTRY_VERIFY(ui.item("messageState_0")->property("text").toString().contains("Selected block"));
-        QVERIFY(ui.click("sendQueuedNote_0"));
+        QVERIFY(ui.click("sendQueuedNotes"));
         QTRY_COMPARE(review->messages().first().toMap().value("status").toString(), "local");
         QCOMPARE(ui.host.model()->revision(), 0);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
@@ -3098,7 +3093,13 @@ private slots:
             QCOMPARE(proposal.value("taskId").toString(), task);
             QCOMPARE(proposal.value("quote").toString(), quote);
             QCOMPARE(proposal.value("status").toString(), "pending");
+            // Only the changed line is on the card, not the whole description.
+            QTRY_VERIFY(ui.shown("addedLines_0"));
+            QVERIFY(ui.item("addedLines_0")->property("text").toString().startsWith("Örnek kabul ölçütü"));
+            QVERIFY(!ui.shown("removedLines_0"));
             QVERIFY(ui.click(decision == "accepted" ? "acceptProposal" : "rejectProposal"));
+            QTRY_COMPARE(ui.item("suggestionState_0")->property("text").toString(), "Edit " + decision);
+            QVERIFY(!ui.shown("addedLines_0"));
             if (decision == "accepted") {
                 QCOMPARE(ui.host.model()->revision(), 1);
                 QCOMPARE(ui.host.model()->task(task).value("description"), proposal.value("after"));

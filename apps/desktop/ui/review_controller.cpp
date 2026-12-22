@@ -467,16 +467,26 @@ bool ReviewController::queueNote(const QVariantMap &anchor, const QString &comme
     notify();
     return true;
 }
-bool ReviewController::sendQueuedNote(int index)
+bool ReviewController::sendQueuedNotes()
 {
-    if (index < 0 || static_cast<std::size_t>(index) >= messages_.size() || !messages_[index].queued ||
-        !deliver(messages_[index])) {
+    std::vector<Message *> batch;
+    for (auto &message : messages_) {
+        if (message.queued) {
+            batch.push_back(&message);
+        }
+    }
+    if (batch.empty()) {
         return false;
     }
-    conversationError_.clear();
+    // Without an agent each note is delivered alone; the ones before a failure stay sent.
+    const bool sent =
+        bridge_ ? deliverAgent(batch) : std::ranges::all_of(batch, [this](Message *note) { return deliver(*note); });
+    if (sent) {
+        conversationError_.clear();
+    }
     emit draftsChanged();
     notify();
-    return true;
+    return sent;
 }
 bool ReviewController::editQueuedNote(int index, const QString &comment)
 {

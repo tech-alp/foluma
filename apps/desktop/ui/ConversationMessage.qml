@@ -1,188 +1,84 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Theme
-import Qavsi.Material3.Style
-import Qavsi.Icons.Material
 
+// A sent message or an answer: the user's words on the right, the agent's on the left,
+// and below them the edit that the agent suggests.
 ColumnLayout {
     id: message
     required property ViewerController controller
     required property Material3Theme theme
-    property bool linked: false
-    property bool editing: false
     required property var modelData
-    required property int index
-    property bool expanded: false
-    readonly property bool queued: modelData.status === "queued"
+    property bool linked: false
+    readonly property int row: modelData.row
+    readonly property bool fromAgent: modelData.fromAgent
     signal reveal
-    signal reviewRequested
-    readonly property var proposal: {
-        const version = controller.review.version;
-        return modelData.id ? controller.review.proposal(modelData.id) : {};
-    }
     spacing: message.theme.spacingSmall
-    Text {
-        Layout.fillWidth: true
-        objectName: "messageState_" + message.index
-        text: message.modelData.fromAgent ? qsTr("Agent") : message.linked ? (message.queued ? qsTr("Selected block · Queued") : qsTr("Selected block")) : message.queued ? qsTr("Queued · Not sent") : qsTr("You")
-        color: message.linked ? message.theme.primary : message.theme.surfaceVariantForeground
-        font: message.theme.labelLarge
-    }
-    SK.Button {
-        id: revealQuote
-        objectName: "revealQuote_" + message.index
-        Layout.fillWidth: true
-        visible: !!message.modelData.anchor.quote
-        SK.StyleVariation.variations: ["cardFilled"]
-        contentItem: Text {
-            text: message.modelData.anchor.quote || ""
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font: message.theme.bodyMedium
-            color: message.theme.surfaceForeground
-        }
-        background: Rectangle {
-            radius: message.theme.listCardCardRadius
-            color: revealQuote.pressed || revealQuote.hovered ? message.theme.surfaceContainerHighest : message.theme.surfaceContainerHigh
-            border.width: revealQuote.activeFocus || message.linked ? message.theme.outlineWidth : 0
-            border.color: revealQuote.activeFocus ? message.theme.primary : message.theme.outlineVariant
-        }
-        onClicked: message.reveal()
-    }
-    Text {
-        Layout.fillWidth: true
-        visible: !message.editing
-        objectName: "conversationText_" + message.index
-        text: message.modelData.comment
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: message.theme.surfaceForeground
-    }
-    Flickable {
-        visible: message.queued && message.editing
-        Layout.fillWidth: true
-        Layout.preferredHeight: 88
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        SK.ScrollBar.vertical: SK.ScrollBar {}
-        SK.TextArea.flickable: SK.TextArea {
-            id: queuedEditor
-            objectName: "queuedEditor_" + message.index
-            Accessible.name: qsTr("Edit queued note")
-            textFormat: TextEdit.PlainText
-            wrapMode: TextEdit.Wrap
-            SK.StyleVariation.variations: ["textAreaFilled"]
-        }
-    }
-    Flow {
-        Layout.fillWidth: true
-        visible: message.queued
-        spacing: message.theme.spacingUnit
-        SK.Button {
-            objectName: "editQueuedNote_" + message.index
-            visible: !message.editing
-            text: qsTr("Edit")
-            SK.StyleVariation.variations: ["ghost"]
-            onClicked: {
-                queuedEditor.text = message.modelData.comment;
-                message.editing = true;
-                queuedEditor.forceActiveFocus();
+    Rectangle {
+        id: bubble
+        readonly property int inset: message.fromAgent ? 0 : 14
+        readonly property int limit: message.fromAgent ? message.width : message.width * 0.85
+        visible: !!message.modelData.comment || quote.visible
+        Layout.alignment: message.fromAgent ? Qt.AlignLeft : Qt.AlignRight
+        Layout.preferredWidth: Math.min(limit, Math.ceil(Math.max(words.implicitWidth, quote.visible ? quote.implicitWidth : 0, place.visible ? place.implicitWidth : 0)) + inset * 2)
+        Layout.preferredHeight: content.implicitHeight + (message.fromAgent ? 0 : 20)
+        radius: message.theme.radiusLarge
+        bottomRightRadius: 4
+        color: message.fromAgent ? "transparent" : message.theme.secondaryContainer
+        ColumnLayout {
+            id: content
+            x: bubble.inset
+            y: message.fromAgent ? 0 : 10
+            width: bubble.width - bubble.inset * 2
+            spacing: 6
+            Text {
+                id: place
+                objectName: "messageState_" + message.row
+                visible: message.linked
+                text: message.linked ? qsTr("Selected block") : ""
+                font: message.theme.labelMedium
+                color: words.color
             }
-        }
-        SK.Button {
-            objectName: "saveQueuedNote_" + message.index
-            visible: message.editing
-            enabled: !!queuedEditor.text.trim()
-            text: qsTr("Save")
-            SK.StyleVariation.variations: ["filled"]
-            onClicked: {
-                if (message.controller.review.editQueuedNote(message.index, queuedEditor.text))
-                    message.editing = false;
+            ConversationQuote {
+                id: quote
+                objectName: "revealQuote_" + message.row
+                Layout.fillWidth: true
+                visible: !!text
+                theme: message.theme
+                ink: words.color
+                text: message.modelData.anchor.quote || ""
+                onClicked: message.reveal()
             }
-        }
-        SK.Button {
-            objectName: "cancelQueuedEdit_" + message.index
-            visible: message.editing
-            text: qsTr("Cancel")
-            SK.StyleVariation.variations: ["ghost"]
-            onClicked: message.editing = false
-        }
-        SK.Button {
-            id: sendQueuedNote_
-            visible: !message.editing
-            objectName: "sendQueuedNote_" + message.index
-            icon.name: "material:send"
-            SK.StyleVariation.variations: ["buttonSmall", "ghost"]
-            contentItem: Material3ButtonContent {
-                control: sendQueuedNote_
+            Text {
+                id: words
+                objectName: "conversationText_" + message.row
+                Layout.fillWidth: true
+                visible: !!text
+                text: message.modelData.comment
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font: message.theme.bodyMedium
+                color: message.fromAgent ? message.theme.surfaceForeground : message.theme.secondaryContainerForeground
+                Accessible.name: (message.fromAgent ? qsTr("Agent: %1") : qsTr("You: %1")).arg(text)
             }
-            text: qsTr("Send note")
-
-            onClicked: message.controller.review.sendQueuedNote(message.index)
-        }
-        SK.Button {
-            id: removeQueuedNote_
-            objectName: "removeQueuedNote_" + message.index
-            icon.name: "material:close"
-            SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-            contentItem: Material3ButtonContent {
-                control: removeQueuedNote_
-            }
-            display: SK.Button.IconOnly
-            visible: !message.editing
-            Accessible.name: qsTr("Remove queued note")
-
-            onClicked: message.controller.review.removeQueuedNote(message.index)
         }
     }
     Text {
-        Layout.fillWidth: true
-        visible: !message.modelData.id && (message.modelData.status === "waiting" || message.modelData.status === "stale")
-        text: message.modelData.status === "waiting" ? qsTr("Waiting for agent") : qsTr("Plan changed; send a new note")
+        Layout.alignment: Qt.AlignRight
+        visible: !message.modelData.id && !!text
+        text: ({
+                waiting: qsTr("Waiting for agent"),
+                stale: qsTr("Plan changed; send a new note")
+            })[message.modelData.status] ?? ""
+        font: message.theme.labelMedium
         color: message.theme.surfaceVariantForeground
-        wrapMode: Text.Wrap
     }
-    SK.Button {
-        SK.StyleVariation.variations: ["buttonSmall", "outline"]
+    ConversationSuggestion {
+        Layout.fillWidth: true
         visible: !!message.modelData.id
-        text: message.proposal.changes ? qsTr("Review %1 changes").arg(message.proposal.changes.length) : message.controller.review.agentEndpoint ? qsTr("View suggestion") : qsTr("View local demo suggestion")
-        objectName: "viewConversationSuggestion_" + message.index
-        onClicked: message.reviewRequested()
-    }
-    Text {
-        visible: message.expanded && !!message.modelData.id && !message.proposal.changes
-        Layout.fillWidth: true
-        text: (message.proposal.before || "") + "\n→\n" + (message.proposal.after || "")
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: message.theme.surfaceVariantForeground
-    }
-    Repeater {
-        model: message.expanded ? (message.proposal.changes || []) : []
-        delegate: Text {
-            required property var modelData
-            Layout.fillWidth: true
-            text: modelData.before + "\n→\n" + modelData.after
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            color: message.theme.surfaceVariantForeground
-        }
-    }
-    RowLayout {
-        visible: message.expanded && message.modelData.status === "pending"
-        SK.Button {
-            SK.StyleVariation.variations: ["buttonSmall", "filled"]
-            objectName: message.proposal.changes ? "acceptProposal_" + message.index : "acceptProposal"
-            text: qsTr("Accept")
-            onClicked: message.controller.review.accept(message.modelData.id, message.modelData.anchor.taskId || "")
-        }
-        SK.Button {
-            SK.StyleVariation.variations: ["buttonSmall", "ghost"]
-            objectName: message.proposal.changes ? "rejectProposal_" + message.index : "rejectProposal"
-            text: qsTr("Reject")
-            onClicked: message.controller.review.reject(message.modelData.id)
-        }
+        controller: message.controller
+        theme: message.theme
+        message: message.modelData
     }
 }

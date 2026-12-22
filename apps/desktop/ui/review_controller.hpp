@@ -57,7 +57,8 @@ public:
     Q_INVOKABLE void removeQuote();
     Q_INVOKABLE bool sendMessage();
     Q_INVOKABLE bool queueNote(const QVariantMap &anchor, const QString &comment);
-    Q_INVOKABLE bool sendQueuedNote(int index);
+    // Sends every queued note; an agent gets them as one request. Keeps the message being written.
+    Q_INVOKABLE bool sendQueuedNotes();
     Q_INVOKABLE bool editQueuedNote(int index, const QString &comment);
     Q_INVOKABLE void removeQueuedNote(int index);
     Q_INVOKABLE QString draft(const QString &taskId) const;

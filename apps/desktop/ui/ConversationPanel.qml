@@ -22,16 +22,22 @@ Rectangle {
         return anchor.blockId === activeBlock.blockId;
     }
     onActiveBlockChanged: if (visible) {
-        const first = messages.findIndex(item => matches(item.anchor));
+        const first = sent.findIndex(item => matches(item.anchor));
         if (first >= 0)
             Qt.callLater(history.positionViewAtIndex, first, ListView.Contain);
     }
     readonly property ReviewController review: controller.review
     readonly property var messages: review.messages
+    // Each entry keeps its row in the review, because notes are edited and removed by row.
+    readonly property var rows: messages.map((message, row) => Object.assign({}, message, {
+            row
+        }))
+    readonly property var sent: rows.filter(message => message.status !== "queued")
+    readonly property var queued: rows.filter(message => message.status === "queued")
+    readonly property bool connected: review.agentReady || review.agentBusy
     readonly property var quote: review.anchor
     readonly property bool stale: !!quote.quote && quote.revision !== String(controller.model.revision)
     readonly property int margin: width > 500 ? theme.spacingLarge : theme.spacingMedium
-    property string requestId: ""
     property bool connectionCopied: false
     signal closeRequested
     signal revealQuote(var anchor)
@@ -45,23 +51,30 @@ Rectangle {
     function showLatest(): void {
         Qt.callLater(history.positionViewAtEnd);
     }
+    function copySetup(): void {
+        if (!review.copyAgentConnection())
+            return;
+        connectionCopied = true;
+        copiedTimer.restart();
+    }
+    Timer {
+        id: copiedTimer
+        interval: 2500
+        onTriggered: panel.connectionCopied = false
+    }
     function send(): void {
         if (!review.sendMessage())
             return;
-        requestId = messages[messages.length - 1].id;
         composer.forceActiveFocus();
         Qt.callLater(history.positionViewAtEnd);
     }
     onReviewChanged: {
-        requestId = "";
         connectionCopied = false;
         showLatest();
     }
     onMessagesChanged: {
-        if (!messages.length) {
-            requestId = "";
+        if (!messages.length)
             return;
-        }
         const last = messages[messages.length - 1];
         if (last.fromAgent && last.status !== "waiting")
             showLatest();
@@ -94,6 +107,17 @@ Rectangle {
             onObjectRemoved: (index, item) => sessionMenu.removeItem(item as SK.MenuItem)
         }
         SK.MenuSeparator {}
+        SK.MenuItem {
+            id: copySetup
+            objectName: "copyAgentSetup"
+            text: qsTr("Copy agent setup")
+            icon.name: "material:content_copy"
+            icon.color: panel.theme.surfaceVariantForeground
+            contentItem: Material3MenuItemContent {
+                control: copySetup
+            }
+            onTriggered: panel.copySetup()
+        }
         SK.MenuItem {
             id: addSession
             objectName: "addAgentSession"
@@ -144,7 +168,7 @@ Rectangle {
                         color: panel.theme.surfaceVariantForeground
                     }
                 }
-                onClicked: sessionMenu.popup(sessionButton, 0, height)
+                onClicked: sessionMenu.popup(sessionButton, 0, height + connection.height)
             }
             Item {
                 Layout.fillWidth: true
@@ -163,36 +187,21 @@ Rectangle {
                 onClicked: panel.closeRequested()
             }
         }
-        RowLayout {
+        Text {
+            id: connection
+            objectName: "agentConnectionStatus"
             Layout.fillWidth: true
-            spacing: panel.theme.spacingSmall
-            Text {
-                objectName: "agentConnectionStatus"
-                Layout.fillWidth: true
-                text: panel.review.agentReady ? qsTr("Agent ready") : panel.review.agentBusy ? qsTr("Waiting for agent") : qsTr("Agent not connected")
-                font: panel.theme.bodyMedium
-                color: panel.review.agentReady ? panel.theme.primary : panel.theme.surfaceVariantForeground
-                elide: Text.ElideRight
-            }
-            SK.Button {
-                id: connectAgent
-                objectName: "copyAgentConnection"
-                text: panel.connectionCopied ? qsTr("Copied") : qsTr("Copy agent setup")
-                Accessible.name: qsTr("Copy instructions for the agent")
-                contentItem: Material3ButtonContent {
-                    control: connectAgent
-                }
-                onClicked: {
-                    if (panel.review.copyAgentConnection()) {
-                        panel.connectionCopied = true;
-                        copiedTimer.restart();
-                    }
-                }
-            }
-            Timer {
-                id: copiedTimer
-                interval: 2500
-                onTriggered: panel.connectionCopied = false
+            Layout.topMargin: -8
+            // Starts below the session name.
+            Layout.leftMargin: 28
+            text: panel.connectionCopied ? qsTr("Setup copied, paste it into your agent") : panel.review.agentReady ? qsTr("Ready") : panel.review.agentBusy ? qsTr("Waiting for agent") : qsTr("Not connected")
+            font: panel.theme.labelMedium
+            color: panel.review.agentReady ? panel.theme.primary : panel.theme.surfaceVariantForeground
+            elide: Text.ElideRight
+            ToolTip.visible: endpointHover.hovered && !!panel.review.agentEndpoint
+            ToolTip.text: panel.review.agentEndpoint
+            HoverHandler {
+                id: endpointHover
             }
         }
         ListView {
@@ -205,19 +214,14 @@ Rectangle {
             spacing: panel.theme.spacingLarge
             boundsBehavior: Flickable.StopAtBounds
             SK.ScrollBar.vertical: SK.ScrollBar {}
-            model: panel.messages
+            model: panel.sent
             delegate: ConversationMessage {
                 id: row
                 width: history.width - 8
                 controller: panel.controller
                 theme: panel.theme
                 linked: panel.matches(modelData.anchor)
-                expanded: !!modelData.id && modelData.id === panel.requestId
                 onReveal: panel.revealQuote(row.modelData.anchor)
-                onReviewRequested: {
-                    panel.requestId = row.modelData.id;
-                    Qt.callLater(history.positionViewAtIndex, row.index, ListView.Contain);
-                }
             }
             Column {
                 anchors.centerIn: parent
@@ -233,18 +237,29 @@ Rectangle {
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("No messages yet")
+                    text: panel.connected ? qsTr("No messages yet") : qsTr("Connect an agent")
                     color: panel.theme.surfaceForeground
                     font: panel.theme.titleMedium
                 }
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Write a message below, or right-click a passage to queue a note.")
+                    text: panel.connected ? qsTr("Write a message below, or right-click a passage to queue a note.") : qsTr("Copy the setup and paste it into your agent. It then receives your notes and proposes edits.")
                     color: panel.theme.surfaceVariantForeground
                     font: panel.theme.bodyMedium
                     lineHeight: 1.25
                     wrapMode: Text.Wrap
+                }
+                SK.Button {
+                    id: connectAgent
+                    objectName: "copyAgentConnection"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !panel.connected
+                    text: panel.connectionCopied ? qsTr("Copied") : qsTr("Copy agent setup")
+                    contentItem: Material3ButtonContent {
+                        control: connectAgent
+                    }
+                    onClicked: panel.copySetup()
                 }
             }
         }
@@ -260,9 +275,75 @@ Rectangle {
         }
         Rectangle {
             Layout.fillWidth: true
+            Layout.bottomMargin: panel.theme.spacingSmall
+            visible: panel.queued.length > 0
+            implicitHeight: queue.implicitHeight + panel.theme.spacingSmall * 2
+            color: panel.theme.surfaceContainerHigh
+            radius: panel.theme.radiusMedium
+            ColumnLayout {
+                id: queue
+                anchors.fill: parent
+                anchors.margins: panel.theme.spacingSmall
+                spacing: panel.theme.spacingSmall
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: panel.theme.spacingUnit
+                    Text {
+                        Layout.fillWidth: true
+                        text: panel.queued.length === 1 ? qsTr("1 note to send") : qsTr("%1 notes to send").arg(panel.queued.length)
+                        font: panel.theme.titleSmall
+                        color: panel.theme.surfaceForeground
+                    }
+                    SK.Button {
+                        objectName: "sendQueuedNotes"
+                        text: panel.queued.length === 1 ? qsTr("Send") : qsTr("Send all")
+                        SK.StyleVariation.variations: ["buttonExtraSmall", "filled"]
+                        onClicked: if (panel.review.sendQueuedNotes())
+                            panel.showLatest()
+                    }
+                }
+                Flickable {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: panel.theme.spacingUnit
+                    // A long queue scrolls, so the conversation stays visible above it.
+                    Layout.preferredHeight: Math.min(notes.implicitHeight, panel.height * 0.3)
+                    contentHeight: notes.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    SK.ScrollBar.vertical: SK.ScrollBar {}
+                    ColumnLayout {
+                        id: notes
+                        width: parent.width
+                        spacing: panel.theme.spacingMedium
+                        Repeater {
+                            // A count keeps the rows, and a note being edited, when a message arrives.
+                            model: panel.queued.length
+                            delegate: ConversationNote {
+                                id: note
+                                required property int index
+                                Layout.fillWidth: true
+                                review: panel.review
+                                theme: panel.theme
+                                message: panel.queued[index] ?? ({
+                                        row: -1,
+                                        comment: "",
+                                        anchor: {}
+                                    })
+                                linked: panel.matches(message.anchor)
+                                onReveal: panel.revealQuote(note.message.anchor)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
             implicitHeight: draft.implicitHeight + panel.theme.spacingSmall * 2
-            color: panel.theme.surfaceContainer
+            color: panel.theme.surfaceContainerHigh
             radius: panel.theme.radiusLarge
+            border.width: composer.activeFocus ? 1 : 0
+            border.color: panel.theme.primary
             ColumnLayout {
                 id: draft
                 anchors.fill: parent
@@ -306,55 +387,49 @@ Rectangle {
                         }
                     }
                 }
-                Flickable {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: panel.height > 700 ? 92 : 64
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    SK.ScrollBar.vertical: SK.ScrollBar {}
-                    SK.TextArea.flickable: SK.TextArea {
-                        id: composer
-                        objectName: "conversationComposer"
-                        Accessible.name: qsTr("Conversation message")
-                        placeholderText: panel.quote.quote ? qsTr("Add a note about this passage…") : qsTr("Write a message…")
-                        SK.StyleVariation.variations: ["textAreaFilled"]
-                        text: panel.review.conversationDraft
-                        textFormat: TextEdit.PlainText
-                        wrapMode: TextEdit.Wrap
-                        onTextChanged: if (activeFocus)
-                            panel.review.conversationDraft = text
-                    }
-                }
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    Text {
+                    spacing: panel.theme.spacingUnit
+                    Flickable {
                         Layout.fillWidth: true
-                        text: panel.review.agentEndpoint ? qsTr("Local agent • %1").arg(panel.review.agentEndpoint) : qsTr("Local demo\nSession only")
-                        elide: Text.ElideRight
-                        ToolTip.visible: endpointHover.hovered && !!panel.review.agentEndpoint
-                        ToolTip.text: panel.review.agentEndpoint
-                        HoverHandler {
-                            id: endpointHover
+                        Layout.preferredHeight: Math.min(composer.implicitHeight, panel.height > 700 ? 160 : 92)
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        SK.ScrollBar.vertical: SK.ScrollBar {}
+                        SK.TextArea.flickable: SK.TextArea {
+                            id: composer
+                            objectName: "conversationComposer"
+                            Accessible.name: qsTr("Conversation message")
+                            placeholderText: panel.quote.quote ? qsTr("Add a note about this passage…") : qsTr("Write a message…")
+                            SK.StyleVariation.variations: ["textAreaFilled"]
+                            // The rounded surface around the row is the field.
+                            background: null
+                            color: panel.theme.surfaceForeground
+                            placeholderTextColor: panel.theme.surfaceVariantForeground
+                            topPadding: 10
+                            bottomPadding: 10
+                            leftPadding: panel.theme.spacingSmall
+                            rightPadding: panel.theme.spacingSmall
+                            font: panel.theme.bodyMedium
+                            text: panel.review.conversationDraft
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.Wrap
+                            onTextChanged: if (activeFocus)
+                                panel.review.conversationDraft = text
                         }
-                        color: panel.theme.surfaceVariantForeground
-                        font: panel.theme.labelMedium
-                        lineHeight: 1.16
                     }
                     SK.Button {
                         id: sendToAgent
                         objectName: "sendToAgent"
+                        Layout.alignment: Qt.AlignBottom
                         icon.name: "material:send"
-                        SK.StyleVariation.variations: ["buttonSmall", "filled"]
+                        display: SK.Button.IconOnly
+                        SK.StyleVariation.variations: ["iconSmall", "iconFilled"]
                         contentItem: Material3ButtonContent {
                             control: sendToAgent
                         }
-
-                        text: qsTr("Send to Agent")
-                        display: panel.width >= 390 ? SK.Button.TextBesideIcon : SK.Button.IconOnly
-                        Accessible.name: qsTr("Send to Agent")
-
-                        enabled: !panel.stale && (!!composer.text.trim() || (!!panel.review.agentEndpoint && panel.messages.some(row => row.status === "queued")))
+                        Accessible.name: qsTr("Send")
+                        enabled: !panel.stale && !!composer.text.trim()
                         onClicked: panel.send()
                     }
                 }
