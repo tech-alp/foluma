@@ -467,15 +467,15 @@ std::string applyBlockEdit(const State &state, const Edit &edit)
         if (text.find_first_not_of(" \t\r\n") == std::string::npos) {
             throw std::runtime_error("A new block needs text");
         }
-        if (!edit.taskId.empty() && find(edit.taskId)->type == "check" && std::regex_search(text, checkItem)) {
+        if (!edit.targetId.empty() && find(edit.targetId)->type == "check" && std::regex_search(text, checkItem)) {
             // A checklist item joins its list without a blank line, so the list stays tight.
-            source.insert(find(edit.taskId)->tail, eol + text);
+            source.insert(find(edit.targetId)->tail, eol + text);
             return source;
         }
-        insertBlock(source, edit.taskId.empty() ? source.size() : find(edit.taskId)->tail, text, eol);
+        insertBlock(source, edit.targetId.empty() ? source.size() : find(edit.targetId)->tail, text, eol);
         return source;
     }
-    const auto block = find(edit.taskId);
+    const auto block = find(edit.targetId);
     if (edit.operation == "block.text") {
         source.replace(block->begin, block->end - block->begin, text);
         return source;
@@ -506,7 +506,7 @@ BlockMove resolveMove(const State &state, const Edit &edit)
     if (!anchorId) {
         fail("A block move requires a destination block");
     }
-    const auto source = std::ranges::find(state.blocks, edit.taskId, &Block::id);
+    const auto source = std::ranges::find(state.blocks, edit.targetId, &Block::id);
     const auto anchor = std::ranges::find(state.blocks, *anchorId, &Block::id);
     if (source == state.blocks.end() || anchor == state.blocks.end() || source == anchor) {
         fail("A block move requires distinct, known blocks");
@@ -515,18 +515,6 @@ BlockMove resolveMove(const State &state, const Edit &edit)
         fail("Move a task with task commands");
     }
     return {*source, *anchor, source < anchor};
-}
-
-bool insideTaskAtDestination(const State &state, const BlockMove &move)
-{
-    if (move.after) {
-        return !move.anchor.taskId.empty();
-    }
-
-    // Inserting before a task or a section heading still belongs to the
-    // previous section, until that heading has actually been crossed.
-    const auto anchor = std::ranges::find(state.blocks, move.anchor.id, &Block::id);
-    return anchor != state.blocks.begin() && !(anchor - 1)->taskId.empty();
 }
 
 std::string writeMove(const State &state, const BlockMove &move)
@@ -543,69 +531,81 @@ std::string writeMove(const State &state, const BlockMove &move)
     }
     return source;
 }
+std::string applyBlockEdits(const State &state, const std::vector<Edit> &edits)
+{
+    if (edits.size() == 1) {
+        const auto &edit = edits.front();
+        return edit.operation == "block.move" ? writeMove(state, resolveMove(state, edit))
+                                              : applyBlockEdit(state, edit);
+    }
+    // Text and remove commands on distinct blocks form one step, so one undo restores a
+    // multi-block selection edit (for example a delete that merges two blocks).
+    if (!std::ranges::all_of(edits, [](const Edit &edit) {
+            return edit.operation == "block.remove" || edit.operation == "block.text";
+        })) {
+        fail("Send one block command at a time");
+    }
+    std::vector<std::pair<std::size_t, const Edit *>> rows;
+    for (const auto &edit : edits) {
+        const auto it = std::ranges::find(state.blocks, edit.targetId, &Block::id);
+        if (it == state.blocks.end()) {
+            fail("Unknown block: " + edit.targetId);
+        }
+        rows.emplace_back(static_cast<std::size_t>(it - state.blocks.begin()), &edit);
+    }
+    std::ranges::sort(rows, std::greater{}, &std::pair<std::size_t, const Edit *>::first);
+    if (std::ranges::adjacent_find(rows, {}, &std::pair<std::size_t, const Edit *>::first) != rows.end()) {
+        fail("A block is changed twice");
+    }
+    // Each command only touches its own block; going from the end keeps earlier offsets valid.
+    auto current = state;
+    for (const auto &[row, edit] : rows) {
+        current.source = applyBlockEdit(current, *edit);
+    }
+    return current.source;
+}
+bool isBlockEdit(const Edit &edit)
+{
+    return edit.operation.starts_with("block.");
+}
+// Views the document shows, as sorted type and text; `edits` may change the views they name.
+std::vector<std::pair<std::string, std::string>> shownViews(const State &state, const std::vector<ViewBlockSpec> &views,
+                                                            const std::vector<Edit> &edits)
+{
+    std::vector<std::pair<std::string, std::string>> result;
+    for (const auto &block : state.blocks) {
+        const bool named = std::ranges::any_of(edits, [&](const Edit &edit) {
+            return isBlockEdit(edit) && edit.operation != "block.move" && edit.targetId == block.id;
+        });
+        if (!named && std::ranges::find(views, block.type, &ViewBlockSpec::type) != views.end()) {
+            result.emplace_back(block.type, state.source.substr(block.begin, block.tail - block.begin));
+        }
+    }
+    std::ranges::sort(result);
+    return result;
+}
 } // namespace
+// The only way a command changes a document: write, parse once, then check the result.
 State MarkdownCodec::apply(const State &state, const std::vector<Edit> &edits) const
 {
-    if (!edits.empty() && edits.front().operation.starts_with("block.")) {
-        if (edits.size() == 1) {
-            const auto &edit = edits.front();
-            if (edit.operation != "block.move") {
-                return parse(applyBlockEdit(state, edit));
-            }
-            const auto move = resolveMove(state, edit);
-            const auto views = state.model ? registry_.get(state.type)->viewBlocks() : std::vector<ViewBlockSpec>{};
-            const auto isView = [&](const Block &block) {
-                return std::ranges::any_of(views, [&](const ViewBlockSpec &view) { return view.type == block.type; });
-            };
-            if (isView(move.block) && insideTaskAtDestination(state, move)) {
-                fail("Plan views must stay outside task sections");
-            }
-            auto candidate = parse(writeMove(state, move));
-            // Moving a heading can also change the scope of a view that did not
-            // itself move. Keep that view intact, even if another becomes visible.
-            const auto activeViews = [&](const State &snapshot) {
-                std::vector<std::pair<std::string, std::string>> result;
-                for (const auto &block : snapshot.blocks) {
-                    if (isView(block)) {
-                        result.emplace_back(block.type, snapshot.source.substr(block.begin, block.tail - block.begin));
-                    }
-                }
-                std::ranges::sort(result);
-                return result;
-            };
-            const auto before = activeViews(state);
-            const auto after = activeViews(candidate);
-            if (!std::ranges::includes(after, before)) {
-                fail("A move cannot move an existing plan view into a task section");
-            }
-            return candidate;
+    const auto plugin = state.model ? registry_.get(state.type) : nullptr;
+    auto next = !edits.empty() && isBlockEdit(edits.front()) ? Rewrite{applyBlockEdits(state, edits)}
+                                                             : registry_.get(state.type)->rewrite(state, edits);
+    auto candidate = parse(std::move(next.source));
+    if (plugin) {
+        if (candidate.type != state.type || candidate.documentId != state.documentId ||
+            candidate.blockId != state.blockId) {
+            fail("The change would break the plan of this document");
         }
-        // Text and remove commands on distinct blocks form one step, so one undo restores a
-        // multi-block selection edit (for example a delete that merges two blocks).
-        if (!std::ranges::all_of(edits, [](const Edit &edit) {
-                return edit.operation == "block.remove" || edit.operation == "block.text";
-            })) {
-            throw std::runtime_error("Send one block command at a time");
+        // A changed heading or an open code fence can also hide a view that the command did not name.
+        const auto views = plugin->viewBlocks();
+        if (!std::ranges::includes(shownViews(candidate, views, {}), shownViews(state, views, edits))) {
+            fail("The change would hide a plan view or move it into a task section");
         }
-        std::vector<std::pair<std::size_t, const Edit *>> rows;
-        for (const auto &edit : edits) {
-            const auto it = std::ranges::find(state.blocks, edit.taskId, &Block::id);
-            if (it == state.blocks.end()) {
-                throw std::runtime_error("Unknown block: " + edit.taskId);
-            }
-            rows.emplace_back(static_cast<std::size_t>(it - state.blocks.begin()), &edit);
-        }
-        std::ranges::sort(rows, std::greater{}, &std::pair<std::size_t, const Edit *>::first);
-        if (std::ranges::adjacent_find(rows, {}, &std::pair<std::size_t, const Edit *>::first) != rows.end()) {
-            throw std::runtime_error("A block is changed twice");
-        }
-        // Each command only touches its own block; going from the end keeps earlier offsets valid.
-        auto current = state;
-        for (const auto &[row, edit] : rows) {
-            current.source = applyBlockEdit(current, *edit);
-        }
-        return parse(current.source);
     }
-    return parse(registry_.get(state.type)->rewrite(state, edits));
+    if (next.check) {
+        next.check(candidate);
+    }
+    return candidate;
 }
 } // namespace foluma

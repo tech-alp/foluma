@@ -196,7 +196,7 @@ bool PlanListModel::setDependency(const QString &from, const QString &to, bool c
 }
 bool PlanListModel::setSubtask(const QString &id, const QString &subtaskId, bool done, qulonglong expected)
 {
-    return submit({{session_->state().documentId, id.toStdString(), "subtask:" + subtaskId.toStdString(), done}},
+    return submit({{session_->state().documentId, id.toStdString(), "subtask", done, subtaskId.toStdString()}},
                   expected);
 }
 QString PlanListModel::firstId() const
@@ -244,13 +244,13 @@ bool PlanListModel::addTask(const QString &title, const QString &status, qulongl
 {
     const auto id = "task-" + QUuid::createUuid().toString(QUuid::Id128).toStdString();
     return submit(
-        {{session_->state().documentId, id, "addTask:" + status.toStdString(), title.simplified().toStdString()}},
+        {{session_->state().documentId, id, "addTask", title.simplified().toStdString(), status.toStdString()}},
         expected);
 }
 bool PlanListModel::placeTask(const QString &id, const QString &status, const QString &beforeId, qulonglong expected)
 {
     return submit(
-        {{session_->state().documentId, id.toStdString(), "placeTask", (status + u':' + beforeId).toStdString()}},
+        {{session_->state().documentId, id.toStdString(), "placeTask", status.toStdString(), beforeId.toStdString()}},
         expected);
 }
 bool PlanListModel::setStatus(const QString &id, const QString &value, qulonglong expected)

@@ -84,226 +84,40 @@ State PlanPlugin::decode(const Input &input) const
     layoutPlan(*p);
     return {input.source, json["documentId"], json["blockId"], type(), p, {}};
 }
-std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
+namespace
+{
+void requireStatus(const std::string &status)
+{
+    if (status != "todo" && status != "doing" && status != "done") {
+        throw std::runtime_error("Invalid task status");
+    }
+}
+std::string metadataText(const nlohmann::ordered_json &metadata, const std::string &eol)
+{
+    std::string text;
+    for (const char ch : metadata.dump(2)) {
+        if (ch == '\n') {
+            text += eol;
+        }
+        else {
+            text += ch;
+        }
+    }
+    return text + eol;
+}
+std::function<void(const State &)> expectOrder(const std::vector<const Task *> &tasks)
+{
+    return [tasks](const State &after) {
+        if (!std::ranges::equal(plan(after).tasks, tasks, {}, &Task::id, &Task::id)) {
+            throw std::runtime_error("The change would alter other tasks");
+        }
+    };
+}
+Rewrite updateTasks(const State &state, const std::vector<Edit> &edits)
 {
     const auto &p = plan(state);
-    if (edits.size() == 1 && edits.front().operation == "placeTask") {
-        const auto &edit = edits.front();
-        const auto *placement = std::get_if<std::string>(&edit.value);
-        if (!placement || edit.documentId != state.documentId) {
-            throw std::runtime_error("Invalid Kanban move");
-        }
-        const auto separator = placement->find(':');
-        if (separator == std::string::npos) {
-            throw std::runtime_error("Invalid Kanban target");
-        }
-        const auto status = placement->substr(0, separator);
-        const auto beforeId = placement->substr(separator + 1);
-        if (status != "todo" && status != "doing" && status != "done") {
-            throw std::runtime_error("Invalid Kanban column");
-        }
-        const auto moving = std::ranges::find(p.tasks, edit.taskId, &Task::id);
-        if (moving == p.tasks.end() || beforeId == edit.taskId) {
-            throw std::runtime_error("Unknown Kanban task");
-        }
-        std::vector<const Task *> order;
-        for (const auto &task : p.tasks) {
-            if (&task != &*moving) {
-                order.push_back(&task);
-            }
-        }
-        auto insertion = order.end();
-        if (!beforeId.empty()) {
-            insertion = std::ranges::find(order, beforeId, &Task::id);
-            if (insertion == order.end() || (*insertion)->status != status) {
-                throw std::runtime_error("Unknown Kanban placement");
-            }
-        }
-        else {
-            const auto last =
-                std::find_if(order.rbegin(), order.rend(), [&](const Task *task) { return task->status == status; });
-            insertion = last != order.rend() ? last.base() : order.begin() + (moving - p.tasks.begin());
-        }
-        // Dropping between the same visible neighbors must not move hidden tasks.
-        const auto originalNext =
-            std::find_if(std::next(moving), p.tasks.end(), [&](const Task &task) { return task.status == status; });
-        if (status == moving->status &&
-            (originalNext == p.tasks.end() ? beforeId.empty() : originalNext->id == beforeId)) {
-            return state.source;
-        }
-        order.insert(insertion, &*moving);
-        auto source = status == moving->status ? state.source
-                                               : rewrite(state, {{state.documentId, moving->id, "status", status}});
-        const auto candidate = planCodec()->parse(source);
-        const auto &updated = plan(candidate);
-        // Keep non-task Markdown at its existing positions. Replace only task sections.
-        const auto eol = source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
-        const auto written = source;
-        for (std::size_t index = order.size(); index-- > 0;) {
-            if (updated.tasks[index].id == order[index]->id) {
-                continue;
-            }
-            const auto &slot = updated.tasks[index];
-            const auto &task = *std::ranges::find(updated.tasks, order[index]->id, &Task::id);
-            auto section = written.substr(task.headingBegin, task.descriptionEnd - task.headingBegin);
-            if (slot.descriptionEnd < written.size() && !section.ends_with('\n')) {
-                section += eol;
-            }
-            source.replace(slot.headingBegin, slot.descriptionEnd - slot.headingBegin, section);
-        }
-        const auto validated = planCodec()->parse(source);
-        const auto &result = plan(validated);
-        if (!std::ranges::equal(result.tasks, order, {}, &Task::id, &Task::id)) {
-            throw std::runtime_error("Move would change task structure");
-        }
-        return source;
-    }
-    if (edits.size() == 1 && edits.front().operation == "moveTaskTo") {
-        const auto &edit = edits.front();
-        const auto *target = std::get_if<std::string>(&edit.value);
-        if (!target || edit.documentId != state.documentId) {
-            throw std::runtime_error("Invalid task move");
-        }
-        const auto a = std::ranges::find(p.tasks, edit.taskId, &Task::id);
-        const auto b = std::ranges::find(p.tasks, *target, &Task::id);
-        if (a == p.tasks.end() || b == p.tasks.end() || a == b) {
-            throw std::runtime_error("Invalid task move");
-        }
-        const auto first = std::min(a, b);
-        const auto last = std::max(a, b);
-        for (auto it = first; it != last; ++it) {
-            if (it->descriptionEnd != (it + 1)->headingBegin) {
-                throw std::runtime_error("Tasks separated by other document content cannot be moved");
-            }
-        }
-        auto expected = p.tasks;
-        const auto from = a - p.tasks.begin();
-        const auto to = b - p.tasks.begin();
-        if (from < to) {
-            std::rotate(expected.begin() + from, expected.begin() + from + 1, expected.begin() + to + 1);
-        }
-        else {
-            std::rotate(expected.begin() + to, expected.begin() + from, expected.begin() + from + 1);
-        }
-        std::string reordered;
-        for (auto it = expected.begin() + (first - p.tasks.begin());
-             it != expected.begin() + (last - p.tasks.begin()) + 1; ++it) {
-            reordered += state.source.substr(it->headingBegin, it->descriptionEnd - it->headingBegin);
-            if (!reordered.ends_with('\n')) {
-                reordered += state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
-            }
-        }
-        auto source = state.source;
-        source.replace(first->headingBegin, last->descriptionEnd - first->headingBegin, reordered);
-        const auto candidate = planCodec()->parse(source);
-        const auto &updated = plan(candidate);
-        if (updated.tasks.size() != expected.size() ||
-            !std::ranges::equal(updated.tasks, expected, {}, &Task::id, &Task::id)) {
-            throw std::runtime_error("Move would change task structure");
-        }
-        return source;
-    }
     auto metadata = nlohmann::ordered_json::parse(p.metadata);
     const auto original = metadata;
-    if (edits.size() == 1 && edits.front().operation.starts_with("addTask:")) {
-        const auto &edit = edits.front();
-        const auto *title = std::get_if<std::string>(&edit.value);
-        if (edit.documentId != state.documentId || !title || !validUtf8(*title) || title->empty() ||
-            title->size() > 640 || title->find_first_of("\r\n") != std::string::npos ||
-            !edit.taskId.starts_with("task-") || edit.taskId.size() > 64 ||
-            edit.taskId.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos ||
-            std::ranges::find(p.tasks, edit.taskId, &Task::id) != p.tasks.end()) {
-            throw std::runtime_error("Invalid new task");
-        }
-        const auto status = edit.operation.substr(8);
-        if (status != "todo" && status != "doing" && status != "done") {
-            throw std::runtime_error("Invalid Kanban column");
-        }
-        metadata["tasks"].push_back({{"id", edit.taskId}, {"status", status}, {"note", ""}, {"reviewed", false}});
-        const auto eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
-        std::string json;
-        for (const char ch : metadata.dump(2)) {
-            if (ch == '\n') {
-                json += eol;
-            }
-            else {
-                json += ch;
-            }
-        }
-        auto source = state.source;
-        source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, json + eol);
-        // Task headings and metadata are written in the same edit.
-        const auto section = "## " + *title + eol + "<!-- foluma-task:" + edit.taskId + " -->" + eol;
-        if (!source.ends_with('\n') && !p.tasks.empty()) {
-            const auto offset = source.size() - (state.source.size() - p.tasks.front().headingBegin);
-            source.insert(offset, section + eol);
-        }
-        else {
-            if (!source.ends_with('\n')) {
-                source += eol;
-            }
-            source += section;
-        }
-        const auto candidate = planCodec()->parse(source);
-        const auto &updated = plan(candidate);
-        const auto created = std::ranges::find(updated.tasks, edit.taskId, &Task::id);
-        if (updated.tasks.size() != p.tasks.size() + 1 || created == updated.tasks.end() || created->title != *title) {
-            throw std::runtime_error("Title cannot change document structure");
-        }
-        return source;
-    }
-    if (edits.size() == 1 && edits.front().operation == "removeTask") {
-        const auto &edit = edits.front();
-        const auto victim = std::ranges::find(p.tasks, edit.taskId, &Task::id);
-        if (edit.documentId != state.documentId || victim == p.tasks.end()) {
-            throw std::runtime_error("Unknown task: " + edit.taskId);
-        }
-        auto &tasks = metadata["tasks"];
-        for (auto it = tasks.begin(); it != tasks.end();) {
-            if ((*it)["id"] == edit.taskId) {
-                it = tasks.erase(it);
-                continue;
-            }
-            // Other tasks must not keep a dependency on the removed one.
-            if (it->contains("dependsOn")) {
-                auto &dependencies = (*it)["dependsOn"];
-                dependencies.erase(std::remove(dependencies.begin(), dependencies.end(), edit.taskId),
-                                   dependencies.end());
-            }
-            ++it;
-        }
-        const auto eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
-        std::string json;
-        for (const char ch : metadata.dump(2)) {
-            if (ch == '\n') {
-                json += eol;
-            }
-            else {
-                json += ch;
-            }
-        }
-        // Replace the later range first so the earlier offsets stay valid.
-        auto source = state.source;
-        const auto replaceBody = [&] { source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, json + eol); };
-        const auto removeSection = [&] {
-            source.erase(victim->headingBegin, victim->descriptionEnd - victim->headingBegin);
-        };
-        if (victim->headingBegin > p.bodyBegin) {
-            removeSection();
-            replaceBody();
-        }
-        else {
-            replaceBody();
-            removeSection();
-        }
-        const auto candidate = planCodec()->parse(source);
-        const auto &updated = plan(candidate);
-        if (updated.tasks.size() + 1 != p.tasks.size() ||
-            std::ranges::find(updated.tasks, edit.taskId, &Task::id) != updated.tasks.end()) {
-            throw std::runtime_error("Removing a task cannot change other tasks");
-        }
-        return source;
-    }
     std::map<std::string, std::string> titles;
     std::map<std::string, std::string> descriptions;
     for (const auto &edit : edits) {
@@ -311,9 +125,9 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
             throw std::runtime_error("Document ID mismatch");
         }
         auto &tasks = metadata["tasks"];
-        auto item = std::find_if(tasks.begin(), tasks.end(), [&](const auto &t) { return t["id"] == edit.taskId; });
+        auto item = std::find_if(tasks.begin(), tasks.end(), [&](const auto &t) { return t["id"] == edit.targetId; });
         if (item == tasks.end()) {
-            throw std::runtime_error("Unknown task: " + edit.taskId);
+            throw std::runtime_error("Unknown task: " + edit.targetId);
         }
         if (edit.operation == "renameTask") {
             const auto *title = std::get_if<std::string>(&edit.value);
@@ -321,14 +135,14 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
                 title->find_first_of("\r\n") != std::string::npos) {
                 throw std::runtime_error("Invalid task title");
             }
-            titles[edit.taskId] = *title;
+            titles[edit.targetId] = *title;
         }
         else if (edit.operation == "description") {
             const auto *value = std::get_if<std::string>(&edit.value);
             if (!value || !validUtf8(*value) || value->size() > 65536 || (!value->empty() && value->back() != '\n')) {
                 throw std::runtime_error("Description requires UTF-8 text ending in newline, within 64 KiB");
             }
-            descriptions[edit.taskId] = *value;
+            descriptions[edit.targetId] = *value;
         }
         else if (edit.operation == "reviewed") {
             const auto *value = std::get_if<bool>(&edit.value);
@@ -337,12 +151,12 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
             }
             (*item)["reviewed"] = *value;
         }
-        else if (edit.operation.starts_with("subtask:")) {
+        else if (edit.operation == "subtask") {
             const auto *value = std::get_if<bool>(&edit.value);
             if (!value || !item->contains("subtasks")) {
                 throw std::runtime_error("subtask command requires an existing subtask and boolean");
             }
-            const auto id = edit.operation.substr(8);
+            const auto &id = edit.argument;
             auto &subtasks = (*item)["subtasks"];
             auto sub = std::find_if(subtasks.begin(), subtasks.end(), [&](const auto &s) { return s["id"] == id; });
             if (sub == subtasks.end()) {
@@ -355,7 +169,7 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
             if (!dependency || !validUtf8(*dependency) || dependency->empty()) {
                 throw std::runtime_error("Dependency requires a task ID");
             }
-            if (*dependency == edit.taskId) {
+            if (*dependency == edit.targetId) {
                 throw std::runtime_error("A task cannot depend on itself");
             }
             if (std::none_of(tasks.begin(), tasks.end(), [&](const auto &t) { return t["id"] == *dependency; })) {
@@ -385,7 +199,7 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
         }
     }
     if (metadata == original && titles.empty() && descriptions.empty()) {
-        return state.source;
+        return {state.source};
     }
     nlohmann::ordered_json canonical;
     for (const char *field : {"schemaVersion", "documentId", "blockId", "type", "title"}) {
@@ -449,26 +263,231 @@ std::string PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edi
         source.replace(patch.begin, patch.end - patch.begin, patch.text);
     }
     if (titles.empty() && descriptions.empty()) {
-        return source;
+        return {std::move(source)};
     }
-    // Reparse before returning any replacement; card text must never change task structure.
-    const auto candidate = planCodec()->parse(source);
-    const auto &updated = plan(candidate);
-    if (candidate.documentId != state.documentId || candidate.blockId != state.blockId ||
-        updated.tasks.size() != p.tasks.size()) {
-        throw std::runtime_error("Description cannot change document or task identity");
+    // Card text must never change task structure.
+    return {std::move(source), [&p, titles, descriptions](const State &after) {
+                const auto &updated = plan(after).tasks;
+                if (updated.size() != p.tasks.size()) {
+                    throw std::runtime_error("Description cannot change document or task identity");
+                }
+                for (std::size_t i = 0; i < p.tasks.size(); ++i) {
+                    const auto &before = p.tasks[i];
+                    const auto title = titles.find(before.id);
+                    const auto text = descriptions.find(before.id);
+                    if (updated[i].id != before.id ||
+                        updated[i].title != (title == titles.end() ? before.title : title->second) ||
+                        updated[i].description != (text == descriptions.end() ? before.description : text->second)) {
+                        throw std::runtime_error("Description cannot change section structure");
+                    }
+                }
+            }};
+}
+Rewrite placeTask(const State &state, const Edit &edit)
+{
+    const auto &p = plan(state);
+    const auto *value = std::get_if<std::string>(&edit.value);
+    if (!value || edit.documentId != state.documentId) {
+        throw std::runtime_error("Invalid task placement");
     }
-    for (std::size_t i = 0; i < p.tasks.size(); ++i) {
-        const auto &before = p.tasks[i];
-        const auto &after = updated.tasks[i];
-        const auto expected = descriptions.find(before.id);
-        const auto title = titles.find(before.id);
-        if (after.id != before.id || after.title != (title == titles.end() ? before.title : title->second) ||
-            after.description != (expected == descriptions.end() ? before.description : expected->second)) {
-            throw std::runtime_error("Description cannot change section structure");
+    const auto &status = *value;
+    const auto &beforeId = edit.argument;
+    requireStatus(status);
+    const auto moving = std::ranges::find(p.tasks, edit.targetId, &Task::id);
+    if (moving == p.tasks.end() || beforeId == edit.targetId) {
+        throw std::runtime_error("Unknown task");
+    }
+    std::vector<const Task *> order;
+    for (const auto &task : p.tasks) {
+        if (&task != &*moving) {
+            order.push_back(&task);
         }
     }
-    return source;
+    auto insertion = order.end();
+    if (!beforeId.empty()) {
+        insertion = std::ranges::find(order, beforeId, &Task::id);
+        if (insertion == order.end() || (*insertion)->status != status) {
+            throw std::runtime_error("Unknown task placement");
+        }
+    }
+    else {
+        const auto last =
+            std::find_if(order.rbegin(), order.rend(), [&](const Task *task) { return task->status == status; });
+        insertion = last != order.rend() ? last.base() : order.begin() + (moving - p.tasks.begin());
+    }
+    // Dropping between the same visible neighbors must not move hidden tasks.
+    const auto originalNext =
+        std::find_if(std::next(moving), p.tasks.end(), [&](const Task &task) { return task.status == status; });
+    if (status == moving->status && (originalNext == p.tasks.end() ? beforeId.empty() : originalNext->id == beforeId)) {
+        return {state.source};
+    }
+    order.insert(insertion, &*moving);
+    auto source = status == moving->status
+                      ? state.source
+                      : updateTasks(state, {{state.documentId, moving->id, "status", status}}).source;
+    const auto candidate = planCodec()->parse(source);
+    const auto &updated = plan(candidate);
+    // Keep non-task Markdown at its existing positions. Replace only task sections.
+    const auto eol = source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    const auto written = source;
+    for (std::size_t index = order.size(); index-- > 0;) {
+        if (updated.tasks[index].id == order[index]->id) {
+            continue;
+        }
+        const auto &slot = updated.tasks[index];
+        const auto &task = *std::ranges::find(updated.tasks, order[index]->id, &Task::id);
+        auto section = written.substr(task.headingBegin, task.descriptionEnd - task.headingBegin);
+        if (slot.descriptionEnd < written.size() && !section.ends_with('\n')) {
+            section += eol;
+        }
+        source.replace(slot.headingBegin, slot.descriptionEnd - slot.headingBegin, section);
+    }
+    return {std::move(source), expectOrder(order)};
+}
+Rewrite moveTask(const State &state, const Edit &edit)
+{
+    const auto &p = plan(state);
+    const auto *target = std::get_if<std::string>(&edit.value);
+    if (!target || edit.documentId != state.documentId) {
+        throw std::runtime_error("Invalid task move");
+    }
+    const auto a = std::ranges::find(p.tasks, edit.targetId, &Task::id);
+    const auto b = std::ranges::find(p.tasks, *target, &Task::id);
+    if (a == p.tasks.end() || b == p.tasks.end() || a == b) {
+        throw std::runtime_error("Invalid task move");
+    }
+    const auto first = std::min(a, b);
+    const auto last = std::max(a, b);
+    for (auto it = first; it != last; ++it) {
+        if (it->descriptionEnd != (it + 1)->headingBegin) {
+            throw std::runtime_error("Tasks separated by other document content cannot be moved");
+        }
+    }
+    std::vector<const Task *> expected;
+    for (const auto &task : p.tasks) {
+        expected.push_back(&task);
+    }
+    const auto from = a - p.tasks.begin();
+    const auto to = b - p.tasks.begin();
+    if (from < to) {
+        std::rotate(expected.begin() + from, expected.begin() + from + 1, expected.begin() + to + 1);
+    }
+    else {
+        std::rotate(expected.begin() + to, expected.begin() + from, expected.begin() + from + 1);
+    }
+    std::string reordered;
+    for (auto it = expected.begin() + (first - p.tasks.begin()); it != expected.begin() + (last - p.tasks.begin()) + 1;
+         ++it) {
+        reordered += state.source.substr((*it)->headingBegin, (*it)->descriptionEnd - (*it)->headingBegin);
+        if (!reordered.ends_with('\n')) {
+            reordered += state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+        }
+    }
+    auto source = state.source;
+    source.replace(first->headingBegin, last->descriptionEnd - first->headingBegin, reordered);
+    return {std::move(source), expectOrder(expected)};
+}
+Rewrite addTask(const State &state, const Edit &edit)
+{
+    const auto &p = plan(state);
+    const auto *title = std::get_if<std::string>(&edit.value);
+    if (edit.documentId != state.documentId || !title || !validUtf8(*title) || title->empty() || title->size() > 640 ||
+        title->find_first_of("\r\n") != std::string::npos || !edit.targetId.starts_with("task-") ||
+        edit.targetId.size() > 64 ||
+        edit.targetId.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-") != std::string::npos ||
+        std::ranges::find(p.tasks, edit.targetId, &Task::id) != p.tasks.end()) {
+        throw std::runtime_error("Invalid new task");
+    }
+    requireStatus(edit.argument);
+    auto metadata = nlohmann::ordered_json::parse(p.metadata);
+    metadata["tasks"].push_back({{"id", edit.targetId}, {"status", edit.argument}, {"note", ""}, {"reviewed", false}});
+    const auto eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    auto source = state.source;
+    source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, metadataText(metadata, eol));
+    // Task headings and metadata are written in the same edit.
+    const auto section = "## " + *title + eol + "<!-- foluma-task:" + edit.targetId + " -->" + eol;
+    if (!source.ends_with('\n') && !p.tasks.empty()) {
+        const auto offset = source.size() - (state.source.size() - p.tasks.front().headingBegin);
+        source.insert(offset, section + eol);
+    }
+    else {
+        if (!source.ends_with('\n')) {
+            source += eol;
+        }
+        source += section;
+    }
+    return {std::move(source), [&p, id = edit.targetId, title = *title](const State &after) {
+                const auto &tasks = plan(after).tasks;
+                const auto created = std::ranges::find(tasks, id, &Task::id);
+                if (tasks.size() != p.tasks.size() + 1 || created == tasks.end() || created->title != title) {
+                    throw std::runtime_error("Title cannot change document structure");
+                }
+            }};
+}
+Rewrite removeTask(const State &state, const Edit &edit)
+{
+    const auto &p = plan(state);
+    const auto victim = std::ranges::find(p.tasks, edit.targetId, &Task::id);
+    if (edit.documentId != state.documentId || victim == p.tasks.end()) {
+        throw std::runtime_error("Unknown task: " + edit.targetId);
+    }
+    auto metadata = nlohmann::ordered_json::parse(p.metadata);
+    auto &tasks = metadata["tasks"];
+    for (auto it = tasks.begin(); it != tasks.end();) {
+        if ((*it)["id"] == edit.targetId) {
+            it = tasks.erase(it);
+            continue;
+        }
+        // Other tasks must not keep a dependency on the removed one.
+        if (it->contains("dependsOn")) {
+            auto &dependencies = (*it)["dependsOn"];
+            dependencies.erase(std::remove(dependencies.begin(), dependencies.end(), edit.targetId),
+                               dependencies.end());
+        }
+        ++it;
+    }
+    const auto eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    // Replace the later range first so the earlier offsets stay valid.
+    auto source = state.source;
+    const auto replaceBody = [&] { source.replace(p.bodyBegin, p.bodyEnd - p.bodyBegin, metadataText(metadata, eol)); };
+    const auto removeSection = [&] {
+        source.erase(victim->headingBegin, victim->descriptionEnd - victim->headingBegin);
+    };
+    if (victim->headingBegin > p.bodyBegin) {
+        removeSection();
+        replaceBody();
+    }
+    else {
+        replaceBody();
+        removeSection();
+    }
+    std::vector<const Task *> expected;
+    for (const auto &task : p.tasks) {
+        if (&task != &*victim) {
+            expected.push_back(&task);
+        }
+    }
+    return {std::move(source), expectOrder(expected)};
+}
+} // namespace
+Rewrite PlanPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
+{
+    if (edits.size() == 1) {
+        const auto &edit = edits.front();
+        if (edit.operation == "placeTask") {
+            return placeTask(state, edit);
+        }
+        if (edit.operation == "moveTaskTo") {
+            return moveTask(state, edit);
+        }
+        if (edit.operation == "addTask") {
+            return addTask(state, edit);
+        }
+        if (edit.operation == "removeTask") {
+            return removeTask(state, edit);
+        }
+    }
+    return updateTasks(state, edits);
 }
 PlanLayout layoutPlan(const PlanModel &p)
 {

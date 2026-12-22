@@ -228,3 +228,51 @@ TEST_CASE("moving a section heading cannot strand a view inside a task")
     CHECK_FALSE(session.execute({{"doc", heading->id, "block.move", state.blocks.front().id}}, 0));
     CHECK(session.state().source == source);
 }
+TEST_CASE("no block command can strand a view or lose the plan it did not name")
+{
+    const std::string view = "{{kanban source=\"main\"}}\n{{/kanban}}\n";
+    // The view follows a heading that closes the last task's section.
+    Session session(planCodec(), replaced(fixture(), "## Ek notlar", "## Board") + "\n" + view);
+    REQUIRE(session.editable());
+    const auto id = [&](const std::string &type, const std::string &text) {
+        for (const auto &block : session.state().blocks) {
+            if (block.type == type && session.state().source.substr(block.begin, block.end - block.begin) == text) {
+                return block.id;
+            }
+        }
+        FAIL("missing block: " + text);
+        return std::string();
+    };
+    REQUIRE(std::ranges::count(session.state().blocks, "kanban", &Block::type) == 1);
+    const auto heading = id("heading", "## Board");
+    const auto intro = id("paragraph", "Dokunma.");
+    const auto source = session.state().source;
+    SECTION("removing the heading")
+    {
+        CHECK_FALSE(session.execute({{"doc", heading, "block.remove", std::string()}}, 0));
+    }
+    SECTION("removing the heading in a batch")
+    {
+        CHECK_FALSE(session.execute(
+            {{"doc", heading, "block.remove", std::string()}, {"doc", intro, "block.text", std::string("Text")}}, 0));
+    }
+    SECTION("turning the heading into text")
+    {
+        CHECK_FALSE(session.execute({{"doc", heading, "block.text", std::string("Board")}}, 0));
+    }
+    SECTION("opening a code fence above the view")
+    {
+        CHECK_FALSE(session.execute({{"doc", intro, "block.text", std::string("```text")}}, 0));
+        CHECK_FALSE(session.execute({{"doc", heading, "block.insertAfter", std::string("```text")}}, 0));
+    }
+    SECTION("opening a code fence above the plan")
+    {
+        const auto first = session.state().blocks.front().id;
+        CHECK_FALSE(session.execute({{"doc", first, "block.text", std::string("~~~~text")}}, 0));
+    }
+    CHECK(session.state().source == source);
+    // Naming the view itself still removes it.
+    const auto kanban = std::ranges::find(session.state().blocks, "kanban", &Block::type)->id;
+    CHECK(session.execute(
+        {{"doc", kanban, "block.remove", std::string()}, {"doc", heading, "block.remove", std::string()}}, 0));
+}

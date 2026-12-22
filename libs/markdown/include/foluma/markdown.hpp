@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foluma/document.hpp>
+#include <functional>
 #include <map>
 #include <string_view>
 
@@ -23,6 +24,13 @@ struct ViewBlockSpec
     unsigned version;
     std::string example;
 };
+// The new source of a command, and what must hold once the codec has parsed it.
+struct Rewrite
+{
+    std::string source;
+    // Throws when the parsed result is not what the command meant; may refer to the state it came from.
+    std::function<void(const State &after)> check = {};
+};
 class Plugin
 {
 public:
@@ -32,7 +40,7 @@ public:
     virtual std::vector<ViewBlockSpec> viewBlocks() const { return {}; }
     virtual bool acceptsViewSource(std::string_view, const State &, bool) const { return false; }
     virtual State decode(const Input &) const = 0;
-    virtual std::string rewrite(const State &, const std::vector<Edit> &) const = 0;
+    virtual Rewrite rewrite(const State &, const std::vector<Edit> &) const = 0;
 };
 class Registry
 {

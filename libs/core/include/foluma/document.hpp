@@ -33,8 +33,11 @@ struct State
 std::uint64_t carryBlockIds(const State &before, State &after, std::uint64_t next);
 struct Edit
 {
-    std::string documentId, taskId, operation;
+    // targetId is a block id for "block." operations and a task id for plan operations.
+    std::string documentId, targetId, operation;
     std::variant<std::string, bool> value;
+    // Second operand, for the few operations that need one (for example a subtask id).
+    std::string argument = {};
 };
 class Codec
 {

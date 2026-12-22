@@ -71,7 +71,7 @@ TEST_CASE("subtask and status commands preserve metadata body undo redo and reop
     const auto original = mapFixture();
     Session s(planCodec(), original);
     const auto body = original.substr(original.find("\n## Markdown modeli"));
-    REQUIRE(s.execute({{"plan-map-example", "drag", "subtask:scroll", true}}, 0));
+    REQUIRE(s.execute({{"plan-map-example", "drag", "subtask", true, "scroll"}}, 0));
     CHECK(plan(s.state()).tasks[2].subtasks[2].done);
     CHECK(s.revision() == 1);
     CHECK(s.state().source.ends_with(body));
@@ -86,8 +86,8 @@ TEST_CASE("subtask and status commands preserve metadata body undo redo and reop
     CHECK(s.state().source == original);
     REQUIRE(s.redo(2));
     CHECK(s.state().source == saved.source);
-    CHECK_FALSE(s.execute({{"plan-map-example", "drag", "subtask:missing", true}}, 3));
-    CHECK_FALSE(s.execute({{"plan-map-example", "drag", "subtask:scroll", std::string("yes")}}, 3));
+    CHECK_FALSE(s.execute({{"plan-map-example", "drag", "subtask", true, "missing"}}, 3));
+    CHECK_FALSE(s.execute({{"plan-map-example", "drag", "subtask", std::string("yes"), "scroll"}}, 3));
     CHECK_FALSE(s.execute({{"plan-map-example", "drag", "status", std::string("done")}}, 0));
     CHECK(s.revision() == 3);
     REQUIRE(s.execute({{"plan-map-example", "drag", "status", std::string("done")}}, 3));

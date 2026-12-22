@@ -41,7 +41,7 @@ if (!result) {
 }
 ```
 
-Aynı çağrının edit dizisi tek transaction ve tek undo adımıdır. Operasyonlar `status`/`note` için UTF-8 string, `reviewed` için bool kabul eder. Belge ve görev ID'leri kaynaktan alınmalıdır. Her komut güncel beklenen revision ister; stale revision, hatalı ID/değer/operasyon reddedilir. Aynı değeri yazmak no-op'tur. Başarılı edit, undo ve redo revision'ı artırır. `undo(session->revision())` ve `redo(session->revision())` aynı oturum geçmişini kullanır.
+Aynı çağrının edit dizisi tek transaction ve tek undo adımıdır. Bir `Edit`; belge ID'si, hedef ID (`block.` komutlarında blok, plan komutlarında görev), operasyon, değer ve gerekirse ikinci operand (`argument`) taşır. Her komut aynı yoldan geçer: kaynak yazılır, bir kez ayrıştırılır, sonra denetlenir. Planı bozan veya komutun adını vermediği bir görünümü gizleyen değişiklik reddedilir. Operasyonlar `status`/`note` için UTF-8 string, `reviewed` için bool kabul eder. Belge ve görev ID'leri kaynaktan alınmalıdır. Her komut güncel beklenen revision ister; stale revision, hatalı ID/değer/operasyon reddedilir. Aynı değeri yazmak no-op'tur. Başarılı edit, undo ve redo revision'ı artırır. `undo(session->revision())` ve `redo(session->revision())` aynı oturum geçmişini kullanır.
 
 Core dosya, ağ, Qt veya AI sağlayıcısı bilmez. `Codec` soyutlaması parse/apply sınırıdır; `Model` değişmez domain payload'ıdır. `planCodec()` Markdown registry'ye PlanPlugin kaydeder. Özel bir plugin, `foluma::Plugin` API sürüm 1 sözleşmesini uygular; `Registry::add()` yinelenen tür veya desteklenmeyen API sürümünü reddeder. Binary plugin yükleme protokolü sunulmaz.
 
