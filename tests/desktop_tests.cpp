@@ -1144,6 +1144,27 @@ private slots:
         QCOMPARE(model->source(), before);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void documentMenuSitsBesideTheConversationToggle()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Text\n", {1080, 620}));
+        const auto box = [&](const char *name) {
+            auto *item = ui.item(name);
+            return item->mapRectToScene(item->boundingRect());
+        };
+        QVERIFY(box("editorToolbar").right() <= box("openDocumentMenu").left());
+        QVERIFY(box("openDocumentMenu").right() <= box("toggleConversation").left());
+        QVERIFY(ui.click("openDocumentMenu"));
+        QTRY_VERIFY(ui.shown("undoDocumentAction"));
+        QVERIFY(qAbs(box("undoDocumentAction").right() - box("openDocumentMenu").right()) < 1);
+        // The menu stands out from the page behind it.
+        QTest::qWait(300);
+        const auto image = ui.window->grabWindow();
+        const auto colour = [&](QPointF at) { return image.pixelColor((at * image.devicePixelRatio()).toPoint()); };
+        const auto entry = box("undoDocumentAction");
+        QVERIFY(colour(entry.topRight() + QPointF(-8, 8)) != colour(entry.topLeft() + QPointF(-12, 8)));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void downArrowAtDocumentEndKeepsCaretInLastParagraph()
     {
         DesktopUi ui;

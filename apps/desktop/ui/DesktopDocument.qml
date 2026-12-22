@@ -18,7 +18,6 @@ Item {
     id: doc
     required property ViewerController controller
     required property Material3Theme theme
-    required property string fileName
     required property bool conversationOpen
     readonly property Editor.DocumentBlocks blocks: controller.model.blocks
     // KDE keeps the code colour categories; each colour is set to the Material3 tone of a theme role
@@ -183,9 +182,9 @@ Item {
         }
     }
 
-    // One row like a unified title bar: file menu, editor tools, conversation toggle.
+    // One row like a unified title bar: editor tools, document menu, conversation toggle.
     // The window registers titleControls as clickable inside its draggable title band.
-    readonly property list<Item> titleControls: [docMenuButton, editorToolbar, chatToggle]
+    readonly property list<Item> titleControls: [editorToolbar, docMenuButton, chatToggle]
     RowLayout {
         id: titleRow
         anchors.left: parent.left
@@ -194,35 +193,10 @@ Item {
         anchors.rightMargin: 9
         height: 48
         spacing: 8
-        SK.Button {
-            id: docMenuButton
-            objectName: "openDocumentMenu"
-            text: doc.fileName
-            icon.name: "material:description"
-            icon.color: doc.theme.surfaceVariantForeground
-            SK.StyleVariation.variations: ["buttonSmall", "ghost"]
-            contentItem: RowLayout {
-                DesktopGlyph {
-                    symbol: "description"
-                    size: 16
-                    color: doc.theme.surfaceVariantForeground
-                }
-                SK.Label {
-                    Layout.fillWidth: true
-                    text: doc.fileName
-                    elide: Text.ElideRight
-                    font: doc.theme.labelLarge
-                    color: doc.theme.surfaceForeground
-                }
-                DesktopGlyph {
-                    symbol: "expand_more"
-                    size: 16
-                    color: doc.theme.surfaceVariantForeground
-                }
-            }
-            Accessible.name: qsTr("Document actions: %1").arg(doc.fileName)
-            Layout.maximumWidth: 320
-            onClicked: docMenu.popup(docMenuButton, 0, docMenuButton.height)
+        // As wide as the buttons on the right, so the tools stay in the middle.
+        Item {
+            Layout.preferredWidth: docMenuButton.width + chatToggle.width + titleRow.spacing
+            Layout.minimumWidth: 0
         }
         Item {
             Layout.fillWidth: true
@@ -281,10 +255,6 @@ Item {
         SK.Menu {
             id: docMenu
             SK.MenuItem {
-                text: qsTr("Open file…")
-                onTriggered: doc.openRequested()
-            }
-            SK.MenuItem {
                 objectName: "undoDocumentAction"
                 text: qsTr("Undo")
                 enabled: doc.controller.model.canUndo && !doc.controller.model.hasDrafts
@@ -313,6 +283,13 @@ Item {
                 enabled: !!doc.controller.path
                 onTriggered: doc.reloadRequested()
             }
+        }
+        EditorTool {
+            id: docMenuButton
+            objectName: "openDocumentMenu"
+            symbol: "more_horiz"
+            hint: qsTr("Document actions")
+            onClicked: docMenu.popup(docMenuButton, width - docMenu.implicitWidth, height)
         }
         SK.Button {
             id: chatToggle

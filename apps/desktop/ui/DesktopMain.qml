@@ -30,10 +30,16 @@ SK.ApplicationWindow {
     property color seedColor: brandSeed
     property int colorScheme: MaterialColorScheme.TonalSpot
     readonly property Material3Style materialStyle: Material3Style {
-        // The page is surfaceContainer too, so a popup needs another surface to stand out.
-        popup.background.color: tokens.dark ? tokens.surfaceContainerHighest : tokens.surfaceContainerLowest
+        // The page is surfaceContainer too, so menus and popups need another surface to stand out.
+        readonly property color raisedSurface: tokens.dark ? tokens.surfaceContainerHighest : tokens.surfaceContainerLowest
+        popup.background.color: raisedSurface
         popup.background.border.width: 1
         popup.background.border.color: tokens.outlineVariant
+        menu.background.color: raisedSurface
+        menu.background.border.width: 1
+        menu.focused.background.color: raisedSurface
+        menu.focused.background.border.width: 1
+        menu.background.border.color: tokens.outlineVariant
         themeName: window.darkTheme ? "Dark" : "Light"
         lightTokens: Material3Theme {
             dynamicColors: true
@@ -260,7 +266,6 @@ SK.ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 controller: window.controller
-                fileName: window.fileName
                 textOffset: window.textOffset
                 leadingInset: window.showNavigation ? 0 : desktopHeader.width - 8
                 onOpenRequested: openDialog.open()
