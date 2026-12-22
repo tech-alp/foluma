@@ -547,11 +547,12 @@ private slots:
         QVERIFY(text->property("selectedText").toString().isEmpty());
         pick();
         QTRY_VERIFY(ui.shown("selectionType"));
-        QCOMPARE(ui.item("selectionType")->property("text").toString(), "Body text");
+        auto *type = ui.item("selectionType");
+        QCOMPARE(type->property("displayText").toString(), "Body text");
         QVERIFY(ui.click("selectionType"));
-        QTRY_VERIFY(ui.shown("blockCommandSearch"));
-        QVERIFY(!ui.shown("insertParagraph"));
-        ui.typeText("Heading");
+        QTRY_VERIFY(type->property("popup").value<QObject *>()->property("opened").toBool());
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QTest::keyClick(ui.window, Qt::Key_Down);
         QTest::keyClick(ui.window, Qt::Key_Return);
         QTRY_COMPARE(ui.host.model()->source(), "## Bir iki karar\n\nAra\n\nSon satir\n");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));

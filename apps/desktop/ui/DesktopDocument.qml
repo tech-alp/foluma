@@ -96,34 +96,42 @@ Item {
     readonly property var textTypes: [
         {
             label: qsTr("Body text"),
+            symbol: "notes",
             prefix: ""
         },
         {
             label: qsTr("Title"),
+            symbol: "format_h1",
             prefix: "# "
         },
         {
             label: qsTr("Heading"),
+            symbol: "format_h2",
             prefix: isPlan ? "### " : "## "
         },
         {
             label: qsTr("Subheading"),
+            symbol: "format_h3",
             prefix: isPlan ? "#### " : "### "
         },
         {
             label: qsTr("To-do list"),
+            symbol: "check_box",
             prefix: "- [ ] "
         },
         {
             label: qsTr("Bulleted list"),
+            symbol: "format_list_bulleted",
             prefix: "- "
         },
         {
             label: qsTr("Numbered list"),
+            symbol: "format_list_numbered",
             prefix: "1. "
         },
         {
             label: qsTr("Quote"),
+            symbol: "format_quote",
             prefix: "> "
         }
     ]
@@ -137,16 +145,15 @@ Item {
         }[data.blockType];
         return prefix === undefined ? "" : (textTypes.find(type => type.prefix === prefix)?.label ?? qsTr("Heading"));
     }
-    function openTypeMenu(target: string, button: Item): void {
-        openInsertMenu(target, button, false);
-        insertMenu.typesOnly = insertMenu.opened || insertMenu.visible;
+    function turnInto(target: string, prefix: string): void {
+        if (blocks.replaceRange(target, prefix + blocks.block(target).content, [], controller.model.revision))
+            page.focusTextAt(target, -1);
     }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
         if (!fromDraft && !page.commitActiveEdit())
             return;
         insertTarget = target;
         insertMenu.fromDraft = fromDraft;
-        insertMenu.typesOnly = false;
         page.commandMenuActive = fromDraft;
         commandSearch.clear();
         insertMenu.current = 0;
@@ -342,13 +349,30 @@ Item {
     SK.Popup {
         id: insertMenu
         parent: doc
-        width: Math.min(320, doc.width)
-        height: Math.min(365, doc.height)
-        padding: 12
+        width: Math.min(280, doc.width)
+        height: Math.min(440, doc.height, 48 + topPadding + bottomPadding + actions.length * rowHeight + new Set(actions.map(item => item.group)).size * headingHeight)
+        leftPadding: 8
+        rightPadding: 8
+        topPadding: 8
+        bottomPadding: 8
+        readonly property int rowHeight: 40
+        readonly property int headingHeight: 28
+        background: Rectangle {
+            color: selectionBar.color
+            radius: doc.theme.radiusMedium
+            border.color: doc.theme.outlineVariant
+            RectangularShadow {
+                z: -1
+                anchors.fill: parent
+                radius: parent.radius
+                blur: 24
+                offset.y: 8
+                color: Qt.rgba(0, 0, 0, 0.3)
+            }
+        }
         focus: true
         closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
         property bool fromDraft: false
-        property bool typesOnly: false
         property int current: 0
         readonly property var actions: {
             const turn = qsTr("Turn into");
@@ -361,16 +385,19 @@ Item {
             entries.push({
                 id: "insertParagraph",
                 label: qsTr("Paragraph"),
+                symbol: "notes",
                 group: add,
                 markdown: qsTr("Text")
             }, {
                 label: qsTr("Code block"),
+                symbol: "code",
                 group: add,
                 markdown: "```text\n" + qsTr("Code") + "\n```"
             });
             if (doc.controller.path)
                 entries.push({
                     label: qsTr("Image…"),
+                    symbol: "image",
                     group: add,
                     image: true
                 });
@@ -380,6 +407,7 @@ Item {
                     if (!doc.controller.model.source.includes("{{" + view.type + " "))
                         entries.push({
                             label: view.title,
+                            symbol: view.type === "kanban" ? "view_kanban" : "account_tree",
                             group: add,
                             markdown: '{{' + view.type + ' source="' + plan + '"}}\n{{/' + view.type + '}}'
                         });
@@ -387,6 +415,7 @@ Item {
             } else if (!doc.controller.model.editable && !doc.controller.model.diagnostic) {
                 entries.push({
                     label: qsTr("New plan"),
+                    symbol: "account_tree",
                     group: add,
                     plan: true
                 });
@@ -396,7 +425,7 @@ Item {
                 entries.push(...entries.splice(0, firstInsert));
             }
             const query = commandSearch.text.trim().toLowerCase();
-            return entries.filter(item => (!typesOnly || item.group === turn) && item.label.toLowerCase().includes(query));
+            return entries.filter(item => item.label.toLowerCase().includes(query));
         }
         function run(entry): void {
             if (!entry)
@@ -405,9 +434,7 @@ Item {
                 if (fromDraft) {
                     page.draftPrefix = entry.prefix;
                 } else {
-                    const target = doc.blocks.block(doc.insertTarget);
-                    if (doc.blocks.replaceRange(doc.insertTarget, entry.prefix + target.content, [], doc.controller.model.revision))
-                        page.focusTextAt(doc.insertTarget, -1);
+                    doc.turnInto(doc.insertTarget, entry.prefix);
                 }
             } else {
                 if (fromDraft) {
@@ -428,10 +455,19 @@ Item {
                 page.restoreDraftFocus(page.draftAfterId);
         }
         contentItem: ColumnLayout {
-            SK.TextField {
+            spacing: 0
+            QuietField {
                 id: commandSearch
                 objectName: "blockCommandSearch"
                 Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                Layout.bottomMargin: 8
+                leftPadding: 12
+                rightPadding: 12
+                background: Rectangle {
+                    radius: 8
+                    color: doc.theme.surfaceContainerHigh
+                }
                 placeholderText: qsTr("Enter a type…")
                 onTextChanged: {
                     insertMenu.current = 0;
@@ -458,21 +494,52 @@ Item {
                 clip: true
                 model: insertMenu.actions
                 section.property: "group"
+                boundsBehavior: Flickable.StopAtBounds
                 section.delegate: Text {
                     required property string section
-                    topPadding: 6
-                    bottomPadding: 4
+                    height: insertMenu.headingHeight
+                    leftPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    font: doc.theme.labelMedium
                     color: doc.theme.surfaceVariantForeground
                     text: section
                 }
-                delegate: SK.Button {
+                delegate: SK.ItemDelegate {
+                    id: command
                     required property var modelData
                     required property int index
                     objectName: modelData.id || ""
                     width: ListView.view.width
+                    height: insertMenu.rowHeight
                     text: modelData.label
                     highlighted: insertMenu.current === index
                     focusPolicy: Qt.NoFocus
+                    leftPadding: 12
+                    rightPadding: 12
+                    background: Rectangle {
+                        radius: 8
+                        color: command.highlighted ? doc.theme.secondaryContainer : command.hovered ? doc.theme.surfaceContainerHigh : "transparent"
+                    }
+                    contentItem: RowLayout {
+                        spacing: 12
+                        DesktopGlyph {
+                            symbol: command.modelData.symbol
+                            size: 20
+                            color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
+                        }
+                        Text {
+                            // Headings look like what they turn into.
+                            readonly property int level: ["format_h3", "format_h2", "format_h1"].indexOf(command.modelData.symbol) + 1
+                            Layout.fillWidth: true
+                            text: command.text
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            font.family: doc.theme.bodyLarge.family
+                            font.pixelSize: [15, 16, 19, 22][level]
+                            font.weight: level ? Font.DemiBold : Font.Normal
+                            color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceForeground
+                        }
+                    }
                     onClicked: insertMenu.run(modelData)
                 }
             }
@@ -844,10 +911,32 @@ Item {
         function toggle(format: string): void {
             page.formatRequested(format, "");
         }
+        // While a link is typed, its field takes the place of the tools.
+        property bool linking: false
+        property Item editor
+        function startLink(): void {
+            editor = doc.Window.activeFocusItem;
+            linkField.clear();
+            linking = true;
+            linkField.forceActiveFocus();
+        }
+        function endLink(url: string): void {
+            if (url.trim())
+                page.formatRequested("link", url);
+            linking = false;
+            editor?.forceActiveFocus();
+        }
+        property bool used: false
+        onVisibleChanged: {
+            if (visible)
+                used = true;
+            else
+                linking = false;
+        }
         x: Math.max(8, Math.min(page.x + (anchor.x || 0) - page.contentX, doc.width - width - 12))
         y: textTop - height - 6 >= page.y ? textTop - height - 6 : page.y + (anchor.bottom ?? (anchor.y || 0) + 32) - page.contentY + 6
         visible: !annotation.visible && !pointer.active && !!anchor.quote && textTop > page.y - 24 && textTop < page.y + page.height
-        width: selectionTools.implicitWidth + 12
+        width: (linking ? linkRow : selectionTools).implicitWidth + 12
         height: selectionTools.implicitHeight + 8
         radius: doc.theme.radiusMedium
         color: doc.theme.dark ? doc.theme.surfaceContainerHighest : doc.theme.surfaceContainerLowest
@@ -867,28 +956,23 @@ Item {
         RowLayout {
             id: selectionTools
             anchors.centerIn: parent
+            visible: !selectionBar.linking
             spacing: 1
-            DesktopTool {
+            // Qavsi finishes a combobox later, which crashes when the window closes first; so wait for use.
+            Loader {
                 id: typeTool
-                objectName: "selectionType"
                 visible: !!selectionBar.typeName
-                focusPolicy: Qt.NoFocus
-                text: selectionBar.typeName
-                hint: qsTr("Turn into: %1").arg(text)
-                contentItem: RowLayout {
-                    spacing: 2
-                    SK.Label {
-                        text: typeTool.text
-                        font: doc.theme.labelLarge
-                        color: doc.theme.surfaceForeground
-                    }
-                    DesktopGlyph {
-                        symbol: "expand_more"
-                        size: 16
-                        color: doc.theme.surfaceVariantForeground
-                    }
+                active: selectionBar.used
+                Layout.preferredWidth: 150
+                sourceComponent: SK.ComboBox {
+                    objectName: "selectionType"
+                    SK.StyleVariation.variations: ["comboBoxExtraSmall"]
+                    model: doc.textTypes
+                    textRole: "label"
+                    currentIndex: doc.textTypes.findIndex(type => type.label === selectionBar.typeName)
+                    Accessible.name: qsTr("Turn into")
+                    onActivated: index => doc.turnInto(selectionBar.anchor.blockId, doc.textTypes[index].prefix)
                 }
-                onClicked: doc.openTypeMenu(selectionBar.anchor.blockId, typeTool)
             }
             SelectionDivider {
                 visible: typeTool.visible
@@ -927,7 +1011,7 @@ Item {
                     if (active)
                         selectionBar.toggle(format);
                     else
-                        linkPopup.open();
+                        selectionBar.startLink();
                 }
             }
             SelectionDivider {
@@ -941,6 +1025,52 @@ Item {
                 onClicked: doc.requestNote()
             }
         }
+        RowLayout {
+            id: linkRow
+            anchors.centerIn: parent
+            visible: selectionBar.linking
+            spacing: 4
+            DesktopGlyph {
+                Layout.leftMargin: 8
+                symbol: "link"
+                size: 20
+                color: doc.theme.surfaceVariantForeground
+            }
+            QuietField {
+                id: linkField
+                objectName: "selectionLinkUrl"
+                Layout.preferredWidth: 280
+                Layout.preferredHeight: 40
+                placeholderText: qsTr("Paste a link")
+                Accessible.name: qsTr("Link address")
+                onAccepted: selectionBar.endLink(text)
+                Keys.onEscapePressed: selectionBar.endLink("")
+            }
+            EditorTool {
+                symbol: "check"
+                hint: qsTr("Add link")
+                enabled: !!linkField.text.trim()
+                onClicked: selectionBar.endLink(linkField.text)
+            }
+            EditorTool {
+                symbol: "close"
+                hint: qsTr("Cancel")
+                onClicked: selectionBar.endLink("")
+            }
+        }
+    }
+    // A one-line field for small surfaces: no outline and no floating label.
+    component QuietField: SK.TextField {
+        SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
+        background: Item {}
+        font: doc.theme.bodyMedium
+        color: doc.theme.surfaceForeground
+        placeholderTextColor: doc.theme.surfaceVariantForeground
+        leftPadding: 4
+        rightPadding: 4
+        topPadding: 0
+        bottomPadding: 0
+        verticalAlignment: TextInput.AlignVCenter
     }
     component SelectionDivider: Rectangle {
         Layout.preferredWidth: 1
@@ -966,31 +1096,6 @@ Item {
             radius: 8
             visible: formatTool.active
             color: doc.theme.secondaryContainer
-        }
-    }
-    SK.Popup {
-        id: linkPopup
-        parent: doc
-        x: Math.max(8, Math.min(selectionBar.x, doc.width - width - 12))
-        y: selectionBar.y
-        width: Math.min(320, doc.width - 16)
-        padding: 8
-        focus: true
-        closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
-        onOpened: {
-            linkField.clear();
-            linkField.forceActiveFocus();
-        }
-        contentItem: SK.TextField {
-            id: linkField
-            objectName: "selectionLinkUrl"
-            placeholderText: qsTr("Paste a link, then press Enter")
-            Accessible.name: qsTr("Link address")
-            onAccepted: {
-                if (text.trim())
-                    page.formatRequested("link", text);
-                linkPopup.close();
-            }
         }
     }
     AnnotationPopup {

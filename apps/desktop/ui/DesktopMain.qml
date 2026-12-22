@@ -30,6 +30,10 @@ SK.ApplicationWindow {
     property color seedColor: brandSeed
     property int colorScheme: MaterialColorScheme.TonalSpot
     readonly property Material3Style materialStyle: Material3Style {
+        // The page is surfaceContainer too, so a popup needs another surface to stand out.
+        popup.background.color: tokens.dark ? tokens.surfaceContainerHighest : tokens.surfaceContainerLowest
+        popup.background.border.width: 1
+        popup.background.border.color: tokens.outlineVariant
         themeName: window.darkTheme ? "Dark" : "Light"
         lightTokens: Material3Theme {
             dynamicColors: true
