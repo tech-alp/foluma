@@ -145,7 +145,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
     }
     SK.Button {
-        SK.StyleVariation.variations: ["buttonSmall", "outlined"]
+        SK.StyleVariation.variations: ["buttonSmall", "outline"]
         visible: !!message.modelData.id
         text: message.proposal.changes ? qsTr("Review %1 changes").arg(message.proposal.changes.length) : message.controller.review.agentEndpoint ? qsTr("View suggestion") : qsTr("View local demo suggestion")
         objectName: "viewConversationSuggestion_" + message.index
