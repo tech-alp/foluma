@@ -179,7 +179,8 @@ QString MarkdownRenderer::html() const
                                           .arg(paragraphLineHeight_)
                                     : QStringLiteral("p { margin-top:0px; margin-bottom:12px; line-height:130%; }");
     return QStringLiteral("<style>%4 code { "
-                          "background-color:%1; } pre { white-space:pre-wrap; margin-top:0px; margin-bottom:0px; } "
+                          "background-color:%1; } pre code { background-color:transparent; } pre { "
+                          "white-space:pre-wrap; margin-top:0px; margin-bottom:0px; } "
                           "code,pre { font-family:'%2'; } a { color:%3; text-decoration:underline; }</style>")
                .arg(codeBackground_.name(), family, linkColor_.name(), paragraphStyle) +
            body;

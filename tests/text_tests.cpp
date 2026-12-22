@@ -242,7 +242,9 @@ private slots:
         QVERIFY(at(document, "Bold").fontWeight() >= QFont::Bold);
         QVERIFY(at(document, "soft").fontItalic());
         QCOMPARE(at(document, "a < b").background().color(), QColor("#203040"));
-        QCOMPARE(at(document, "<img src=x>").background().color(), QColor("#203040"));
+        // Only code inside a sentence is marked; a code block stands on its own.
+        const auto fence = at(document, "<img src=x>").background();
+        QVERIFY(fence.style() == Qt::NoBrush || fence.color().alpha() == 0);
         QVERIFY(document.find("first").block().textList());
         QVERIFY(renderer.omittedImages());
         for (auto block = document.begin(); block.isValid(); block = block.next()) {
