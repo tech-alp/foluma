@@ -17,8 +17,11 @@ qt_add_qml_module(
     QML_FILES
     MarkdownView.qml
     HighlightedSource.qml)
-target_include_directories(foluma_text_quick PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(foluma_text_quick PUBLIC Qt6::Quick Qt6::Qml foluma_markdown_render PRIVATE libcmark-gfm_static)
+target_include_directories(foluma_text_quick PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${PROJECT_SOURCE_DIR}/libs/markdown/src)
+target_link_libraries(
+    foluma_text_quick
+    PUBLIC Qt6::Quick Qt6::Qml foluma_markdown_render
+    PRIVATE libcmark-gfm-extensions_static libcmark-gfm_static)
 
 if(FEATURE_SYNTAX_HIGHLIGHTING)
     target_link_libraries(foluma_text_quick PRIVATE KF6::SyntaxHighlighting)

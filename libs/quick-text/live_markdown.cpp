@@ -6,7 +6,7 @@
 #include <QTextDocument>
 #include <algorithm>
 #include <cctype>
-#include <cmark-gfm.h>
+#include <markdown_ast.hpp>
 #include <memory>
 
 namespace foluma::quick
@@ -32,7 +32,7 @@ bool isHardBreak(const QString &text, qsizetype lineEnd)
 using Ast = std::unique_ptr<cmark_node, decltype(&cmark_node_free)>;
 Ast parseSource(const QByteArray &source)
 {
-    return {cmark_parse_document(source.constData(), source.size(), CMARK_OPT_DEFAULT), cmark_node_free};
+    return parseMarkdownAst({source.constData(), std::size_t(source.size())});
 }
 bool isOneParagraph(const Ast &root)
 {
@@ -330,6 +330,7 @@ void LiveMarkdown::parse()
     const auto inlines = [&](const auto &self, cmark_node *parent) -> void {
         for (auto node = cmark_node_first_child(parent); node; node = cmark_node_next(node)) {
             const auto type = cmark_node_get_type(node);
+            const bool struck = std::string_view(cmark_node_get_type_string(node)) == "strikethrough";
             bool shown = false;
             if (type == CMARK_NODE_TEXT) {
                 shown = text(node);
@@ -337,10 +338,14 @@ void LiveMarkdown::parse()
             else if (type == CMARK_NODE_CODE) {
                 shown = code(node);
             }
-            else if (type == CMARK_NODE_STRONG || type == CMARK_NODE_EMPH || type == CMARK_NODE_LINK) {
+            else if (type == CMARK_NODE_STRONG || type == CMARK_NODE_EMPH || type == CMARK_NODE_LINK || struck) {
                 const int start = startOf(node), end = endOf(node);
                 if (valid(start, end)) {
-                    open(start, end, type == CMARK_NODE_STRONG ? Bold : type == CMARK_NODE_EMPH ? Italic : Link);
+                    open(start, end,
+                         struck                      ? Struck
+                         : type == CMARK_NODE_STRONG ? Bold
+                         : type == CMARK_NODE_EMPH   ? Italic
+                                                     : Link);
                     shown = true;
                     self(self, node);
                 }
@@ -555,7 +560,7 @@ void LiveMarkdown::highlightBlock(const QString &line)
             format.setForeground(linkColor_);
             format.setFontUnderline(true);
         }
-        if (struck_) {
+        if (struck_ || (style & Struck)) {
             format.setFontStrikeOut(true);
         }
         if (line[i] == softBreak && kind_ == "paragraph") {

@@ -168,6 +168,9 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool pre
         if (type == "table") {
             pair("<table>", "</table>");
         }
+        else if (type == "strikethrough") {
+            pair("<s>", "</s>");
+        }
         else if (type == "table_header" || type == "table_row") {
             pair("<tr>", "</tr>");
         }

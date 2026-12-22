@@ -88,6 +88,7 @@ private slots:
         row("code", "paragraph", "``x ` y`` `` `z` `` `**q**`", "x ` y `z` **q**");
         row("escape", "paragraph", "\\*e\\* **\\_b**", "*e* _b");
         row("autolink", "paragraph", "<http://a.b> z", "http://a.b z");
+        row("struck", "paragraph", "a ~~eski **karar**~~ ~5 dk ~10 ~~x", "a eski karar ~5 dk ~10 ~~x");
         row("typing", "paragraph", "**a** ", "a ");
         row("unclosed", "paragraph", "**a", "**a");
         row("heading", "heading", "1. Setup `x`", "1. Setup x");

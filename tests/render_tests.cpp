@@ -15,6 +15,12 @@ TEST_CASE("Markdown projection preserves readable structure and code literals")
     CHECK(result.html.find("<blockquote>") != std::string::npos);
     CHECK(result.html.find("<pre><code>if (a &lt; b) { run(); }\n</code></pre>") != std::string::npos);
 }
+TEST_CASE("Double tildes strike text and single tildes stay")
+{
+    const auto html = renderMarkdown("~~old **plan**~~ ~5 min ~10 min\n").html;
+    CHECK(html.find("<s>old <strong>plan</strong></s> ~5 min ~10 min") != std::string::npos);
+    CHECK(renderMarkdown("~one~\n").html.find("~one~") != std::string::npos);
+}
 TEST_CASE("Card Markdown preserves typed line spacing without changing standard Markdown")
 {
     const auto source = "First\nSecond\n\nThird\n\n\n**Fourth**\n";

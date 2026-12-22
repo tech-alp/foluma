@@ -23,6 +23,7 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextLayout>
 #include <QtTest>
 #include <cmath>
 #include <markdown_renderer.hpp>
@@ -450,6 +451,27 @@ private slots:
         ui.typeText(" more");
         QTest::keyClick(ui.window, Qt::Key_Escape);
         QTRY_COMPARE(model->source(), "# Plan\n\nFirst **line\nsecond** line\nthird line more\n\nEnd\n");
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void strikethroughButtonStrikesTheSelection()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Plan\n\nBir eski karar\n", {1240, 800}));
+        auto *text = ui.editor("Bir");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 2));
+        QTRY_VERIFY(text->hasActiveFocus());
+        QMetaObject::invokeMethod(text, "select", Q_ARG(int, 4), Q_ARG(int, 8));
+        QTRY_VERIFY(ui.item("toolbarStrikethrough")->isEnabled());
+        QVERIFY(ui.click("toolbarStrikethrough"));
+        QTRY_COMPARE(text->property("text").toString(), "Bir ~~eski~~ karar");
+        const auto line = text->property("textDocument").value<QQuickTextDocument *>()->textDocument()->firstBlock();
+        const auto formats = line.layout()->formats();
+        QVERIFY(std::any_of(formats.begin(), formats.end(), [](const QTextLayout::FormatRange &range) {
+            return range.start <= 6 && range.start + range.length > 6 && range.format.fontStrikeOut();
+        }));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(ui.host.model()->source(), "# Plan\n\nBir ~~eski~~ karar\n");
+        QVERIFY(!ui.shown("blockRich_b2"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void composedInputWorksInFormattedText()

@@ -13,10 +13,14 @@ inline std::unique_ptr<cmark_node, decltype(&cmark_node_free)> parseMarkdownAst(
         cmark_gfm_core_extensions_ensure_registered();
         return cmark_find_syntax_extension("table");
     }();
-    std::unique_ptr<cmark_parser, decltype(&cmark_parser_free)> parser(cmark_parser_new(CMARK_OPT_VALIDATE_UTF8),
-                                                                       cmark_parser_free);
+    // Only "~~" strikes text; a single tilde stays readable, as in "~5 min".
+    std::unique_ptr<cmark_parser, decltype(&cmark_parser_free)> parser(
+        cmark_parser_new(CMARK_OPT_VALIDATE_UTF8 | CMARK_OPT_STRIKETHROUGH_DOUBLE_TILDE), cmark_parser_free);
     if (table) {
         cmark_parser_attach_syntax_extension(parser.get(), table);
+    }
+    if (auto extension = cmark_find_syntax_extension("strikethrough")) {
+        cmark_parser_attach_syntax_extension(parser.get(), extension);
     }
     if (taskLists) {
         if (auto extension = cmark_find_syntax_extension("tasklist")) {

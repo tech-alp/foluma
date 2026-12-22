@@ -238,6 +238,7 @@ Item {
                 onClicked: page.formatRequested("*")
             }
             EditorTool {
+                objectName: "toolbarStrikethrough"
                 symbol: "strikethrough_s"
                 hint: qsTr("Strikethrough")
                 enabled: editorToolbar.hasSelection

@@ -70,7 +70,8 @@ private:
         Italic = 2,
         Code = 4,
         Link = 8,
-        Hidden = 16,
+        Struck = 16,
+        Hidden = 32,
     };
     // Markup that is shown together: an inline part with its delimiters, or a list marker.
     struct Part
