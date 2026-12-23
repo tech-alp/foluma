@@ -39,6 +39,7 @@ ItemDelegate {
                 objectName: root.dragReplica ? "" : root.objectName.replace("kanban-title-", "kanban-description-")
                 Layout.fillWidth: true
                 visible: root.detailHtml.length > 0
+                font.weight: Font.Normal
                 opacity: root.hideTitle ? 0 : 1
                 text: root.detailHtml
                 textFormat: Text.RichText
