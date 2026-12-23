@@ -1041,6 +1041,8 @@ Item {
                 sourceComponent: SK.ComboBox {
                     objectName: "selectionType"
                     SK.StyleVariation.variations: ["comboBoxExtraSmall"]
+                    // Set here because StyleKit gives a control created later the wrong font until the theme changes.
+                    font: doc.theme.labelLarge
                     model: doc.textTypes
                     textRole: "label"
                     currentIndex: doc.textTypes.findIndex(type => type.label === selectionBar.typeName)

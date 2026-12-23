@@ -572,6 +572,7 @@ private slots:
         QTRY_VERIFY(ui.shown("selectionType"));
         auto *type = ui.item("selectionType");
         QCOMPARE(type->property("displayText").toString(), "Body text");
+        QCOMPARE(type->property("font").value<QFont>().pixelSize(), 14);
         QVERIFY(ui.click("selectionType"));
         QTRY_VERIFY(type->property("popup").value<QObject *>()->property("opened").toBool());
         QTest::keyClick(ui.window, Qt::Key_Down);
