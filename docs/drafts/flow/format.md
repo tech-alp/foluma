@@ -1,17 +1,18 @@
 # Akış haritası biçimi (taslak)
 
-Durum: biçim 2026-12-23 tarihinde onaylandı, kod sürüyor. Örnek: [note-flow.md](note-flow.md).
+Durum: biçim 2026-12-23 tarihinde onaylandı, ayrıştırıcı ve `foluma check` hazır, harita görünümü yok.
+Örnek: [note-flow.md](../../../tests/fixtures/note-flow.md).
 
 ## Kurallar
 
 1. Belgede ` ```foluma ` ile açılan tek blok vardır ve `type` değeri `foluma.flow` olur.
    Zorunlu alanlar: `schemaVersion` (1), `documentId`, `blockId`, `type`, `title`, `steps`.
 2. Her adımda `id`, `by` (adımı yapan) ve `gives` (çıktının kısa adı) bulunur.
-   `next` isteğe bağlıdır: `to` bir adım kimliğidir, `label` okun üstündeki yazıdır. Geri dönen ok serbesttir.
-3. Her adımın Markdown'da tam bir bölümü vardır: `##` başlık, hemen altında `<!-- foluma-step:ID -->`.
+   `next` isteğe bağlıdır: `to` bir adım kimliğidir, `label` okun üstündeki yazıdır. Geri dönen ok serbesttir. Bir adımdan aynı adıma tek ok gider.
+3. Her adımın Markdown'da tam bir bölümü vardır: `#` ya da `##` başlık, hemen altında `<!-- foluma-step:ID -->`.
    Adımın adı yalnız başlıkta, açıklaması yalnız bölüm metninde durur. Adım numarası bölüm sırasından gelir.
 4. Elle dizilen konum aynı yorum satırındadır: `<!-- foluma-step:send x=276 y=36 -->`.
-   Konumu olmayan adımı Foluma dizer. `Tidy up` konumları siler.
+   `x` ve `y` tam sayıdır ve birlikte yazılır. Konumu olmayan adımı Foluma dizer. `Tidy up` konumları siler.
 5. Örnek veri normal kod bloğudur. Dilden sonraki `out` çıktıyı, `in` girdiyi gösterir.
    Adımda en çok bir `in` ve bir `out` olur. İşaretsiz kod bloğu açıklamanın parçasıdır.
 6. `in` yoksa girdi, bu adıma ok veren önceki adımların `out` verisidir. Aynı veri iki kez yazılmaz.

@@ -66,7 +66,11 @@ struct Lines
         return static_cast<int>(std::ranges::upper_bound(offsets, position) - offsets.begin());
     }
 };
-const std::regex taskMarker(R"(^[ \t]*<!-- foluma-task:([A-Za-z0-9_-]{1,64}) -->[ \t]*$)");
+std::regex markerPattern(const SectionMarker &marker)
+{
+    return std::regex("^[ \\t]*<!-- foluma-" + marker.name + ":([A-Za-z0-9_-]{1,64})" +
+                      (marker.position ? "(?: x=(-?[0-9]{1,5}) y=(-?[0-9]{1,5}))?" : "") + " -->[ \\t]*$");
+}
 // Layout of the image on the line above, e.g. <!-- foluma-image: width=320 align=right -->.
 const std::regex
     imageMarker(R"(^[ \t]*<!-- foluma-image:(?: (?:width=[0-9]{1,4}|align=(?:left|center|right)))+ -->[ \t]*$)");
@@ -91,6 +95,7 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
 {
     std::vector<Block> blocks;
     const auto views = plugin ? plugin->viewBlocks() : std::vector<ViewBlockSpec>{};
+    const auto marker = markerPattern(plugin ? plugin->sectionMarker() : SectionMarker{});
     static const std::regex viewOpen(
         R"rx(^ {0,3}\{\{([a-z][a-z0-9-]{0,63}) source="([A-Za-z0-9_-]{1,64})"\}\}[ \t]*$)rx");
     static const std::regex viewClose(R"(^ {0,3}\{\{/([a-z][a-z0-9-]{0,63})\}\}[ \t]*$)");
@@ -132,7 +137,7 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
         if (node == metadata) {
             continue;
         }
-        if (type == CMARK_NODE_HTML_BLOCK && first == last && std::regex_match(lines.line(first), taskMarker)) {
+        if (type == CMARK_NODE_HTML_BLOCK && first == last && std::regex_match(lines.line(first), marker)) {
             if (!blocks.empty() && blocks.back().type == "task") {
                 blocks.back().tail = lines.lineEnd(last);
             }
@@ -266,6 +271,20 @@ bool validUtf8(const std::string &s)
     }
     return true;
 }
+std::vector<MarkdownCode> fencedCode(std::string_view source)
+{
+    std::vector<MarkdownCode> result;
+    const auto root = parseMarkdownAst(source);
+    for (auto node = root ? cmark_node_first_child(root.get()) : nullptr; node; node = cmark_node_next(node)) {
+        int length = 0, offset = 0;
+        char character = 0;
+        if (cmark_node_get_type(node) == CMARK_NODE_CODE_BLOCK &&
+            cmark_node_get_fenced(node, &length, &offset, &character)) {
+            result.push_back({cmark_node_get_literal(node), cmark_node_get_fence_info(node)});
+        }
+    }
+    return result;
+}
 void Registry::add(std::shared_ptr<const Plugin> p)
 {
     if (!p || p->apiVersion() != 1) {
@@ -388,7 +407,8 @@ State MarkdownCodec::parse(std::string source) const
         }
     }
     const std::regex heading(R"(^ {0,3}#{1,2}[ \t]+(.*)$)");
-    const auto &marker = taskMarker;
+    const auto kind = plugin->sectionMarker();
+    const auto marker = markerPattern(kind);
     std::set<std::string> ids;
     for (std::size_t i = 0; i < headings.size(); ++i) {
         auto node = headings[i];
@@ -406,14 +426,14 @@ State MarkdownCodec::parse(std::string source) const
         auto raw = owned.line(line + 1);
         std::smatch marked;
         if (!std::regex_match(raw, marked, marker)) {
-            if (raw.find("foluma-task:") != std::string::npos) {
-                fail("Malformed task marker");
+            if (raw.find("foluma-" + kind.name + ":") != std::string::npos) {
+                fail("Malformed " + kind.name + " marker");
             }
             continue;
         }
         const auto id = marked[1].str();
         if (!ids.insert(id).second) {
-            fail("Duplicate task section: " + id);
+            fail("Duplicate " + kind.name + " section: " + id);
         }
         auto begin =
             static_cast<std::size_t>(line + 2) > owned.offsets.size() ? input.source.size() : owned.offset(line + 2);
@@ -421,11 +441,15 @@ State MarkdownCodec::parse(std::string source) const
             i + 1 < headings.size() ? owned.offset(cmark_node_get_start_line(headings[i + 1])) : input.source.size();
         auto metadataStart = owned.offset(first);
         if (metadataStart >= begin && metadataStart < end) {
-            fail("Foluma metadata cannot be inside a task description");
+            fail("Foluma metadata cannot be inside a " + kind.name + " description");
         }
         auto headingText = std::regex_replace(title[1].str(), std::regex(R"([ \t]+#+[ \t]*$)"), "");
+        std::optional<SectionPosition> position;
+        if (kind.position && marked[2].matched) {
+            position = {std::stoi(marked[2]), std::stoi(marked[3])};
+        }
         input.sections.push_back(
-            {id, headingText, input.source.substr(begin, end - begin), begin, end, owned.offset(line)});
+            {id, headingText, input.source.substr(begin, end - begin), begin, end, owned.offset(line), position});
     }
     auto state = plugin->decode(input);
     state.blocks = splitBlocks(root.get(), owned, input.sections, metadata, plugin.get(), &state);

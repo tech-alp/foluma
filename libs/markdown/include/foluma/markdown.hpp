@@ -1,16 +1,30 @@
 #pragma once
 
 #include <foluma/document.hpp>
+#include <foluma/render.hpp>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string_view>
 
 namespace foluma
 {
+struct SectionPosition
+{
+    int x = 0, y = 0;
+};
 struct Section
 {
     std::string id, title, description;
     std::size_t begin, end, headingBegin;
+    std::optional<SectionPosition> position;
+};
+// The comment below a heading that gives the section to a plugin: <!-- foluma-NAME:ID -->.
+struct SectionMarker
+{
+    std::string name = "task";
+    // Also allows <!-- foluma-NAME:ID x=1 y=2 -->.
+    bool position = false;
 };
 struct Input
 {
@@ -44,6 +58,7 @@ public:
     virtual ~Plugin() = default;
     virtual std::string type() const = 0;
     virtual unsigned apiVersion() const { return 1; }
+    virtual SectionMarker sectionMarker() const { return {}; }
     virtual std::vector<ViewBlockSpec> viewBlocks() const { return {}; }
     virtual bool acceptsViewSource(std::string_view, const State &, bool) const { return false; }
     virtual State decode(const Input &) const = 0;
@@ -74,4 +89,6 @@ private:
     Registry registry_;
 };
 bool validUtf8(const std::string &);
+// The top-level fenced code blocks of a text; `language` is the whole info string.
+std::vector<MarkdownCode> fencedCode(std::string_view);
 } // namespace foluma

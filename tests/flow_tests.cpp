@@ -1,0 +1,107 @@
+#include "test_helpers.hpp"
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <foluma/flow.hpp>
+#include <foluma/session.hpp>
+
+using namespace foluma;
+namespace
+{
+std::shared_ptr<const Codec> flowCodec()
+{
+    Registry registry;
+    registry.add(std::make_shared<FlowPlugin>());
+    return std::make_shared<MarkdownCodec>(std::move(registry));
+}
+std::string noteFlow()
+{
+    std::ifstream file(std::string(FOLUMA_FIXTURES) + "/note-flow.md", std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+} // namespace
+TEST_CASE("a flow reads its steps, links, samples and positions from Markdown")
+{
+    const auto state = flowCodec()->parse(noteFlow());
+    const auto &steps = flow(state).steps;
+    CHECK(state.source == noteFlow());
+    REQUIRE(steps.size() == 6);
+    CHECK(steps[0].title == "Notu yaz");
+    CHECK(steps[0].by == "You");
+    CHECK(steps[0].gives == "note");
+    REQUIRE((steps[0].in && steps[0].out));
+    CHECK(steps[0].in->language == "text");
+    CHECK(steps[0].in->text == "Kararlar aşağıda, açık işler panoda.\n");
+    CHECK(steps[0].out->language == "json");
+    CHECK_FALSE(steps[1].in);
+    REQUIRE(steps[1].position);
+    CHECK((steps[1].position->x == 276 && steps[1].position->y == 36));
+    REQUIRE(steps[4].next.size() == 2);
+    CHECK((steps[4].next[1].to == "write" && steps[4].next[1].label == "rejected"));
+    CHECK(steps[5].next.empty());
+    CHECK(std::ranges::count(state.blocks, "flow", &Block::type) == 1);
+}
+TEST_CASE("section order numbers the steps and a position is optional")
+{
+    const auto source = replaced(replaced(noteFlow(), "{ \"id\": \"write\"", "{ \"id\": \"swap\""),
+                                 "{ \"id\": \"send\"", "{ \"id\": \"write\"");
+    const auto state = flowCodec()->parse(replaced(replaced(source, "{ \"id\": \"swap\"", "{ \"id\": \"send\""),
+                                                   "foluma-step:send x=276 y=36", "foluma-step:send"));
+    CHECK(flow(state).steps[0].id == "write");
+    CHECK(flow(state).steps[1].id == "send");
+    CHECK_FALSE(flow(state).steps[1].position);
+}
+TEST_CASE("a code block without a mark is part of the step text")
+{
+    const auto source =
+        replaced(noteFlow(), "```text in\n", "```text\nplain\n```\n\n```in\nplain\n```\n\n~~~text  in\n");
+    const auto step = flow(flowCodec()->parse(replaced(source, "panoda.\n```", "panoda.\n~~~"))).steps[0];
+    REQUIRE(step.in);
+    CHECK(step.in->language == "text");
+    CHECK(step.in->text == "Kararlar aşağıda, açık işler panoda.\n");
+}
+TEST_CASE("an invalid flow is refused")
+{
+    for (const auto &[a, b] : std::vector<std::pair<std::string, std::string>>{
+             {"\"schemaVersion\": 1", "\"schemaVersion\": 2"},
+             {"\"by\": \"You\"", "\"by\": \"\""},
+             {"\"gives\": \"note\"", "\"extra\": 1"},
+             {"{ \"to\": \"draft\" }", "{ \"to\": \"missing\" }"},
+             {"{ \"to\": \"draft\" }", "{ \"to\": \"draft\" }, { \"to\": \"draft\", \"label\": \"again\" }"},
+             {"{ \"id\": \"send\"", "{ \"id\": \"write\""},
+             {"<!-- foluma-step:send x=276 y=36 -->", ""},
+             {"foluma-step:send x=276 y=36", "foluma-step:other"},
+             {"foluma-step:send x=276 y=36", "foluma-step:write"},
+             {"foluma-step:send x=276 y=36", "foluma-step:send x=276"},
+             {"foluma-step:send x=276 y=36", "foluma-step:send x=1.5 y=36"},
+             {"```text in", "```text out"}}) {
+        INFO(a << " -> " << b);
+        CHECK_THROWS(flowCodec()->parse(replaced(noteFlow(), a, b)));
+    }
+}
+TEST_CASE("text edits keep a flow valid and one undo restores them")
+{
+    Session session(flowCodec(), noteFlow());
+    REQUIRE(session.editable());
+    const auto id = [&](const std::string &text) {
+        const auto &state = session.state();
+        return std::ranges::find_if(
+                   state.blocks,
+                   [&](const Block &block) {
+                       return state.source.substr(block.begin, block.end - block.begin).starts_with(text);
+                   })
+            ->id;
+    };
+    REQUIRE(session.execute({{"note-flow", id("## Notu ajana ver"), "block.text", std::string("## Gönder")}}, 0));
+    CHECK(flow(session.state()).steps[1].title == "Gönder");
+    CHECK(flow(session.state()).steps[1].position);
+    // Neither a second sample nor the loss of a step heading may break the flow.
+    CHECK_FALSE(
+        session.execute({{"note-flow", id("```text in"), "block.text", std::string("```text out\nx\n```")}}, 1));
+    CHECK_FALSE(session.execute({{"note-flow", id("## Gönder"), "block.remove", std::string()}}, 1));
+    REQUIRE(session.undo(1));
+    CHECK(session.state().source == noteFlow());
+}
+TEST_CASE("plan task markers do not take a position")
+{
+    CHECK_THROWS(planCodec()->parse(replaced(fixture(), "foluma-task:a", "foluma-task:a x=1 y=2")));
+}

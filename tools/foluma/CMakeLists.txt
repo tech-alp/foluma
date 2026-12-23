@@ -1,6 +1,6 @@
 add_executable(foluma_cli main.cpp check.cpp skills.cpp commands.hpp)
 set_target_properties(foluma_cli PROPERTIES OUTPUT_NAME foluma)
-target_link_libraries(foluma_cli PRIVATE foluma_agent_bridge foluma_plan)
+target_link_libraries(foluma_cli PRIVATE foluma_agent_bridge foluma_plan foluma_flow)
 
 # The build tree links to source skills, so development edits do not need a reinstall.
 cmake_path(SET foluma_skills_source NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../../skills")

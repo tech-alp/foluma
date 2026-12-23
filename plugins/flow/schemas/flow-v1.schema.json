@@ -1,0 +1,44 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "documentId", "blockId", "type", "title", "steps"],
+  "definitions": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "label": { "type": "string", "minLength": 1, "maxLength": 64 }
+  },
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "documentId": { "$ref": "#/definitions/id" },
+    "blockId": { "$ref": "#/definitions/id" },
+    "type": { "const": "foluma.flow" },
+    "title": { "type": "string", "minLength": 1 },
+    "steps": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "by", "gives"],
+        "properties": {
+          "id": { "$ref": "#/definitions/id" },
+          "by": { "$ref": "#/definitions/label" },
+          "gives": { "$ref": "#/definitions/label" },
+          "next": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["to"],
+              "properties": {
+                "to": { "$ref": "#/definitions/id" },
+                "label": { "$ref": "#/definitions/label" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

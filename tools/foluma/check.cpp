@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <algorithm>
 #include <cstdio>
+#include <foluma/flow.hpp>
 #include <foluma/plan.hpp>
 
 namespace foluma::cli
@@ -30,24 +31,33 @@ QJsonObject checkFile(const QString &path)
     }
     const auto source = file.readAll().toStdString();
     QJsonArray errors;
-    int tasks = 0, views = 0;
+    // What the document counts: "tasks" for a plan, "steps" for a flow.
+    QString items = "tasks";
+    int count = 0, views = 0;
     try {
-        const auto state = planCodec()->parse(source);
+        auto plugins = builtInPlugins();
+        plugins.add(std::make_shared<FlowPlugin>());
+        const auto state = MarkdownCodec(plugins).parse(source);
         if (!state.model && state.type != "markdown") {
             throw std::runtime_error("Unsupported block type: " + state.type);
         }
-        const auto &model = plan(state);
-        const auto viewBlocks = PlanPlugin{}.viewBlocks();
-        tasks = int(model.tasks.size());
-        if (state.type != "foluma.plan" || model.metadata.empty()) {
-            errors.append(problem(0, "No ```foluma plan block"));
+        if (!state.model) {
+            throw std::runtime_error("No ```foluma plan or flow block");
+        }
+        const auto viewBlocks = plugins.get(state.type)->viewBlocks();
+        if (state.type == "foluma.flow") {
+            items = "steps";
+            count = int(flow(state).steps.size());
+        }
+        else {
+            count = int(plan(state).tasks.size());
         }
         for (const auto &block : state.blocks) {
             if (block.type == "view-source") {
                 // The editor shows such a block as plain text instead of a view.
                 errors.append(problem(lineOf(source, block.begin),
-                                      "View block is not shown: unknown type, source other than the plan blockId, "
-                                      "inside a task section, or no matching closing line"));
+                                      "View block is not shown: unknown type, source other than the blockId, "
+                                      "inside a task or step section, or no matching closing line"));
             }
             else if (std::ranges::contains(viewBlocks, block.type, &ViewBlockSpec::type)) {
                 ++views;
@@ -57,7 +67,7 @@ QJsonObject checkFile(const QString &path)
     catch (const std::exception &error) {
         errors.append(problem(0, QString::fromUtf8(error.what())));
     }
-    return {{"path", path}, {"ok", errors.isEmpty()}, {"tasks", tasks}, {"views", views}, {"errors", errors}};
+    return {{"path", path}, {"ok", errors.isEmpty()}, {items, count}, {"views", views}, {"errors", errors}};
 }
 } // namespace
 
@@ -73,8 +83,9 @@ int check(const QStringList &files, bool json)
             continue;
         }
         if (result.value("ok").toBool()) {
-            std::printf("%s: ok, %d tasks, %d views\n", qUtf8Printable(path), result.value("tasks").toInt(),
-                        result.value("views").toInt());
+            const QString items = result.contains("steps") ? "steps" : "tasks";
+            std::printf("%s: ok, %d %s, %d views\n", qUtf8Printable(path), result.value(items).toInt(),
+                        qUtf8Printable(items), result.value("views").toInt());
             continue;
         }
         for (const auto &value : result.value("errors").toArray()) {
