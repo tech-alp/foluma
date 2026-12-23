@@ -136,10 +136,16 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool pre
     case CMARK_NODE_CODE:
         result.html += "<code>" + literal(node) + "</code>";
         break;
-    case CMARK_NODE_CODE_BLOCK:
-        result.html += "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr><td><pre><code>" +
-                       literal(node) + "</code></pre></td></tr></table>";
+    case CMARK_NODE_CODE_BLOCK: {
+        auto code = literal(node);
+        // The line end before the closing fence would show as an empty last line.
+        if (code.ends_with('\n')) {
+            code.pop_back();
+        }
+        result.html += "<table width=\"100%\" cellpadding=\"10\" cellspacing=\"0\"><tr><td><pre><code>" + code +
+                       "</code></pre></td></tr></table>";
         break;
+    }
     case CMARK_NODE_HTML_INLINE:
         result.html += literal(node);
         break;

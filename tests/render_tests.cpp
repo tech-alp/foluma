@@ -13,7 +13,7 @@ TEST_CASE("Markdown projection preserves readable structure and code literals")
     CHECK(result.html.find("<ul>") != std::string::npos);
     CHECK(result.html.find("<ol start=\"1\">") != std::string::npos);
     CHECK(result.html.find("<blockquote>") != std::string::npos);
-    CHECK(result.html.find("<pre><code>if (a &lt; b) { run(); }\n</code></pre>") != std::string::npos);
+    CHECK(result.html.find("<pre><code>if (a &lt; b) { run(); }</code></pre>") != std::string::npos);
 }
 TEST_CASE("Double tildes strike text and single tildes stay")
 {
