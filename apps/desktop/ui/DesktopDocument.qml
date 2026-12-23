@@ -356,16 +356,12 @@ Item {
             hint: qsTr("Document actions")
             onClicked: docMenu.popup(docMenuButton, width - docMenu.implicitWidth, height)
         }
-        SK.Button {
+        EditorTool {
             id: chatToggle
             objectName: "toggleConversation"
-            icon.name: "material:chat"
-            display: SK.Button.IconOnly
-            SK.StyleVariation.variations: ["square", "iconExtraSmall", doc.conversationOpen ? "iconTonal" : "iconStandard"]
-            contentItem: Material3ButtonContent {
-                control: chatToggle
-            }
-            Accessible.name: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
+            symbol: "chat"
+            active: doc.conversationOpen
+            hint: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
             onClicked: doc.toggleConversation()
         }
     }
@@ -1060,24 +1056,28 @@ Item {
                 format: "**"
                 symbol: "format_bold"
                 hint: qsTr("Bold")
+                shortcut: "Ctrl+B"
             }
             FormatTool {
                 objectName: "selectionItalic"
                 format: "*"
                 symbol: "format_italic"
                 hint: qsTr("Italic")
+                shortcut: "Ctrl+I"
             }
             FormatTool {
                 objectName: "selectionStrikethrough"
                 format: "~~"
                 symbol: "strikethrough_s"
                 hint: qsTr("Strikethrough")
+                shortcut: "Ctrl+Shift+X"
             }
             FormatTool {
                 objectName: "selectionCode"
                 format: "`"
                 symbol: "code"
                 hint: qsTr("Inline code")
+                shortcut: "Ctrl+E"
             }
             FormatTool {
                 id: linkTool
@@ -1102,6 +1102,7 @@ Item {
                 SK.StyleVariation.variations: ["square", "buttonSmall", "ghost"]
                 symbol: "add_comment"
                 text: qsTr("Add note")
+                shortcut: "Ctrl+Alt+M"
                 onClicked: doc.requestNote()
             }
         }
@@ -1168,6 +1169,11 @@ Item {
         Accessible.checked: active
         onClicked: if (format !== "link")
             selectionBar.toggle(format)
+        Shortcut {
+            sequence: formatTool.shortcut
+            enabled: !!formatTool.shortcut && selectionBar.visible && selectionBar.formats && !selectionBar.linking
+            onActivated: selectionBar.toggle(formatTool.format)
+        }
     }
     AnnotationPopup {
         id: annotation
@@ -1193,6 +1199,7 @@ Item {
         canUndo: (doc.controller.model.canUndo || page.hasOpenTyping) && !doc.controller.model.hasDrafts
         canRedo: doc.controller.model.canRedo && !doc.controller.model.hasDrafts
         blockEntries: doc.blockEntries
+        headingKeys: doc.typeKeyName(0) + "-" + (doc.typeKeys - 1)
         onEditRequested: doc.editing = true
         onDoneRequested: {
             if (!page.commitActiveEdit())

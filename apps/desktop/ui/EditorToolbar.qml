@@ -15,6 +15,8 @@ Item {
     property bool canRedo: false
     // Blocks that typing cannot make: { label, symbol, … }. The chosen entry comes back in insertRequested.
     property var blockEntries: []
+    // Names the keys of the block types, for example "⌘0-3".
+    property string headingKeys
     readonly property bool menuOpen: blockMenu.visible
 
     signal editRequested
@@ -54,6 +56,7 @@ Item {
                 Layout.leftMargin: 8
                 symbol: "undo"
                 hint: qsTr("Undo")
+                shortcut: "Ctrl+Z"
                 enabled: root.canUndo
                 onClicked: root.undoRequested()
             }
@@ -61,6 +64,7 @@ Item {
                 objectName: "toolbarRedo"
                 symbol: "redo"
                 hint: qsTr("Redo")
+                shortcut: Qt.platform.os === "windows" ? "Ctrl+Y" : "Ctrl+Shift+Z"
                 enabled: root.canRedo
                 onClicked: root.redoRequested()
             }
@@ -69,6 +73,7 @@ Item {
                 objectName: "toolbarHeading"
                 letter: "H"
                 hint: qsTr("Text and headings")
+                shortcutText: root.headingKeys
                 onClicked: root.headingsRequested(headingTool)
             }
             // The main button lies over this gap; both sides have the same width.
@@ -96,6 +101,7 @@ Item {
                 Layout.rightMargin: 8
                 symbol: "check"
                 hint: qsTr("Done")
+                shortcutText: qsTr("Esc")
                 onClicked: root.doneRequested()
             }
         }

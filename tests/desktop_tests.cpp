@@ -534,6 +534,23 @@ private slots:
         QVERIFY(ui.click("selectionBold"));
         QTRY_COMPARE(text->property("text").toString(), "Bir iki karar");
         QVERIFY(active().isEmpty());
+        // Each format key works like its tool, and does nothing without a selection.
+        struct Format
+        {
+            Qt::Key key;
+            Qt::KeyboardModifiers modifiers;
+            QString mark;
+        };
+        for (const auto &[key, modifiers, mark] :
+             {Format{Qt::Key_B, Qt::ControlModifier, "**"}, Format{Qt::Key_I, Qt::ControlModifier, "*"},
+              Format{Qt::Key_X, Qt::ControlModifier | Qt::ShiftModifier, "~~"},
+              Format{Qt::Key_E, Qt::ControlModifier, "`"}}) {
+            QTest::keyClick(ui.window, key, modifiers);
+            QTRY_COMPARE(active(), QStringList{mark});
+            QCOMPARE(text->property("text").toString(), "Bir " + mark + "iki" + mark + " karar");
+            QTest::keyClick(ui.window, key, modifiers);
+            QTRY_COMPARE(text->property("text").toString(), "Bir iki karar");
+        }
         QVERIFY(ui.click("selectionLink"));
         QTRY_VERIFY(ui.shown("selectionLinkUrl"));
         ui.typeText("https://x.y");

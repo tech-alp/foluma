@@ -2,8 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Style
-import Qavsi.Icons.Material
 
 // Sidebar part of the title band. The window owns dragging; this only places the toggle
 // next to the macOS traffic lights.
@@ -20,17 +18,13 @@ Item {
         Item {
             Layout.preferredWidth: Math.max(header.nativeMacControls ? 96 : 16, header.width - navigationButton.implicitWidth)
         }
-        SK.Button {
+        DesktopTool {
             id: navigationButton
             objectName: "toggleNavigation"
             // The name tells where the content goes; the strip in the icon is on the left, like the sidebar.
-            icon.name: "material:dock_to_right"
-            Accessible.name: qsTr("Toggle sidebar")
-            display: SK.Button.IconOnly
+            symbol: "dock_to_right"
+            hint: qsTr("Toggle sidebar")
             SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-            contentItem: Material3ButtonContent {
-                control: navigationButton
-            }
             onClicked: header.toggleNavigation()
         }
         Item {
