@@ -397,6 +397,39 @@ private slots:
         QTRY_VERIFY(!ui.shown("kanbanToggleProgress"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void narrowKanbanStacksItsColumnsAsGroups()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1080, 960}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("kanbanGroup-done"));
+        const auto bounds = [&](const QString &name) {
+            const auto *item = ui.item(name);
+            return item->mapRectToScene(item->boundingRect());
+        };
+        // One below the other, each as wide as the board, with one button to add.
+        QTRY_VERIFY(bounds("kanbanGroup-doing").top() >= bounds("kanban-list-todo").bottom());
+        QTRY_VERIFY(bounds("kanbanGroup-done").top() >= bounds("kanban-list-doing").bottom());
+        QCOMPARE(bounds("kanbanGroup-todo").width(), bounds("kanbanGroup-done").width());
+        QVERIFY(bounds("kanban-card-layout").width() > 300);
+        QVERIFY(!ui.shown("kanbanAddTask") && !ui.shown("kanbanColumnCount-todo"));
+        QVERIFY(ui.click("kanbanAdd-todo"));
+        QTRY_VERIFY(ui.shown("kanbanNewTaskTitle"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("kanbanNewTaskTitle"));
+        // A card can go from one group to the next.
+        const auto target = bounds("kanbanGroup-doing").center().toPoint();
+        ui.drag(ui.item("kanban-title-layout"), target);
+        QTRY_VERIFY(ui.shown("drop-placeholder-doing"));
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, target);
+        QTRY_COMPARE(ui.host.model()->task("layout").value("status").toString(), QStringLiteral("doing"));
+        // More room brings the columns back.
+        ui.window->setWidth(1600);
+        QTRY_VERIFY(!ui.shown("kanbanGroup-done") && ui.shown("kanbanColumnCount-done"));
+        QTRY_COMPARE(bounds("kanbanColumnTitle-todo").top(), bounds("kanbanColumnTitle-done").top());
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void tallKanbanCardDoesNotOverlapFollowingCard()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
@@ -410,7 +443,7 @@ private slots:
                        "A long description which wraps across several lines in a narrow card.\n\n\n\n"
                        "Second paragraph.\n\n\n\nThird paragraph.\n\nFourth paragraph.\n");
         DesktopUi ui;
-        QVERIFY2(ui.open(source, {1050, 960}), qPrintable(ui.warnings.join("\n")));
+        QVERIFY2(ui.open(source, {1440, 960}), qPrintable(ui.warnings.join("\n")));
         QTRY_VERIFY(ui.shown("kanban-card-theme") && ui.shown("kanban-card-reference"));
         const auto bounds = [&](const QString &name) {
             auto *item = ui.item(name);

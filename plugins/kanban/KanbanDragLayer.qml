@@ -12,6 +12,8 @@ Item {
     property color foreground: textPalette.text
     property color accentColor: textPalette.highlight
     property bool motionEnabled: true
+    // The columns lie below each other, and their cards have no frame.
+    property bool stacked: false
     readonly property alias controller: moveController
     readonly property bool dragging: moveController.active
     readonly property string message: moveController.message
@@ -33,11 +35,11 @@ Item {
     }
     function statusLabel(status: string): string {
         if (status === "todo")
-            return qsTr("Açık");
+            return qsTr("To do");
         if (status === "doing")
-            return qsTr("Yapılıyor");
+            return qsTr("In progress");
         if (status === "done")
-            return qsTr("Tamamlandı");
+            return qsTr("Done");
         return "";
     }
     function announce(text: string): void {
@@ -63,7 +65,7 @@ Item {
         if (token) {
             hoverStatus = columnAt(point);
             forceActiveFocus(Qt.MouseFocusReason);
-            announce(qsTr("%1 taşınıyor. Sütuna bırakın; Esc ile iptal edin.").arg(task.title));
+            announce(qsTr("Moving %1. Drop it on a column, or press Esc to cancel.").arg(task.title));
         } else {
             gestureTaskId = "";
             gestureModel = null;
@@ -96,18 +98,18 @@ Item {
             const slot = columns[status].insertionAt(pointerPosition);
             moveController.finishAt(token, status, slot.beforeId);
         } else {
-            moveController.cancel(token, qsTr("Taşıma iptal edildi."));
+            moveController.cancel(token, qsTr("Move cancelled."));
         }
     }
     function cancel(token: int): void {
-        moveController.cancel(token, qsTr("Taşıma iptal edildi."));
+        moveController.cancel(token, qsTr("Move cancelled."));
     }
     function changeStatus(id: string, status: string): void {
         if (!editable)
             return;
         if (sourceModel.setStatus(id, status, sourceModel.revision)) {
             taskFocusRequested(id, status);
-            announce(qsTr("Görev %1 sütununa taşındı.").arg(statusLabel(status)));
+            announce(qsTr("Task moved to %1.").arg(statusLabel(status)));
         }
     }
     function completeGesture(): void {
@@ -131,7 +133,7 @@ Item {
     }
     onHoverStatusChanged: {
         if (dragging && hoverStatus.length)
-            announce(hoverStatus === controller.fromStatus ? qsTr("Durum değişmez.") : qsTr("Hedef: %1.").arg(statusLabel(hoverStatus)));
+            announce(hoverStatus === controller.fromStatus ? qsTr("The status stays the same.") : qsTr("Target: %1.").arg(statusLabel(hoverStatus)));
     }
     onDraggingChanged: if (!dragging)
         hoverStatus = ""

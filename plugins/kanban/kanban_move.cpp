@@ -26,18 +26,18 @@ void KanbanMove::setSourceModel(PlanListModel *value)
     }
     disconnect(sessionConnection_);
     disconnect(destroyConnection_);
-    reset(active_ || pending_ ? tr("Belge değişti; taşıma iptal edildi.") : QString{});
+    reset(active_ || pending_ ? tr("The document changed; the move was cancelled.") : QString{});
     model_ = value;
     if (value) {
         sessionConnection_ = connect(value, &PlanListModel::sessionChanged, this, [this] {
             if ((active_ || pending_) && (!model_ || !model_->editable() || model_->revision() != revision_)) {
-                reset(tr("Belge değişti; taşıma iptal edildi."));
+                reset(tr("The document changed; the move was cancelled."));
                 emit changed();
             }
         });
         destroyConnection_ = connect(value, &QObject::destroyed, this, [this] {
             model_ = nullptr;
-            reset(tr("Belge kapandı; taşıma iptal edildi."));
+            reset(tr("The document was closed; the move was cancelled."));
             emit changed();
         });
     }
@@ -88,13 +88,13 @@ bool KanbanMove::finishAt(int token, const QString &status, const QString &befor
 bool KanbanMove::finishImpl(int token, const QString &status, const QString &beforeId, bool usePlacement)
 {
     if (!canDrop(token, status)) {
-        cancel(token, tr("Taşıma iptal edildi."));
+        cancel(token, tr("Move cancelled."));
         return false;
     }
     active_ = false;
     if (!usePlacement && status == from_) {
         captured_ = nullptr;
-        message_ = tr("Durum değişmedi.");
+        message_ = tr("The status did not change.");
         emit changed();
         return true;
     }
@@ -104,7 +104,7 @@ bool KanbanMove::finishImpl(int token, const QString &status, const QString &bef
             return;
         }
         if (!captured_ || model_ != captured_ || !model_->editable() || model_->revision() != revision_) {
-            reset(tr("Belge değişti; taşıma iptal edildi."));
+            reset(tr("The document changed; the move was cancelled."));
             emit changed();
             return;
         }
@@ -119,7 +119,7 @@ bool KanbanMove::finishImpl(int token, const QString &status, const QString &bef
         if (!alive || token != token_) {
             return;
         }
-        message_ = applied ? tr("Görev taşındı.") : tr("Taşıma uygulanamadı.");
+        message_ = applied ? tr("Task moved.") : tr("The move was not possible.");
         emit changed();
     });
     emit changed();

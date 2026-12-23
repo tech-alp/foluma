@@ -7,6 +7,12 @@ ItemDelegate {
     readonly property alias titleLabel: titleLabel
     property bool hideTitle: false
     property string detailHtml: ""
+    property font detailFont: Qt.font({
+        family: font.family,
+        pixelSize: font.pixelSize,
+        weight: Font.Normal
+    })
+    property color detailColor: palette.text
     readonly property alias detailLabel: detailLabel
     property bool dragReplica: false
     property string taskStatus: ""
@@ -39,12 +45,12 @@ ItemDelegate {
                 objectName: root.dragReplica ? "" : root.objectName.replace("kanban-title-", "kanban-description-")
                 Layout.fillWidth: true
                 visible: root.detailHtml.length > 0
-                font.weight: Font.Normal
+                font: root.detailFont
                 opacity: root.hideTitle ? 0 : 1
                 text: root.detailHtml
                 textFormat: Text.RichText
                 wrapMode: Text.Wrap
-                color: root.palette.text
+                color: root.detailColor
                 Accessible.ignored: root.hideTitle
             }
         }

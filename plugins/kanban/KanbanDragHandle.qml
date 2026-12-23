@@ -21,8 +21,8 @@ T.Control {
     enabled: dragLayer.sourceModel && dragLayer.sourceModel.editable && !dragLayer.controller.pending
     focusPolicy: Qt.TabFocus
     Accessible.role: Accessible.Button
-    Accessible.name: qsTr("Taşı: %1").arg(title)
-    Accessible.description: qsTr("Başka sütuna sürükleyin. Boşluk veya Enter ile görev durumu alanına geçin.")
+    Accessible.name: qsTr("Move: %1").arg(title)
+    Accessible.description: qsTr("Drag to another column. Space or Enter goes to the task status.")
     Accessible.onPressAction: focusStatus()
     Keys.onSpacePressed: focusStatus()
     Keys.onReturnPressed: focusStatus()

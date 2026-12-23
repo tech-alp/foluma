@@ -14,6 +14,7 @@ RowLayout {
     required property color foreground
     required property real actionSpacing
     spacing: actionSpacing
+    required property bool stacked
     required property bool readOnly
     required property bool canEdit
     required property bool editable
@@ -107,16 +108,15 @@ RowLayout {
         color: root.foreground
         elide: Text.ElideRight
     }
-    SK.Button {
+    KanbanIconButton {
         id: addButton
+        // A group has its own button.
+        visible: !root.stacked
         objectName: "kanbanAddTask"
-        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-        display: SK.Button.IconOnly
-        icon.source: Qt.resolvedUrl("icons/kanban-add.svg")
-        icon.width: 22
-        icon.height: 22
+        symbol: "plus"
+        ink: root.foreground
         enabled: root.editable
-        Accessible.name: qsTr("Görev eklemek için sütun seçin")
+        Accessible.name: qsTr("Add a task")
         ToolTip.text: Accessible.name
         ToolTip.visible: hovered
         onClicked: addMenu.popup(addButton, addButton.width - addMenu.width, addButton.height + root.actionSpacing)
@@ -124,29 +124,26 @@ RowLayout {
             id: addMenu
             width: 216
             ToolbarMenuItem {
-                text: qsTr("Açık sütununa ekle")
+                text: qsTr("Add to To do")
                 onTriggered: root.addRequested("todo")
             }
             ToolbarMenuItem {
-                text: qsTr("Yapılıyor sütununa ekle")
+                text: qsTr("Add to In progress")
                 onTriggered: root.addRequested("doing")
             }
             ToolbarMenuItem {
                 objectName: "kanbanAddMenuDone"
-                text: qsTr("Tamamlandı sütununa ekle")
+                text: qsTr("Add to Done")
                 onTriggered: root.addRequested("done")
             }
         }
     }
-    SK.Button {
+    KanbanIconButton {
         id: settingsButton
         objectName: "kanbanBoardSettings"
-        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-        display: SK.Button.IconOnly
-        icon.source: Qt.resolvedUrl("icons/kanban-settings.svg")
-        icon.width: 22
-        icon.height: 22
-        Accessible.name: qsTr("Pano ayarları")
+        symbol: "sliders-horizontal"
+        ink: root.foreground
+        Accessible.name: qsTr("Board settings")
         ToolTip.text: Accessible.name
         ToolTip.visible: hovered
         onClicked: settings.visible ? settings.close() : settings.open()
@@ -174,21 +171,22 @@ RowLayout {
                     id: progressSwitch
                     Layout.fillWidth: true
                     switchName: "kanbanToggleProgress"
-                    label: qsTr("İlerleme çubuğu")
+                    label: qsTr("Progress bar")
                     checked: root.showProgress
                     onToggled: value => root.progressRequested(value)
                 }
                 SettingsRow {
                     Layout.fillWidth: true
                     switchName: "kanbanToggleColumnBorder"
-                    label: qsTr("Sütun çerçeveleri")
+                    label: qsTr("Column borders")
+                    switchEnabled: !root.stacked
                     checked: root.showColumnBorder
                     onToggled: value => root.columnBorderRequested(value)
                 }
                 SettingsRow {
                     Layout.fillWidth: true
                     switchName: "kanbanToggleReadOnly"
-                    label: qsTr("Salt okunur mod")
+                    label: qsTr("Read-only")
                     switchEnabled: root.canEdit
                     checked: root.readOnly || !root.canEdit
                     onToggled: value => root.readOnlyRequested(value)

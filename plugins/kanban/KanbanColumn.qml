@@ -5,7 +5,7 @@ import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
 import QtQml.Models
 
-Item {
+Control {
     id: root
     required property string title
     required property string status
@@ -19,7 +19,8 @@ Item {
     signal addRequested(string status)
     readonly property Item taskList: list.item
     property bool fitContents: false
-    implicitHeight: columnLayout.implicitHeight + 2 * inset
+    implicitHeight: columnLayout.implicitHeight + 2 * columnLayout.anchors.margins
+    property bool stacked: false
     property bool showBorder: false
     property bool showProgress: false
     readonly property int taskCount: taskList ? taskList.count : 0
@@ -30,7 +31,7 @@ Item {
         anchors.fill: parent
         radius: 12
         color: "transparent"
-        border.width: root.showBorder ? 1 : 0
+        border.width: root.showBorder && !root.stacked ? 1 : 0
         border.color: root.outline
     }
 
@@ -47,10 +48,43 @@ Item {
     ColumnLayout {
         id: columnLayout
         anchors.fill: parent
-        anchors.margins: root.inset
-        spacing: 8
+        anchors.margins: root.stacked ? 0 : root.inset
+        spacing: root.stacked ? 3 : 8
 
+        Rectangle {
+            objectName: "kanbanGroup-" + root.status
+            visible: root.stacked
+            Layout.fillWidth: true
+            implicitHeight: 30
+            radius: 8
+            color: root.palette.base
+            SK.Label {
+                anchors.fill: parent
+                anchors.leftMargin: 12
+                anchors.rightMargin: 32
+                verticalAlignment: Text.AlignVCenter
+                text: root.title
+                color: root.dragLayer.foreground
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                Accessible.role: Accessible.Heading
+            }
+            KanbanIconButton {
+                objectName: root.stacked ? "kanbanAdd-" + root.status : ""
+                anchors.right: parent.right
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 24
+                height: 24
+                symbol: "plus"
+                iconSize: 14
+                enabled: root.dragLayer.editable && !root.dragLayer.dragging
+                Accessible.name: qsTr("Add a task to %1").arg(root.title)
+                onClicked: root.addRequested(root.status)
+            }
+        }
         ColumnLayout {
+            visible: !root.stacked
             Layout.fillWidth: true
             spacing: 4
             SK.Label {
@@ -66,7 +100,7 @@ Item {
                 objectName: "kanbanColumnCount-" + root.status
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: qsTr("%n görev", "", root.taskCount)
+                text: root.taskCount === 1 ? qsTr("1 task") : qsTr("%1 tasks").arg(root.taskCount)
                 color: palette.placeholderText
             }
         }
@@ -84,7 +118,7 @@ Item {
                 from: 0
                 to: Math.max(1, root.taskCount)
                 value: root.completedCount
-                Accessible.name: qsTr("%1 sütununun ilerlemesi").arg(root.title)
+                Accessible.name: qsTr("Progress of %1").arg(root.title)
             }
         }
         Loader {
@@ -98,11 +132,12 @@ Item {
         }
         SK.Button {
             Layout.alignment: Qt.AlignHCenter
+            visible: !root.stacked
             flat: true
             SK.StyleVariation.variations: ["buttonSmall", "ghost"]
             enabled: root.dragLayer.editable && !root.dragLayer.dragging
-            objectName: "kanbanAdd-" + root.status
-            text: qsTr("＋ Görev ekle")
+            objectName: root.stacked ? "" : "kanbanAdd-" + root.status
+            text: qsTr("＋ Add task")
             onClicked: root.addRequested(root.status)
         }
         Item {
@@ -119,6 +154,7 @@ Item {
             columnStatus: root.status
             model: root.tasks
             delegate: taskSlot
+            spacing: root.stacked ? 0 : 8
         }
     }
 

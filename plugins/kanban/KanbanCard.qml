@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Controls
 import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
-import QtQuick.Shapes
 import Foluma.Text as Rich
 import Foluma.Plan
 
@@ -64,11 +63,12 @@ SK.Frame {
     signal deleteRequested
 
     horizontalPadding: 8
-    verticalPadding: 4
+    verticalPadding: dragLayer.stacked ? 6 : 8
     background: Rectangle {
-        radius: 8
-        color: root.palette.base
-        border.width: 1
+        readonly property bool framed: !root.dragLayer.stacked || root.replica
+        radius: 10
+        color: framed ? root.palette.base : Qt.alpha(root.palette.text, hoverState.hovered ? 0.05 : 0)
+        border.width: framed ? 1 : 0
         border.color: hoverState.hovered && !root.replica ? root.dragLayer.accentColor : Qt.rgba(root.palette.text.r, root.palette.text.g, root.palette.text.b, root.done ? 0.12 : 0.28)
     }
     objectName: "kanban-card-" + taskId
@@ -103,16 +103,22 @@ SK.Frame {
 
     contentItem: RowLayout {
         spacing: 0
-        SK.CheckBox {
+        KanbanIconButton {
             objectName: "kanban-done-" + root.taskId
-            Layout.minimumWidth: 24
-            Layout.preferredHeight: 30
+            Layout.alignment: Qt.AlignTop
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            symbol: root.done ? "check-circle-fill" : root.status === "doing" ? "circle-half-fill" : "circle"
+            ink: root.status === "todo" ? root.palette.placeholderText : root.dragLayer.accentColor
             // The drag replica looks like the card it stands for, so it is not dimmed.
             enabled: root.editable || root.replica
+            opacity: 1
             hoverEnabled: !root.replica
-            checked: root.done
-            Accessible.name: qsTr("Tamamlandı: %1").arg(root.title)
-            onClicked: root.statusRequested(checked ? "done" : "todo")
+            Accessible.role: Accessible.CheckBox
+            Accessible.checkable: true
+            Accessible.checked: root.done
+            Accessible.name: qsTr("Done: %1").arg(root.title)
+            onClicked: root.statusRequested(root.done ? "todo" : "done")
         }
         TaskButton {
             id: titleButton
@@ -121,17 +127,33 @@ SK.Frame {
             objectName: root.replica ? "dragGhostTitle" : "kanban-title-" + root.taskId
             dragReplica: root.replica
             Layout.fillWidth: true
-            Layout.leftMargin: 4
+            Layout.leftMargin: 8
+            font: Qt.font({
+                family: root.font.family,
+                pixelSize: 14,
+                weight: 550,
+                variableAxes: {
+                    wght: 550
+                }
+            })
+            detailFont: Qt.font({
+                family: root.font.family,
+                pixelSize: 13,
+                weight: 450,
+                variableAxes: {
+                    wght: 450
+                }
+            })
+            detailColor: root.palette.placeholderText
             text: root.title
             detailHtml: cardMarkdown.source.length ? cardMarkdown.html : ""
             background: null
             leftPadding: 0
             rightPadding: 0
-            topPadding: 4
-            bottomPadding: 4
-            Layout.preferredHeight: Math.max(30, contentItem.implicitHeight + topPadding + bottomPadding, root.editingTitle ? editorArea.height + topPadding + bottomPadding : 0)
-            opacity: root.done ? 0.55 : 1
-            palette.text: root.palette.text
+            topPadding: 2
+            bottomPadding: 2
+            Layout.preferredHeight: Math.max(22, contentItem.implicitHeight + topPadding + bottomPadding, root.editingTitle ? editorArea.height + topPadding + bottomPadding : 0)
+            palette.text: root.done ? root.palette.placeholderText : root.palette.text
             onClicked: {
                 if (!root.editable)
                     root.selected();
@@ -154,7 +176,8 @@ SK.Frame {
                 x: titleButton.leftPadding
                 y: titleButton.topPadding
                 width: titleButton.titleLabel.width
-                height: previewHeight + (root.editingTitle ? Math.max(0, titleEditor.contentHeight - initialContentHeight) : 0)
+                // Holds all of the text at first, and then grows with what is typed.
+                height: root.editingTitle ? Math.max(previewHeight, initialContentHeight) + Math.max(0, titleEditor.contentHeight - initialContentHeight) : previewHeight
                 contentHeight: titleEditor.height
                 contentWidth: width
                 boundsBehavior: Flickable.StopAtBounds
@@ -184,8 +207,8 @@ SK.Frame {
                     wrapMode: titleButton.titleLabel.wrapMode
                     textFormat: TextEdit.PlainText
                     selectByMouse: true
-                    Accessible.name: qsTr("Görev başlığı ve Markdown açıklaması")
-                    Accessible.description: qsTr("Shift+Enter: yeni satır. Enter: kaydet. Escape: iptal et.")
+                    Accessible.name: qsTr("Task title and Markdown description")
+                    Accessible.description: qsTr("Shift+Enter: new line. Enter: save. Escape: cancel.")
                     onActiveFocusChanged: if (!activeFocus && root.editingTitle)
                         root.editingTitle = false
                     Keys.onEscapePressed: root.finishTitleEdit()
@@ -205,37 +228,20 @@ SK.Frame {
                 }
             }
         }
-        SK.Button {
+        KanbanIconButton {
             objectName: "kanban-delete-" + root.taskId
-            flat: true
             // Keeps its place so the title does not reflow on hover.
             visible: root.editable || root.replica
             enabled: hoverState.hovered
             opacity: enabled ? 1 : 0
-            Layout.preferredWidth: 24
-            Layout.preferredHeight: 30
-            display: AbstractButton.IconOnly
-            // Material Symbols "delete", drawn here so the plugin needs no icon font.
-            padding: 0
-            contentItem: Item {
-                Shape {
-                    anchors.centerIn: parent
-                    width: 18
-                    height: 18
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        strokeWidth: -1
-                        fillColor: root.palette.text
-                        scale: Qt.size(0.75, 0.75)
-                        PathSvg {
-                            path: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"
-                        }
-                    }
-                }
-            }
-            text: qsTr("Görevi sil")
-            Accessible.name: qsTr("Sil: %1").arg(root.title)
-            ToolTip.text: text
+            Layout.alignment: Qt.AlignTop
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            symbol: "trash"
+            iconSize: 16
+            ink: root.palette.placeholderText
+            Accessible.name: qsTr("Delete %1").arg(root.title)
+            ToolTip.text: qsTr("Delete task")
             ToolTip.visible: hovered
             onClicked: root.deleteRequested()
         }
@@ -272,7 +278,7 @@ SK.Frame {
             displayText: "⋯"
             popup.width: Math.max(width, 150)
             onActivated: index => root.statusRequested(root.statusValues[index])
-            Accessible.name: qsTr("Görev durumu: %1").arg(root.title)
+            Accessible.name: qsTr("Task status: %1").arg(root.title)
         }
     }
 }

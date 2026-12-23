@@ -19,6 +19,8 @@ Control {
     property color columnSurface: palette.window
     property color outline: palette.mid
     property bool fitContents: false
+    // Too narrow for three columns of 200 px: the columns follow each other as groups.
+    readonly property bool stacked: fitContents && width > 0 && width < 600 + 8 * actionSpacing
     implicitHeight: fitContents ? boardLayout.implicitHeight : 0
     property bool showColumnBorder: false
     property bool showProgress: false
@@ -58,17 +60,17 @@ Control {
         anchors.centerIn: Overlay.overlay
         width: Math.min(360, Overlay.overlay ? Overlay.overlay.width - 32 : 360)
         modal: true
-        title: qsTr("Görev ekle")
+        title: qsTr("Add task")
         onOpened: taskTitle.forceActiveFocus()
         footer: SK.DialogButtonBox {
             SK.Button {
-                text: qsTr("Vazgeç")
+                text: qsTr("Cancel")
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
                 onClicked: addTaskDialog.reject()
             }
             SK.Button {
                 objectName: "kanbanConfirmNewTask"
-                text: qsTr("Ekle")
+                text: qsTr("Add")
                 enabled: root.editable && taskTitle.text.trim().length > 0
                 DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
                 onClicked: addTaskDialog.save()
@@ -79,8 +81,8 @@ Control {
                 id: taskTitle
                 Layout.fillWidth: true
                 objectName: "kanbanNewTaskTitle"
-                placeholderText: qsTr("Görev başlığı")
-                Accessible.name: qsTr("Görev başlığı")
+                placeholderText: qsTr("Task title")
+                Accessible.name: qsTr("Task title")
                 maximumLength: 160
                 onTextChanged: addTaskDialog.saveFailed = false
                 onAccepted: addTaskDialog.save()
@@ -88,7 +90,7 @@ Control {
             SK.Label {
                 Layout.fillWidth: true
                 visible: addTaskDialog.saveFailed
-                text: qsTr("Görev eklenemedi. Başlığı kontrol edip tekrar deneyin.")
+                text: qsTr("The task was not added. Check the title and try again.")
                 wrapMode: Text.Wrap
                 color: palette.text
             }
@@ -111,24 +113,31 @@ Control {
             readOnly: root.readOnly
             canEdit: root.sourceModel.editable
             onReadOnlyRequested: value => root.readOnly = value
+            stacked: root.stacked
             showColumnBorder: root.showColumnBorder
             showProgress: root.showProgress
             onAddRequested: status => Qt.callLater(root.openTaskDialog, status)
             onColumnBorderRequested: value => root.columnBorderChangedByUser(value)
             onProgressRequested: value => root.progressChangedByUser(value)
         }
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: root.actionSpacing * 4
+            // The text of a group stands in line with the text of the page.
+            Layout.leftMargin: root.stacked ? -12 : 0
+            Layout.rightMargin: Layout.leftMargin
+            columns: root.stacked ? 1 : 3
+            columnSpacing: root.actionSpacing * 4
+            rowSpacing: 6
             Repeater {
-                model: [qsTr("Açık"), qsTr("Yapılıyor"), qsTr("Tamamlandı")]
+                model: [qsTr("To do"), qsTr("In progress"), qsTr("Done")]
                 KanbanColumn {
                     required property int index
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     fitContents: root.fitContents
+                    stacked: root.stacked
                     title: modelData
                     showBorder: root.showColumnBorder
                     showProgress: root.showProgress
@@ -147,7 +156,7 @@ Control {
         SK.Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: !root.sourceModel.editable ? qsTr("Bu belge salt okunur.") : root.readOnly ? qsTr("Bu pano salt okunur.") : boardDrag.dragging ? qsTr("Sütuna bırakın · Esc ile iptal") : boardDrag.message || ""
+            text: !root.sourceModel.editable ? qsTr("This document is read-only.") : root.readOnly ? qsTr("This board is read-only.") : boardDrag.dragging ? qsTr("Drop on a column, or press Esc to cancel") : boardDrag.message || ""
             visible: text.length > 0
             textFormat: Text.PlainText
         }
@@ -159,5 +168,6 @@ Control {
         editable: root.editable
         foreground: root.foreground
         accentColor: root.accent
+        stacked: root.stacked
     }
 }

@@ -271,7 +271,7 @@ private slots:
         QTRY_VERIFY(handle->hasActiveFocus());
         QCOMPARE(card->opacity(), 1.0);
         QVERIFY(!placeholder->isVisible());
-        QVERIFY(layer->property("announcement").toString().contains("iptal"));
+        QVERIFY(layer->property("announcement").toString().contains("cancelled"));
         ui.release(ui.center("drop-done"));
         QCOMPARE(ui.model.revision(), 0);
         QVERIFY(!ui.model.canUndo());
@@ -306,7 +306,7 @@ private slots:
         QCOMPARE(named(list, "kanban-status-a")->opacity(), 0.0);
         QCOMPARE(ui.model.revision(), 1);
         QVERIFY(!list->property("showPlaceholder").toBool());
-        QVERIFY(ui.item("kanbanDrag")->property("announcement").toString().contains("Yapılıyor"));
+        QVERIFY(ui.item("kanbanDrag")->property("announcement").toString().contains("In progress"));
         QTest::qWait(200);
         ui.capture("kanban-ui-moved");
         QVERIFY(ui.model.undo());

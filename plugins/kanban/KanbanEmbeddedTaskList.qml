@@ -15,7 +15,7 @@ Item {
     readonly property bool interactive: false
     readonly property real contentHeight: stack.implicitHeight
     readonly property bool showPlaceholder: dragLayer.dragging && dragLayer.hoverStatus === columnStatus
-    readonly property real spacing: 8
+    property real spacing: 8
     property int placeholderIndex: -1
     property string placeholderBeforeId: ""
     objectName: "kanban-list-" + columnStatus
