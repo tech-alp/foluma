@@ -8,7 +8,7 @@
 | [05-kanban-daino.md](05-kanban-daino.md) | Doğrudan kart sürükleme, kolon içinde veya arasında kesin yerleştirme ve tek adımda geri alma. |
 
 1. Bir Kanban kartını taşı ve görev durumuna bak. Plan Haritası aynı görevlerin bağımlılıklarını gösterir.
-2. Tabloya veya kod bloğuna tıklayıp ham Markdown'ı düzenle. Escape ile önizlemeye dön. Cmd+S dosyayı kaydeder.
+2. Tabloda bir hücreye tıklayıp yaz; kod bloğuna tıklayıp ham Markdown'ı düzenle. Escape ile önizlemeye dön. Cmd+S dosyayı kaydeder.
 3. Metin seçip sağ tıkla ve konuşma kuyruğuna not ekle. Gerçek ajan yanıtı için bağlı bir oturum gerekir.
 4. Başlık, liste ve görsel üzerinde blok ekleme, sürükleme ve geri almayı dene.
 

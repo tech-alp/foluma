@@ -149,4 +149,4 @@ links in the old Codex location `~/.codex/skills`.
 
 Paste a copied bitmap into a saved document with ⌘V on macOS or Ctrl+V on Windows/Linux. Foluma saves a PNG under `images/` next to the Markdown file; text paste is unchanged.
 
-See the [editor gallery](examples/editor-gallery/README.md) for Markdown, Kanban and Plan Map samples. The editor previews GFM tables and highlights fenced code with KDE Syntax Highlighting. Click the preview to edit the original Markdown.
+See the [editor gallery](examples/editor-gallery/README.md) for Markdown, Kanban and Plan Map samples. The editor previews GFM tables and highlights fenced code with KDE Syntax Highlighting. Click a table cell to write in it, or a code block to edit its Markdown.

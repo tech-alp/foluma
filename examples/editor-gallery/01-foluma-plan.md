@@ -115,7 +115,7 @@ Bu plan yalnızca arayüz ve veri akışı örneğidir; ürünün gerçek ilerle
 
 ## Hızlı demo · tablo ve kod
 
-Tabloya veya kod bloğuna tıkla: ham Markdown açılır. Escape ile önizlemeye dön.
+Tabloda bir hücreye tıkla ve yaz; Tab sonraki hücreye geçer. Kod bloğuna tıkla: ham Markdown açılır. Escape ile önizlemeye dön.
 
 | Kontrol | Beklenen |
 | --- | --- |
