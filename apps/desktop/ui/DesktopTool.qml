@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import Qavsi.Icons.Material
+import "icons.js" as Icons
 
 SK.Button {
     id: tool
@@ -12,7 +12,7 @@ SK.Button {
     // Only named in the tooltip; the owner declares the working Shortcut.
     property string shortcut
     property string shortcutText
-    icon.name: symbol ? "material:" + symbol : ""
+    icon.name: Icons.source(symbol)
     display: text.length ? SK.Button.TextBesideIcon : SK.Button.IconOnly
     Accessible.name: hint || text
     SK.StyleVariation.variations: ["buttonSmall", "ghost"]

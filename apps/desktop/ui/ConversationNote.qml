@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import Qavsi.Icons.Material
+import "icons.js" as Icons
 
 // A note that waits to be sent.
 ColumnLayout {
@@ -50,7 +50,7 @@ ColumnLayout {
             id: edit
             objectName: "editQueuedNote_" + note.message.row
             visible: !note.editing
-            icon.name: "material:edit"
+            icon.name: Icons.source("pencil-simple")
             display: SK.Button.IconOnly
             SK.StyleVariation.variations: ["iconExtraSmall", "iconStandard"]
             contentItem: Material3ButtonContent {
@@ -67,7 +67,7 @@ ColumnLayout {
             id: remove
             objectName: "removeQueuedNote_" + note.message.row
             visible: !note.editing
-            icon.name: "material:close"
+            icon.name: Icons.source("x")
             display: SK.Button.IconOnly
             SK.StyleVariation.variations: ["iconExtraSmall", "iconStandard"]
             contentItem: Material3ButtonContent {

@@ -62,8 +62,8 @@ Rectangle {
             DesktopGlyph {
                 visible: !card.open
                 symbol: ({
-                        accepted: "check_circle",
-                        rejected: "cancel"
+                        accepted: "check-circle-fill",
+                        rejected: "x-circle"
                     })[card.message.status] ?? "info"
                 size: 18
                 color: card.message.status === "accepted" ? card.theme.primary : card.theme.surfaceVariantForeground

@@ -170,12 +170,12 @@ SK.ApplicationWindow {
                 shortcut,
                 run
             });
-        add(qsTr("Document"), qsTr("Open file"), "folder_open", "Ctrl+O", () => openDialog.open());
+        add(qsTr("Document"), qsTr("Open file"), "folder-open", "Ctrl+O", () => openDialog.open());
         if (controller.activePlan >= 0)
-            add(qsTr("Document"), qsTr("Switch plan"), "description", "Ctrl+P", () => quickPlanSwitcher.open());
-        add(qsTr("View"), showNavigation ? qsTr("Hide sidebar") : qsTr("Show sidebar"), "dock_to_right", "", () => showNavigation = !showNavigation);
-        add(qsTr("View"), showConversation ? qsTr("Hide conversation") : qsTr("Show conversation"), "chat", "", () => showConversation = !showConversation);
-        add(qsTr("View"), qsTr("Settings"), "settings", "", () => settingsPopup.open());
+            add(qsTr("Document"), qsTr("Switch plan"), "file-text", "Ctrl+P", () => quickPlanSwitcher.open());
+        add(qsTr("View"), showNavigation ? qsTr("Hide sidebar") : qsTr("Show sidebar"), "sidebar-left", "", () => showNavigation = !showNavigation);
+        add(qsTr("View"), showConversation ? qsTr("Hide conversation") : qsTr("Show conversation"), "chat-circle", "", () => showConversation = !showConversation);
+        add(qsTr("View"), qsTr("Settings"), "gear-six", "", () => settingsPopup.open());
         commandPalette.commands = list;
         commandPalette.open();
     }
@@ -294,7 +294,7 @@ SK.ApplicationWindow {
                 color: window.theme.error
             }
             DesktopTool {
-                symbol: "close"
+                symbol: "x"
                 hint: qsTr("Dismiss error")
                 onClicked: window.controller.clearError()
             }
@@ -389,19 +389,19 @@ SK.ApplicationWindow {
         z: 2
         DesktopTool {
             objectName: "windowMinimize"
-            symbol: "remove"
+            symbol: "minus"
             hint: qsTr("Minimize window")
             onClicked: window.showMinimized()
         }
         DesktopTool {
             objectName: "windowMaximize"
-            symbol: window.visibility === Window.Maximized ? "filter_none" : "crop_square"
+            symbol: window.visibility === Window.Maximized ? "cards" : "square"
             hint: window.visibility === Window.Maximized ? qsTr("Restore window") : qsTr("Maximize window")
             onClicked: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
         }
         DesktopTool {
             objectName: "windowClose"
-            symbol: "close"
+            symbol: "x"
             hint: qsTr("Close window")
             onClicked: window.close()
         }

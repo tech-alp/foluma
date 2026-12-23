@@ -18,7 +18,7 @@ Item {
             x: 150
             width: 48
             height: 48
-            symbol: "format_bold"
+            symbol: "text-b-bold"
             // The offscreen platform turns hover off.
             hoverEnabled: true
         }

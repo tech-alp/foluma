@@ -3,8 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import Qavsi.Icons.Material
 import "searchtext.js" as SearchText
+import "icons.js" as Icons
 
 Rectangle {
     id: nav
@@ -92,7 +92,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 40
             SK.StyleVariation.variations: ["searchField"]
-            TextFieldSupport.leadingIcon: "material:search"
+            TextFieldSupport.leadingIcon: Icons.source("magnifying-glass")
             font: nav.theme.uiFont
             rightPadding: nav.theme.spacingMedium + (shortcutHint.visible ? shortcutHint.implicitWidth + nav.theme.spacingSmall : 0)
             Text {
@@ -140,7 +140,7 @@ Rectangle {
             SK.Button {
                 id: openButton
                 objectName: "openFile"
-                icon.name: "material:folder_open"
+                icon.name: Icons.source("folder-open")
                 icon.color: nav.theme.surfaceVariantForeground
                 Accessible.name: qsTr("Open file…")
                 display: SK.Button.IconOnly
@@ -183,7 +183,7 @@ Rectangle {
             objectName: "openSettings"
             Layout.fillWidth: true
             Layout.preferredHeight: 40
-            symbol: "settings"
+            symbol: "gear-six"
             text: qsTr("Settings")
             highlighted: nav.settingsOpen
             onClicked: nav.settingsRequested(this)
@@ -239,10 +239,13 @@ Rectangle {
                     opacity: branch.activity.tasks ? 1 : 0
                     enabled: opacity > 0
                     hint: branch.expanded ? qsTr("Hide tasks") : qsTr("Show tasks")
-                    contentItem: DesktopGlyph {
-                        symbol: branch.expanded ? "expand_more" : "chevron_right"
-                        size: 20
-                        color: plan.ink
+                    contentItem: Item {
+                        DesktopGlyph {
+                            anchors.centerIn: parent
+                            symbol: branch.expanded ? "caret-down" : "caret-right"
+                            size: 14
+                            color: plan.ink
+                        }
                     }
                     onClicked: {
                         if (branch.active)
@@ -291,9 +294,9 @@ Rectangle {
                 leftPadding: 36
                 text: title
                 symbol: ({
-                        doing: "clock_loader_40",
-                        done: "check_circle"
-                    })[status] ?? "radio_button_unchecked"
+                        doing: "circle-half-fill",
+                        done: "check-circle-fill"
+                    })[status] ?? "circle"
                 symbolColor: highlighted ? nav.theme.secondaryContainerForeground : status === "todo" ? nav.theme.surfaceVariantForeground : nav.theme.primary
                 Accessible.name: title + ", " + (({
                             doing: qsTr("In progress"),

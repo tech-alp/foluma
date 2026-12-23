@@ -28,6 +28,7 @@ if(FOLUMA_BUILD_DESKTOP)
         ConversationQuote.qml
         ConversationSuggestion.qml
         changedlines.js
+        icons.js
         AnnotationPopup.qml
         DesktopToasts.qml)
     list(APPEND desktop_import_path TARGET Toastify)
@@ -60,7 +61,63 @@ qt_add_qml_module(
     QML_FILES
     ${desktop_qml_files}
     RESOURCES
-    fonts/InterVariable.ttf)
+    fonts/InterVariable.ttf
+    icons/arrow-bend-down-right.svg
+    icons/arrow-clockwise.svg
+    icons/arrow-u-up-left.svg
+    icons/arrow-u-up-right.svg
+    icons/arrow-up-bold.svg
+    icons/arrow-up-left.svg
+    icons/cards.svg
+    icons/caret-down-bold.svg
+    icons/caret-down.svg
+    icons/caret-right.svg
+    icons/chat-circle-text.svg
+    icons/chat-circle.svg
+    icons/chats-circle.svg
+    icons/check-circle-fill.svg
+    icons/check.svg
+    icons/circle-half-fill.svg
+    icons/circle.svg
+    icons/code.svg
+    icons/copy.svg
+    icons/corners-out.svg
+    icons/dots-six-vertical-bold.svg
+    icons/dots-three-bold.svg
+    icons/file-text.svg
+    icons/floppy-disk.svg
+    icons/folder-open.svg
+    icons/gear-six.svg
+    icons/image.svg
+    icons/info.svg
+    icons/kanban.svg
+    icons/link.svg
+    icons/list-bullets.svg
+    icons/list-checks.svg
+    icons/list-numbers.svg
+    icons/magnifying-glass.svg
+    icons/minus.svg
+    icons/pencil-simple.svg
+    icons/plus-bold.svg
+    icons/plus.svg
+    icons/quotes.svg
+    icons/sidebar-left.svg
+    icons/sidebar-right.svg
+    icons/square.svg
+    icons/text-align-center.svg
+    icons/text-align-left.svg
+    icons/text-align-right.svg
+    icons/text-b-bold.svg
+    icons/text-h-one.svg
+    icons/text-h-three.svg
+    icons/text-h-two.svg
+    icons/text-italic.svg
+    icons/text-strikethrough.svg
+    icons/text-t.svg
+    icons/trash.svg
+    icons/tree-structure.svg
+    icons/x-circle.svg
+    icons/x.svg)
 target_include_directories(foluma_desktop_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(
     foluma_desktop_ui

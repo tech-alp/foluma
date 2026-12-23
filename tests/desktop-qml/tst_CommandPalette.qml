@@ -21,20 +21,20 @@ Item {
                 {
                     group: "Turn into",
                     label: "Title",
-                    symbol: "format_h1",
+                    symbol: "text-h-one",
                     shortcut: "Ctrl+1",
                     run: () => root.ran = "title"
                 },
                 {
                     group: "Turn into",
                     label: "Quote",
-                    symbol: "format_quote",
+                    symbol: "quotes",
                     run: () => root.ran = "quote"
                 },
                 {
                     group: "Document",
                     label: "Save",
-                    symbol: "save",
+                    symbol: "floppy-disk",
                     shortcut: "Ctrl+S",
                     run: () => root.ran = "save"
                 }

@@ -22,7 +22,7 @@ Item {
             id: navigationButton
             objectName: "toggleNavigation"
             // The name tells where the content goes; the strip in the icon is on the left, like the sidebar.
-            symbol: "dock_to_right"
+            symbol: "sidebar-left"
             hint: qsTr("Toggle sidebar")
             SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
             onClicked: header.toggleNavigation()

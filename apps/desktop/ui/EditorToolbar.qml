@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
+import "icons.js" as Icons
 
 // Floats over the document. A pen while reading; undo, block types and + while editing.
 Item {
@@ -53,7 +54,7 @@ Item {
             Tool {
                 objectName: "toolbarUndo"
                 Layout.leftMargin: 8
-                symbol: "undo"
+                symbol: "arrow-u-up-left"
                 hint: qsTr("Undo")
                 shortcut: "Ctrl+Z"
                 enabled: root.canUndo
@@ -61,7 +62,7 @@ Item {
             }
             Tool {
                 objectName: "toolbarRedo"
-                symbol: "redo"
+                symbol: "arrow-u-up-right"
                 hint: qsTr("Redo")
                 shortcut: Qt.platform.os === "windows" ? "Ctrl+Y" : "Ctrl+Shift+Z"
                 enabled: root.canRedo
@@ -84,14 +85,14 @@ Item {
             }
             Tool {
                 objectName: "toolbarChecklist"
-                symbol: "check_box"
+                symbol: "list-checks"
                 hint: qsTr("Add checklist item")
                 onClicked: root.checklistRequested()
             }
             MenuTool {
                 id: listTool
                 objectName: "toolbarLists"
-                symbol: "format_list_bulleted"
+                symbol: "list-bullets"
                 hint: qsTr("Add list")
                 onClicked: root.listsRequested(listTool)
             }
@@ -111,7 +112,7 @@ Item {
         anchors.centerIn: parent
         focusPolicy: Qt.NoFocus
         display: SK.Button.IconOnly
-        icon.name: "material:" + (!root.editing ? "edit" : root.menuOpen ? "close" : "add")
+        icon.name: Icons.source(!root.editing ? "pencil-simple" : root.menuOpen ? "x" : "plus-bold")
         Accessible.name: !root.editing ? qsTr("Edit") : root.menuOpen ? qsTr("Close block menu") : qsTr("Add block")
         SK.StyleVariation.variations: ["fab"]
         contentItem: Material3ButtonContent {
@@ -149,7 +150,7 @@ Item {
                     objectName: "toolbarBlock_" + index
                     anchors.horizontalCenter: parent?.horizontalCenter
                     text: modelData.label
-                    icon.name: "material:" + modelData.symbol
+                    icon.name: Icons.source(modelData.symbol)
                     SK.StyleVariation.variations: ["fabMenuAction"]
                     contentItem: Material3ButtonContent {
                         control: entry
@@ -194,7 +195,7 @@ Item {
                     color: root.theme.surfaceVariantForeground
                 }
                 DesktopGlyph {
-                    symbol: "expand_more"
+                    symbol: "caret-down"
                     size: 16
                     color: root.theme.surfaceVariantForeground
                 }

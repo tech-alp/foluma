@@ -14,9 +14,9 @@ RowLayout {
     readonly property var task: block && model.editable ? (model.revision, model.task(block.taskId)) : ({})
     readonly property bool done: task.status === "done"
     readonly property var look: ({
-            todo: ["radio_button_unchecked", qsTr("To do"), theme.surfaceContainerHighest, theme.surfaceVariantForeground],
-            doing: ["clock_loader_40", qsTr("In progress"), theme.secondaryContainer, theme.secondaryContainerForeground],
-            done: ["check_circle", qsTr("Done"), theme.primaryContainer, theme.primaryContainerForeground]
+            todo: ["circle", qsTr("To do"), theme.surfaceContainerHighest, theme.surfaceVariantForeground],
+            doing: ["circle-half-fill", qsTr("In progress"), theme.secondaryContainer, theme.secondaryContainerForeground],
+            done: ["check-circle-fill", qsTr("Done"), theme.primaryContainer, theme.primaryContainerForeground]
         })[task.status] ?? null
     // A flow step has no status.
     visible: !!look

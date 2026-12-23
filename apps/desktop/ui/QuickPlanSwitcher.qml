@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Icons.Material
 import Qavsi.Material3.Style
 import "searchtext.js" as SearchText
 
@@ -73,7 +72,7 @@ SK.Popup {
             spacing: popup.theme.spacingMedium
 
             DesktopGlyph {
-                symbol: "search"
+                symbol: "magnifying-glass"
                 size: 20
                 color: popup.theme.surfaceVariantForeground
             }
@@ -171,7 +170,7 @@ SK.Popup {
                 SK.StyleVariation.variations: ["listTwoLine"]
                 contentItem: DesktopNavigationRow {
                     theme: popup.theme
-                    symbol: "description"
+                    symbol: "file-text"
                     title: row.text
                     subtitle: row.location
                     trailing: row.highlighted ? "↵" : ""

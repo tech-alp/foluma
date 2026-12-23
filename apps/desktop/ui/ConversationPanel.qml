@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import Qavsi.Icons.Material
+import "icons.js" as Icons
 
 Rectangle {
     id: panel
@@ -93,7 +93,7 @@ Rectangle {
                 readonly property bool active: panel.controller.activeAgentSession === index
                 objectName: "agentSession_" + index
                 text: modelData
-                icon.name: active ? "material:check" : "material:chat"
+                icon.name: active ? Icons.source("check") : Icons.source("chat-circle")
                 icon.color: active ? panel.theme.primary : panel.theme.surfaceVariantForeground
                 Accessible.checkable: true
                 Accessible.checked: active
@@ -110,7 +110,7 @@ Rectangle {
             id: copySetup
             objectName: "copyAgentSetup"
             text: qsTr("Copy agent setup")
-            icon.name: "material:content_copy"
+            icon.name: Icons.source("copy")
             icon.color: panel.theme.surfaceVariantForeground
             contentItem: Material3MenuItemContent {
                 control: copySetup
@@ -121,7 +121,7 @@ Rectangle {
             id: addSession
             objectName: "addAgentSession"
             text: qsTr("New agent session")
-            icon.name: "material:add"
+            icon.name: Icons.source("plus")
             icon.color: panel.theme.surfaceVariantForeground
             contentItem: Material3MenuItemContent {
                 control: addSession
@@ -152,7 +152,7 @@ Rectangle {
                 contentItem: RowLayout {
                     spacing: panel.theme.spacingSmall
                     DesktopGlyph {
-                        symbol: "chat"
+                        symbol: "chat-circle"
                         size: 20
                         color: panel.theme.primary
                     }
@@ -162,7 +162,7 @@ Rectangle {
                         color: panel.theme.surfaceForeground
                     }
                     DesktopGlyph {
-                        symbol: "expand_more"
+                        symbol: "caret-down"
                         size: 18
                         color: panel.theme.surfaceVariantForeground
                     }
@@ -175,7 +175,7 @@ Rectangle {
             SK.Button {
                 id: closeConversation
                 objectName: "closeConversation"
-                icon.name: "material:close"
+                icon.name: Icons.source("x")
                 SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
                 contentItem: Material3ButtonContent {
                     control: closeConversation
@@ -229,7 +229,7 @@ Rectangle {
                 spacing: panel.theme.spacingSmall
                 DesktopGlyph {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    symbol: "forum"
+                    symbol: "chats-circle"
                     size: 38
                     color: panel.theme.primary
                 }
@@ -372,7 +372,7 @@ Rectangle {
                     SK.Button {
                         id: removeQuote
                         objectName: "removeQuote"
-                        icon.name: "material:close"
+                        icon.name: Icons.source("x")
                         SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
                         contentItem: Material3ButtonContent {
                             control: removeQuote
@@ -421,7 +421,7 @@ Rectangle {
                         id: sendToAgent
                         objectName: "sendToAgent"
                         Layout.alignment: Qt.AlignBottom
-                        icon.name: "material:send"
+                        icon.name: Icons.source("arrow-up-bold")
                         display: SK.Button.IconOnly
                         SK.StyleVariation.variations: ["iconSmall", "iconFilled"]
                         contentItem: Material3ButtonContent {

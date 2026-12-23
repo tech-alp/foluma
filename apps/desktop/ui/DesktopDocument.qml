@@ -10,7 +10,7 @@ import Foluma.Kanban as Kanban
 import Foluma.Plan as Plan
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import Qavsi.Icons.Material
+import "icons.js" as Icons
 
 // Window chrome for the document: toolbar, notes and Qavsi visuals. The Plan plugin's
 // DocumentView renders and edits the blocks.
@@ -131,14 +131,14 @@ Item {
                 if (view.documentType === session.documentType && !controller.model.source.includes("{{" + view.type + " "))
                     entries.push({
                         label: view.title,
-                        symbol: view.type === "kanban" ? "view_kanban" : "account_tree",
+                        symbol: view.type === "kanban" ? "kanban" : "tree-structure",
                         markdown: '{{' + view.type + ' source="' + session.blockId + '"}}\n{{/' + view.type + '}}'
                     });
             }
         } else if (session.documentType === "markdown" && !controller.model.diagnostic) {
             entries.push({
                 label: qsTr("New plan"),
-                symbol: "account_tree",
+                symbol: "tree-structure",
                 plan: true
             });
         }
@@ -156,42 +156,42 @@ Item {
     readonly property var textTypes: [
         {
             label: qsTr("Body text"),
-            symbol: "notes",
+            symbol: "text-t",
             prefix: ""
         },
         {
             label: qsTr("Title"),
-            symbol: "format_h1",
+            symbol: "text-h-one",
             prefix: "# "
         },
         {
             label: qsTr("Heading"),
-            symbol: "format_h2",
+            symbol: "text-h-two",
             prefix: hasSections ? "### " : "## "
         },
         {
             label: qsTr("Subheading"),
-            symbol: "format_h3",
+            symbol: "text-h-three",
             prefix: hasSections ? "#### " : "### "
         },
         {
             label: qsTr("To-do list"),
-            symbol: "check_box",
+            symbol: "list-checks",
             prefix: "- [ ] "
         },
         {
             label: qsTr("Bulleted list"),
-            symbol: "format_list_bulleted",
+            symbol: "list-bullets",
             prefix: "- "
         },
         {
             label: qsTr("Numbered list"),
-            symbol: "format_list_numbered",
+            symbol: "list-numbers",
             prefix: "1. "
         },
         {
             label: qsTr("Quote"),
-            symbol: "format_quote",
+            symbol: "quotes",
             prefix: "> "
         }
     ]
@@ -276,13 +276,13 @@ Item {
         // The keys that StandardKey gives the shortcuts of the window.
         const windows = Qt.platform.os === "windows";
         if (model.canUndo && !model.hasDrafts)
-            add(group, qsTr("Undo"), "undo", "Ctrl+Z", () => model.undo());
+            add(group, qsTr("Undo"), "arrow-u-up-left", "Ctrl+Z", () => model.undo());
         if (model.canRedo && !model.hasDrafts)
-            add(group, qsTr("Redo"), "redo", windows ? "Ctrl+Y" : "Ctrl+Shift+Z", () => model.redo());
+            add(group, qsTr("Redo"), "arrow-u-up-right", windows ? "Ctrl+Y" : "Ctrl+Shift+Z", () => model.redo());
         if (controller.path) {
-            add(group, qsTr("Save"), "save", "Ctrl+S", () => controller.save());
-            add(group, qsTr("Save As…"), "save_as", windows ? "" : "Ctrl+Shift+S", () => saveAsRequested());
-            add(group, qsTr("Reload"), "refresh", "Ctrl+R", () => reloadRequested());
+            add(group, qsTr("Save"), "floppy-disk", "Ctrl+S", () => controller.save());
+            add(group, qsTr("Save As…"), "floppy-disk", windows ? "" : "Ctrl+Shift+S", () => saveAsRequested());
+            add(group, qsTr("Reload"), "arrow-clockwise", "Ctrl+R", () => reloadRequested());
         }
         return list;
     }
@@ -371,14 +371,14 @@ Item {
         EditorTool {
             id: docMenuButton
             objectName: "openDocumentMenu"
-            symbol: "more_horiz"
+            symbol: "dots-three-bold"
             hint: qsTr("Document actions")
             onClicked: docMenu.popup(docMenuButton, width - docMenu.implicitWidth, height)
         }
         EditorTool {
             id: chatToggle
             objectName: "toggleConversation"
-            symbol: "chat"
+            symbol: "chat-circle"
             active: doc.conversationOpen
             hint: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
             onClicked: doc.toggleConversation()
@@ -468,7 +468,7 @@ Item {
             }
             Text {
                 // Headings look like what they turn into.
-                readonly property int level: ["format_h3", "format_h2", "format_h1"].indexOf(command.modelData.symbol) + 1
+                readonly property int level: ["text-h-three", "text-h-two", "text-h-one"].indexOf(command.modelData.symbol) + 1
                 Layout.fillWidth: true
                 text: command.text
                 textFormat: Text.PlainText
@@ -527,7 +527,7 @@ Item {
             entries.push({
                 id: "insertParagraph",
                 label: qsTr("Paragraph"),
-                symbol: "notes",
+                symbol: "text-t",
                 group: add,
                 markdown: qsTr("Text")
             }, ...doc.blockEntries.map(entry => Object.assign({
@@ -755,17 +755,17 @@ Item {
                         model: [
                             {
                                 align: "left",
-                                symbol: "format_align_left",
+                                symbol: "text-align-left",
                                 hint: qsTr("Align left")
                             },
                             {
                                 align: "center",
-                                symbol: "format_align_center",
+                                symbol: "text-align-center",
                                 hint: qsTr("Center")
                             },
                             {
                                 align: "right",
-                                symbol: "format_align_right",
+                                symbol: "text-align-right",
                                 hint: qsTr("Align right")
                             }
                         ]
@@ -780,14 +780,14 @@ Item {
                     }
                     EditorTool {
                         objectName: "imageResetSize"
-                        symbol: "fit_screen"
+                        symbol: "corners-out"
                         hint: qsTr("Original size")
                         enabled: !!imageBar.block && imageBar.block.imageWidth > 0
                         onClicked: imageBar.layout(0, imageBar.block.imageAlign)
                     }
                     EditorTool {
                         objectName: "imageDelete"
-                        symbol: "delete"
+                        symbol: "trash"
                         hint: qsTr("Remove image")
                         onClicked: doc.blocks.remove([imageBar.block.blockId], doc.controller.model.revision)
                     }
@@ -830,14 +830,17 @@ Item {
                     objectName: "addBlock_" + gutterRow.blockId
                     width: 24
                     height: 24
-                    icon.name: "material:add"
+                    icon.name: Icons.source("plus")
                     display: SK.Button.IconOnly
                     SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
                     // Same glyph as the grip, so both icons share one centre line.
-                    contentItem: DesktopGlyph {
-                        symbol: "add"
-                        size: 18
-                        color: doc.theme.surfaceVariantForeground
+                    contentItem: Item {
+                        DesktopGlyph {
+                            anchors.centerIn: parent
+                            symbol: "plus"
+                            size: 18
+                            color: doc.theme.surfaceVariantForeground
+                        }
                     }
                     Accessible.name: qsTr("Add block below")
                     MouseArea {
@@ -858,7 +861,7 @@ Item {
                     Accessible.name: qsTr("Drag to move block")
                     DesktopGlyph {
                         anchors.centerIn: parent
-                        symbol: "drag_indicator"
+                        symbol: "dots-six-vertical-bold"
                         size: 18
                         color: doc.theme.surfaceVariantForeground
                     }
@@ -908,7 +911,7 @@ Item {
             DesktopTool {
                 objectName: "appendBlock"
                 visible: doc.blocks.editable && page.count === 0
-                symbol: "add"
+                symbol: "plus"
                 text: qsTr("Add block")
                 onClicked: doc.openInsertMenu("", this, false)
             }
@@ -944,7 +947,7 @@ Item {
             DesktopTool {
                 id: openFile
                 visible: !doc.controller.path
-                symbol: "folder_open"
+                symbol: "folder-open"
                 SK.StyleVariation.variations: ["buttonSmall", "filled"]
                 text: qsTr("Open Markdown file…")
                 onClicked: doc.openRequested()
@@ -1048,21 +1051,21 @@ Item {
             FormatTool {
                 objectName: "selectionBold"
                 format: "**"
-                symbol: "format_bold"
+                symbol: "text-b-bold"
                 hint: qsTr("Bold")
                 shortcut: "Ctrl+B"
             }
             FormatTool {
                 objectName: "selectionItalic"
                 format: "*"
-                symbol: "format_italic"
+                symbol: "text-italic"
                 hint: qsTr("Italic")
                 shortcut: "Ctrl+I"
             }
             FormatTool {
                 objectName: "selectionStrikethrough"
                 format: "~~"
-                symbol: "strikethrough_s"
+                symbol: "text-strikethrough"
                 hint: qsTr("Strikethrough")
                 shortcut: "Ctrl+Shift+X"
             }
@@ -1095,7 +1098,7 @@ Item {
                 objectName: "addNote"
                 focusPolicy: Qt.NoFocus
                 SK.StyleVariation.variations: ["square", "buttonSmall", "ghost"]
-                symbol: "add_comment"
+                symbol: "chat-circle-text"
                 text: qsTr("Add note")
                 shortcut: "Ctrl+Alt+M"
                 onClicked: doc.requestNote()
@@ -1129,7 +1132,7 @@ Item {
                 onClicked: selectionBar.endLink(linkField.text)
             }
             EditorTool {
-                symbol: "close"
+                symbol: "x"
                 hint: qsTr("Cancel")
                 onClicked: selectionBar.endLink("")
             }

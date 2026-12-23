@@ -73,7 +73,7 @@ SK.Popup {
             Layout.preferredHeight: 64
             spacing: popup.theme.spacingMedium
             DesktopGlyph {
-                symbol: "search"
+                symbol: "magnifying-glass"
                 size: 20
                 color: popup.theme.surfaceVariantForeground
             }
