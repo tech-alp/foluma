@@ -466,8 +466,16 @@ private slots:
             const auto *button = buttonInOriginalColumn();
             return button->mapToScene(button->boundingRect().center()).toPoint();
         };
-        QTest::mouseMove(&ui.window, target());
-        QTRY_VERIFY(buttonInOriginalColumn() && buttonInOriginalColumn()->isEnabled());
+        // A move can arrive before the new card takes hover, and a repeated move to the same point has no effect.
+        const auto hovered = [&] {
+            if (!buttonInOriginalColumn()) {
+                return false;
+            }
+            QTest::mouseMove(&ui.window, QPoint(1, 1));
+            QTest::mouseMove(&ui.window, target());
+            return buttonInOriginalColumn() && buttonInOriginalColumn()->isEnabled();
+        };
+        QTRY_VERIFY(hovered());
         QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, target());
         QTRY_COMPARE(ui.model.rowCount(), 1);
         QVERIFY(ui.model.task("b").isEmpty());
