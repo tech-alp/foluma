@@ -19,6 +19,8 @@ SK.Popup {
     modal: false
     focus: true
     padding: 0
+    topPadding: 0
+    bottomPadding: 0
     width: Math.max(1, Math.min(376, parent.width - 2 * gutter))
     height: Math.max(1, Math.min(stack.implicitHeight + 2 * inset, parent.height - 2 * gutter))
     x: Math.max(gutter, Math.min(anchorPoint.x - inset, parent.width - width - gutter))
@@ -50,10 +52,8 @@ SK.Popup {
     }
 
     onOpened: field.forceActiveFocus()
-    background: Rectangle {
-        color: card.theme.surfaceContainerHigh
-        border.color: card.theme.outlineVariant
-        radius: card.theme.radiusLarge
+    background: RaisedCard {
+        theme: card.theme
     }
     contentItem: Flickable {
         id: cardScroll
@@ -70,26 +70,12 @@ SK.Popup {
             spacing: card.theme.spacingSmall
             RowLayout {
                 Layout.fillWidth: true
-                spacing: card.theme.spacingSmall
-                DesktopGlyph {
-                    symbol: "add_comment"
-                    size: 20
-                    color: card.theme.primary
-                }
-                SK.Label {
-                    Layout.fillWidth: true
-                    text: qsTr("Add comment")
-                    font: card.theme.titleMedium
-                    color: card.theme.surfaceForeground
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
                 Layout.bottomMargin: card.theme.spacingSmall
                 spacing: card.theme.spacingSmall
                 Rectangle {
                     Layout.fillHeight: true
-                    implicitWidth: 2
+                    implicitWidth: 3
+                    radius: 1.5
                     color: card.theme.primary
                 }
                 SK.Label {
@@ -104,38 +90,55 @@ SK.Popup {
                     elide: Text.ElideRight
                 }
             }
-            Flickable {
-                id: editor
-                objectName: "annotationEditor"
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 95
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                SK.ScrollBar.vertical: SK.ScrollBar {}
-                SK.TextArea.flickable: SK.TextArea {
-                    id: field
-                    objectName: "annotationComment"
-                    Accessible.name: qsTr("Comment")
-                    placeholderText: qsTr("Comment")
-                    textFormat: TextEdit.PlainText
-                    wrapMode: TextEdit.Wrap
-                    SK.StyleVariation.variations: ["textAreaFilled"]
+                Layout.preferredHeight: 84
+                radius: 10
+                color: card.theme.surfaceContainer
+                border.width: field.activeFocus ? 2 : 1
+                border.color: field.activeFocus ? card.theme.primary : card.theme.outline
+                Flickable {
+                    id: editor
+                    objectName: "annotationEditor"
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    SK.ScrollBar.vertical: SK.ScrollBar {}
+                    SK.TextArea.flickable: SK.TextArea {
+                        id: field
+                        objectName: "annotationComment"
+                        Accessible.name: qsTr("Note")
+                        placeholderText: qsTr("What should change here?")
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        font: card.theme.bodyMedium
+                        color: card.theme.surfaceForeground
+                        placeholderTextColor: card.theme.surfaceVariantForeground
+                        background: null
+                        padding: 10
+                        Keys.onPressed: event => {
+                            const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
+                            event.accepted = enter && !!(event.modifiers & Qt.ControlModifier);
+                            if (event.accepted)
+                                card.enqueue();
+                        }
+                    }
                 }
-            }
-            SK.Label {
-                Layout.fillWidth: true
-                text: card.triedQueue && card.review.conversationError ? card.review.conversationError : qsTr("Saved to Conversation without sending.")
-                color: card.triedQueue && card.review.conversationError ? card.theme.error : card.theme.surfaceVariantForeground
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font: card.theme.bodySmall
             }
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: card.theme.spacingSmall
-                spacing: card.theme.spacingSmall
-                Item {
+                spacing: 0
+                Text {
+                    objectName: "annotationHint"
+                    readonly property string error: card.triedQueue ? card.review.conversationError : ""
                     Layout.fillWidth: true
+                    text: error || qsTr("Waits in Conversation until you send it")
+                    color: error ? card.theme.error : card.theme.surfaceVariantForeground
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.family: card.theme.bodySmall.family
+                    font.pixelSize: 12
                 }
                 SK.Button {
                     objectName: "cancelAnnotation"
@@ -145,7 +148,7 @@ SK.Popup {
                 }
                 SK.Button {
                     objectName: "queueAnnotation"
-                    text: qsTr("Queue note")
+                    text: qsTr("Add note")
                     SK.StyleVariation.variations: ["filled"]
                     enabled: !!field.text.trim()
                     onClicked: card.enqueue()

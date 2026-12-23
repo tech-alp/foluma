@@ -324,7 +324,7 @@ bool ReviewController::validAnchor(const QVariantMap &anchor)
          model_->blocks()->indexOf(anchor.value("endBlockId").toString()) < 0) ||
         !validStart || !validEnd || start < 0 || end <= start || end - start != quote.size() ||
         quote.trimmed().isEmpty() || !quote.isValidUtf16() || quote.contains(QChar::Null)) {
-        return failConversation(tr("Select a current passage in the document."));
+        return failConversation(tr("This passage changed. Select it again."));
     }
     if (quote.toUtf8().size() > 65536) {
         return failConversation(tr("Select a shorter quote (up to 64 KiB)."));

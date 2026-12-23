@@ -14,6 +14,8 @@ if(FOLUMA_BUILD_DESKTOP)
         QuickPlanSwitcher.qml
         CommandPalette.qml
         DesktopSettings.qml
+        RaisedCard.qml
+        LeaveDialog.qml
         DesktopHeader.qml
         DesktopTool.qml
         TaskHeadingTools.qml

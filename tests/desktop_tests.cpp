@@ -499,14 +499,16 @@ private slots:
         auto *document = ui.item("desktopDocument");
         const auto size = document->property("bodySize").toInt();
         QVERIFY(ui.click("openSettings"));
-        QTRY_VERIFY(ui.shown("settingsDarkTheme"));
+        QTRY_VERIFY(ui.shown("settingsTheme_light"));
+        QVERIFY(ui.item("settingsTheme_dark")->property("checked").toBool());
         QVERIFY(ui.click("settingsTextLarger"));
         QCOMPARE(document->property("bodySize").toInt(), size + 1);
-        QVERIFY(ui.click("settingsDarkTheme"));
+        QVERIFY(ui.click("settingsTheme_light"));
         QTRY_VERIFY(!ui.window->property("darkTheme").toBool());
-        QTRY_VERIFY(!ui.item("settingsDarkTheme")->property("checked").toBool());
+        QTRY_VERIFY(ui.item("settingsTheme_light")->property("checked").toBool());
         const auto captureDir = qEnvironmentVariable("FOLUMA_SETTINGS_CAPTURE");
         if (!captureDir.isEmpty()) {
+            QTest::qWait(600);
             QVERIFY(ui.window->grabWindow().save(captureDir));
         }
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
@@ -680,11 +682,13 @@ private slots:
         const auto primary = document->property("theme").value<QObject *>()->property("primary").value<QColor>();
         QVERIFY(ui.click("openSettings"));
         QTRY_VERIFY(ui.shown("settingsSeeds"));
-        // Centred over the window.
+        // On top of the button that opened it.
         auto *popup = ui.window->findChild<QObject *>("settingsPopup");
         auto *panel = qobject_cast<QQuickItem *>(popup->property("contentItem").value<QObject *>());
         const auto bounds = panel->mapRectToScene(panel->boundingRect());
-        QVERIFY(qAbs(bounds.center().x() - 720) < 24 && qAbs(bounds.center().y() - 480) < 24);
+        const auto top = ui.item("openSettings")->mapToScene({0, 0}).y();
+        QVERIFY(bounds.x() < 16 && bounds.bottom() <= top && bounds.bottom() > top - 24);
+        QVERIFY(ui.item("openSettings")->property("highlighted").toBool());
         // A colour and a style restyle the app at once and are kept for the next start.
         QVERIFY(ui.click("settingsSeed_4"));
         QTRY_COMPARE(ui.window->property("seedColor").value<QColor>(), QColor("#3949ab"));
@@ -1583,35 +1587,37 @@ private slots:
         QCOMPARE(source(), "Ilk\n\nIkincix satir\n\nDuz\n\n- madde\n");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
-    void documentMenuChoosesTheTextFaceAndPageWidth()
+    void settingsChooseTheTextFaceAndWidth()
     {
         {
             DesktopUi ui;
-            QVERIFY(ui.open("# Baslik\n\nMetin\n", {1586, 800}));
+            QVERIFY(ui.open("# Baslik\n\nMetin\n", {1586, 620}));
             const auto family = [&](const char *text) {
                 return ui.editor(text)->property("font").value<QFont>().family();
             };
             const auto usual = family("Metin");
             const auto width = ui.editor("Metin")->width();
-            const auto choose = [&](const char *item) {
-                return ui.click("openDocumentMenu") && QTest::qWaitFor([&] { return ui.shown(item); }) &&
-                       ui.click(item);
-            };
-            QVERIFY(choose("textFace_serif"));
-            QTRY_VERIFY(family("Metin") != usual);
-            QCOMPARE(family("Baslik"), family("Metin"));
+            QVERIFY(ui.click("openSettings"));
+            QTRY_VERIFY(ui.shown("settingsFace_serif"));
+            // The whole panel fits in the lowest window.
+            QVERIFY(ui.item("settingsClose")->mapToScene({0, 0}).y() >= 8);
             // Choosing the same face again keeps it.
-            QTRY_VERIFY(!ui.shown("textFace_serif"));
-            QVERIFY(choose("textFace_serif"));
-            QTRY_VERIFY(!ui.shown("textFace_serif"));
-            QVERIFY(ui.click("openDocumentMenu"));
-            QTRY_VERIFY(ui.shown("textFace_serif"));
-            QVERIFY(ui.item("textFace_serif")->property("checked").toBool());
-            QVERIFY(!ui.item("textFace_sans")->property("checked").toBool());
-            QVERIFY(ui.click("narrowPage"));
+            for (int click = 0; click < 2; ++click) {
+                QVERIFY(ui.click("settingsFace_serif"));
+                QTRY_VERIFY(family("Metin") != usual);
+                QCOMPARE(family("Baslik"), family("Metin"));
+                QVERIFY(ui.item("settingsFace_serif")->property("checked").toBool());
+                QVERIFY(!ui.item("settingsFace_sans")->property("checked").toBool());
+            }
+            QCOMPARE(ui.item("settingsWidth")->property("text").toString(), "Full");
+            QVERIFY(!ui.item("settingsWider")->isEnabled());
+            QVERIFY(ui.click("settingsNarrower"));
+            QTRY_COMPARE(ui.item("settingsWidth")->property("text").toString(), "720");
             QTRY_VERIFY(ui.editor("Metin")->width() < width - 100);
             QVERIFY(ui.editor("Metin")->width() <= 740);
             QVERIFY(!ui.host.model()->canUndo());
+            QVERIFY(ui.click("settingsClose"));
+            QTRY_VERIFY(!ui.shown("settingsFace_serif"));
             QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
         }
         // Both choices are there at the next start.
@@ -1619,8 +1625,15 @@ private slots:
         QVERIFY(again.open("Metin\n", {1586, 800}));
         auto *document = again.item("desktopDocument");
         QCOMPARE(document->property("textFace").toString(), "serif");
-        QVERIFY(document->property("narrowPage").toBool());
+        QCOMPARE(document->property("textWidth").toInt(), 720);
         QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join("\n")));
+    }
+    void codeOfAnUnknownLanguageHasNoEmptyLastLine()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("```text\nAccept\n```\n\n```json\n{}\n```\n", {1280, 800}));
+        QTRY_VERIFY(ui.shown("codeSurface_b1") && ui.shown("codeSurface_b2"));
+        QTRY_COMPARE(ui.item("codeSurface_b1")->height(), ui.item("codeSurface_b2")->height());
     }
     void toolbarFollowsEditing()
     {
@@ -3520,6 +3533,58 @@ private slots:
 #ifdef Q_OS_MACOS
         QVERIFY(!ui.item("closeWindow"));
 #endif
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void closingAsksAboutTextThatIsStillBeingTyped()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Metin\n", {1280, 800}));
+        auto *text = ui.editor("Metin");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 5));
+        QTRY_VERIFY(text->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_X);
+        QVERIFY(!ui.host.pendingChanges());
+        QVERIFY(!ui.window->close());
+        QTRY_VERIFY(ui.shown("leaveQuestion"));
+        QCOMPARE(ui.item("leaveQuestion")->property("text").toString(), "Save changes to document.md?");
+        if (const auto capture = qEnvironmentVariable("FOLUMA_LEAVE_CAPTURE"); !capture.isEmpty()) {
+            QTest::qWait(300);
+            QVERIFY(ui.window->grabWindow().save(capture));
+        }
+        QVERIFY(ui.click("leaveCancel"));
+        QTRY_VERIFY(!ui.shown("leaveQuestion"));
+        QVERIFY(ui.window->isVisible());
+        QVERIFY(!ui.window->close());
+        QTRY_VERIFY(ui.shown("leaveProceed"));
+        QVERIFY(ui.click("leaveProceed"));
+        QTRY_VERIFY(!ui.window->isVisible());
+        QVERIFY(!ui.host.pendingChanges());
+        QVERIFY(ui.host.model()->source().contains("Metin", Qt::CaseInsensitive));
+        QCOMPARE(ui.host.model()->source().trimmed().size(), 6);
+    }
+    void noteCardKeepsTheTextWhenThePassageChanged()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Ilk\n\nIkinci satir\n", {1280, 800}));
+        auto *text = ui.editor("Ikinci");
+        QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, ui.at(text, 3));
+        QTRY_VERIFY(ui.item("annotationComment") && ui.item("annotationComment")->hasActiveFocus());
+        QVERIFY(!ui.item("queueAnnotation")->isEnabled());
+        ui.typeText("shorter");
+        auto *model = ui.host.model();
+        QVERIFY(model->blocks()->setContent(model->blocks()->idAt(0), "Yeni", model->revision()));
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(ui.item("annotationHint")->property("text").toString(), "This passage changed. Select it again.");
+        QCOMPARE(ui.item("annotationComment")->property("text").toString(), "shorter");
+        QVERIFY(ui.host.review()->messages().isEmpty());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("annotationComment"));
+        text = ui.editor("Ikinci");
+        QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, ui.at(text, 3));
+        QTRY_VERIFY(ui.item("annotationComment")->hasActiveFocus());
+        ui.typeText("again");
+        QTest::keyClick(ui.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(ui.host.review()->messages().size(), 1);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void contextualAnnotationQueuesWithoutSending_data()

@@ -22,6 +22,9 @@ SK.ApplicationWindow {
     property bool showConversation: true
     property bool darkTheme: true
     property int textOffset: 0
+    // "sans", "serif" or "mono", and the widest text column in pixels (0 is the full page).
+    property string textFace: "sans"
+    property int textWidth: 0
     property bool allowClose: false
     property string pendingAction
     // Keep the shell and every StyleKit control on the same generated palette.
@@ -80,14 +83,27 @@ SK.ApplicationWindow {
                 controller.openUrl(url);
             return;
         }
-        const closeWindow = action === "close";
-        if (closeWindow ? (controller.workspaceHasPendingChanges || controller.workspaceHasConversation) : (controller.pendingChanges || hasConversation))
+        if (mustAsk(action))
             confirm.open();
         else
             continueAction(false);
     }
+    // Fills the question for this action; false when nothing would be lost.
+    function mustAsk(action: string): bool {
+        pendingAction = action;
+        // Text that is still being typed counts as a change.
+        const typed = document.commitActiveEdit();
+        const closing = action === "close";
+        const active = controller.activePlan;
+        confirm.closing = closing;
+        confirm.file = fileName;
+        confirm.unsaved = controller.openPlans.filter((plan, index) => (closing || index === active) && (plan.edited || (index === active && !typed))).map(plan => plan.title);
+        confirm.conversation = closing ? controller.workspaceHasConversation : hasConversation;
+        return confirm.unsaved.length > 0 || confirm.conversation;
+    }
     function continueAction(saveFirst: bool): void {
-        confirm.close();
+        if (saveFirst && !document.commitActiveEdit())
+            return;
         if (saveFirst && !(pendingAction === "close" ? controller.saveAllDocuments() : controller.save()))
             return;
         if (pendingAction === "close") {
@@ -98,9 +114,10 @@ SK.ApplicationWindow {
         }
     }
     onClosing: close => {
-        if (!allowClose && (controller.workspaceHasPendingChanges || controller.workspaceHasConversation)) {
+        // Refused only to ask: a refused close also stops the application from quitting.
+        if (!allowClose && mustAsk("close")) {
             close.accepted = false;
-            requestAction("close", "");
+            confirm.open();
         }
     }
     Settings {
@@ -110,13 +127,19 @@ SK.ApplicationWindow {
         property alias colorScheme: window.colorScheme
         property alias textOffset: window.textOffset
         property alias showConversation: window.showConversation
-        property alias textFace: document.textFace
-        property alias narrowPage: document.narrowPage
+        property alias textFace: window.textFace
+        property alias textWidth: window.textWidth
     }
     DesktopSettings {
         id: settingsPopup
         theme: materialStyle.tokens
         target: window
+        bodySize: document.bodySize
+        families: ({
+                serif: document.familyOf("serif"),
+                mono: document.familyOf("mono")
+            })
+        bottomGap: window.showNavigation ? 56 : 8
     }
     QuickPlanSwitcher {
         id: quickPlanSwitcher
@@ -285,6 +308,7 @@ SK.ApplicationWindow {
                 Layout.fillHeight: true
                 controller: window.controller
                 activeTask: document.activeTask
+                settingsOpen: settingsPopup.visible
                 onNavigate: taskId => document.navigate(taskId)
                 onPlanRequested: index => window.switchPlan(index)
                 onOpenRequested: openDialog.open()
@@ -298,6 +322,8 @@ SK.ApplicationWindow {
                 Layout.fillHeight: true
                 controller: window.controller
                 textOffset: window.textOffset
+                textFace: window.textFace
+                textWidth: window.textWidth
                 reducedMotion: materialStyle.effectiveReducedMotion
                 leadingInset: window.showNavigation ? 0 : desktopHeader.width - 8
                 onOpenRequested: openDialog.open()
@@ -393,38 +419,10 @@ SK.ApplicationWindow {
         defaultSuffix: "md"
         onAccepted: window.controller.saveAs(selectedFile)
     }
-    SK.Dialog {
+    LeaveDialog {
         id: confirm
         objectName: "confirmChanges"
-        width: 550
-        title: qsTr("Leave this document?")
-        modal: true
-        anchors.centerIn: parent
-        closePolicy: SK.Popup.CloseOnEscape
-        contentItem: ColumnLayout {
-            spacing: 20
-            SK.Label {
-                Layout.fillWidth: true
-                text: (window.pendingAction === "close" ? window.controller.workspaceHasConversation : window.hasConversation) ? qsTr("Closing or reloading clears the affected conversations and their drafts. Saving preserves only document changes.") : qsTr("Save your document changes before leaving?")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignRight
-                SK.Button {
-                    text: qsTr("Cancel")
-                    onClicked: confirm.close()
-                }
-                SK.Button {
-                    text: qsTr("Discard and continue")
-                    onClicked: window.continueAction(false)
-                }
-                SK.Button {
-                    text: qsTr("Save document and continue")
-                    visible: window.pendingAction === "close" ? window.controller.workspaceHasDocumentEdits : (window.controller.model.dirty || window.controller.model.hasDrafts)
-                    onClicked: window.continueAction(true)
-                }
-            }
-        }
+        theme: materialStyle.tokens
+        onAccepted: save => window.continueAction(save)
     }
 }

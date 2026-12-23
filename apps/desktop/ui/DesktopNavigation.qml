@@ -15,6 +15,7 @@ Rectangle {
     signal navigate(string taskId)
     signal planRequested(int index)
     signal openRequested
+    property bool settingsOpen: false
     signal settingsRequested(Item button)
     color: "transparent"
 
@@ -185,6 +186,7 @@ Rectangle {
             Layout.preferredHeight: 40
             symbol: "settings"
             text: qsTr("Settings")
+            highlighted: nav.settingsOpen
             onClicked: nav.settingsRequested(this)
         }
     }

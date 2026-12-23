@@ -314,8 +314,11 @@ QVariantList ViewerController::openPlans() const
                 }
             }
         }
-        entries.append(QVariantMap{
-            {"title", info.fileName()}, {"folder", info.dir().dirName()}, {"path", plan->path}, {"heading", heading}});
+        entries.append(QVariantMap{{"title", info.fileName()},
+                                   {"folder", info.dir().dirName()},
+                                   {"path", plan->path},
+                                   {"heading", heading},
+                                   {"edited", plan->hasDocumentEdits()}});
     }
     return entries;
 }

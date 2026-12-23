@@ -50,20 +50,21 @@ Item {
     property var revealedAnchor: null
     // Block that the + menu inserts after; empty appends at the end.
     property string insertTarget
-    readonly property int pad: Math.max(width >= 620 ? 43 : 25, narrowPage ? (width - 720) / 2 : 0)
-    // Chosen in the document menu and kept by the window: "sans", "serif" or "mono", and a page of easy line length.
+    readonly property int pad: Math.max(width >= 620 ? 43 : 25, textWidth ? (width - textWidth) / 2 : 0)
+    // Chosen in the settings and kept by the window.
     property string textFace: "sans"
-    property bool narrowPage: false
+    property int textWidth: 0
     property bool reducedMotion: false
-    readonly property string textFamily: {
+    readonly property string textFamily: familyOf(textFace)
+    function familyOf(face: string): string {
         const wanted = {
             serif: ["Georgia", "Noto Serif", "DejaVu Serif", "Times New Roman"],
             mono: ["Menlo", "Cascadia Mono", "Consolas", "Noto Sans Mono", "DejaVu Sans Mono"]
-        }[textFace];
+        }[face];
         if (!wanted)
             return "";
         const installed = Qt.fontFamilies();
-        return wanted.find(family => installed.includes(family)) ?? (textFace === "mono" ? "monospace" : "serif");
+        return wanted.find(family => installed.includes(family)) ?? (face === "mono" ? "monospace" : "serif");
     }
     function inTextFace(base: font): font {
         return textFamily ? Qt.font({
@@ -378,27 +379,6 @@ Item {
                 enabled: !!doc.controller.path
                 onTriggered: doc.reloadRequested()
             }
-            SK.MenuSeparator {}
-            FaceItem {
-                face: "sans"
-                text: qsTr("Sans serif")
-            }
-            FaceItem {
-                face: "serif"
-                text: qsTr("Serif")
-            }
-            FaceItem {
-                face: "mono"
-                text: qsTr("Monospaced")
-            }
-            SK.MenuSeparator {}
-            SK.MenuItem {
-                objectName: "narrowPage"
-                text: qsTr("Narrow page")
-                checkable: true
-                checked: doc.narrowPage
-                onTriggered: doc.narrowPage = checked
-            }
         }
         EditorTool {
             id: docMenuButton
@@ -414,18 +394,6 @@ Item {
             active: doc.conversationOpen
             hint: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
             onClicked: doc.toggleConversation()
-        }
-    }
-    component FaceItem: SK.MenuItem {
-        id: faceItem
-        required property string face
-        objectName: "textFace_" + face
-        checkable: true
-        checked: doc.textFace === face
-        // One face is always chosen; a click must not clear it.
-        onTriggered: {
-            doc.textFace = face;
-            checked = Qt.binding(() => doc.textFace === faceItem.face);
         }
     }
     // Tools never take focus, so the block editor keeps its cursor and selection.

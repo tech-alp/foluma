@@ -132,7 +132,8 @@ if(TARGET foluma_desktop)
         desktop-qml/main.cpp
         desktop-qml/tst_EditorToolbar.qml
         desktop-qml/tst_DesktopTool.qml
-        desktop-qml/tst_CommandPalette.qml)
+        desktop-qml/tst_CommandPalette.qml
+        desktop-qml/tst_LeaveDialog.qml)
     target_link_libraries(foluma_desktop_qml_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::QuickTest)
     target_compile_definitions(foluma_desktop_qml_tests PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/desktop-qml")
     qavsi_icons_add_material_fonts(foluma_desktop_qml_tests ALL)

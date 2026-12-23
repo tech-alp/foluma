@@ -6,13 +6,20 @@ import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Material3.Theme
 
-// Appearance settings, centred over the window. The window owns and persists the values.
+// Appearance settings, above the button that opens them. The window owns and persists the values.
 // The window is not dimmed, so a colour change shows on the document right away.
 SK.Popup {
     id: popup
     objectName: "settingsPopup"
     required property Material3Theme theme
     required property QtObject target
+    // Text size of the page now, and the font family that each text face stands for.
+    required property int bodySize
+    required property var families
+    // Free space below the panel, for the button that opened it.
+    property real bottomGap: 8
+    // Widest text column in pixels; 0 is the full page.
+    readonly property list<int> widths: [560, 640, 720, 0]
     // Seed colours: the brand colour first, then a hue circle. Material3 derives every role from the seed.
     readonly property list<color> seeds: ["#a7e9c8", "#e53935", "#d81b60", "#8e24aa", "#3949ab", "#1e88e5", "#43a047", "#ffb300", "#fb8c00"]
     // Schemes that suit a document app; image-based and extreme ones stay out.
@@ -42,14 +49,18 @@ SK.Popup {
     modal: true
     dim: false
     padding: 0
-    width: 340
-    x: Math.round((parent.width - width) / 2)
-    y: Math.round((parent.height - height) / 2)
+    topPadding: 0
+    bottomPadding: 0
+    width: 320
+    x: 8
+    y: Math.max(8, parent.height - height - bottomGap)
 
     component SettingRow: RowLayout {
         property alias label: name.text
+        property alias labelFont: name.font
         Layout.fillWidth: true
-        Layout.preferredHeight: 40
+        Layout.preferredHeight: 44
+        spacing: 0
         Text {
             id: name
             Layout.fillWidth: true
@@ -58,10 +69,71 @@ SK.Popup {
         }
     }
     component SectionLabel: Text {
-        Layout.topMargin: popup.theme.spacingSmall
-        Layout.bottomMargin: popup.theme.spacingSmall
+        Layout.topMargin: 8
+        Layout.bottomMargin: 6
+        font: popup.theme.labelMedium
+        color: popup.theme.surfaceVariantForeground
+    }
+    component Divider: Rectangle {
+        Layout.fillWidth: true
+        Layout.topMargin: 10
+        Layout.bottomMargin: 6
+        implicitHeight: 1
+        color: popup.theme.outlineVariant
+    }
+    component StepValue: Text {
+        Layout.preferredWidth: 36
+        horizontalAlignment: Text.AlignHCenter
         font: popup.theme.bodyMedium
         color: popup.theme.surfaceForeground
+    }
+    // One of a few choices, side by side in a track.
+    component Segments: Rectangle {
+        id: segments
+        // { value, name, family }
+        required property var options
+        required property var value
+        required property string prefix
+        signal chosen(var value)
+        implicitHeight: 36
+        radius: popup.theme.radiusMedium
+        color: popup.theme.surfaceContainer
+        Row {
+            anchors.fill: parent
+            anchors.margins: 3
+            Repeater {
+                model: segments.options
+                delegate: T.AbstractButton {
+                    id: segment
+                    required property var modelData
+                    objectName: segments.prefix + modelData.value
+                    width: parent.width / segments.options.length
+                    height: parent.height
+                    text: modelData.name
+                    checked: segments.value === modelData.value
+                    focusPolicy: Qt.TabFocus
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: text
+                    Accessible.checked: checked
+                    onClicked: segments.chosen(modelData.value)
+                    background: Rectangle {
+                        radius: 9
+                        color: segment.checked ? popup.theme.secondaryContainer : segment.hovered ? popup.theme.surfaceContainerHigh : popup.theme.transparent
+                        border.width: segment.visualFocus ? 2 : 0
+                        border.color: popup.theme.primary
+                    }
+                    contentItem: Text {
+                        text: segment.text
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        font.family: segment.modelData.family || popup.theme.labelLarge.family
+                        font.pixelSize: popup.theme.labelLarge.pixelSize
+                        font.weight: popup.theme.labelLarge.weight
+                        color: segment.checked ? popup.theme.secondaryContainerForeground : popup.theme.surfaceForeground
+                    }
+                }
+            }
+        }
     }
     component StepButton: SK.Button {
         id: step
@@ -110,34 +182,49 @@ SK.Popup {
         }
     }
 
-    background: Rectangle {
-        color: popup.theme.surfaceContainerHigh
-        border.color: popup.theme.outlineVariant
-        radius: popup.theme.radiusLarge
+    background: RaisedCard {
+        theme: popup.theme
     }
     // The StyleKit popup ignores padding for a custom contentItem, so the margin lives here.
     contentItem: Item {
-        implicitWidth: rows.implicitWidth + 40
-        implicitHeight: rows.implicitHeight + 40
+        implicitHeight: rows.implicitHeight + 24
         ColumnLayout {
             id: rows
             anchors.fill: parent
-            anchors.margins: 20
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            anchors.topMargin: 8
+            anchors.bottomMargin: 16
             spacing: 0
-            Text {
-                Layout.bottomMargin: popup.theme.spacingSmall
-                text: qsTr("Settings")
-                font: popup.theme.titleMedium
-                color: popup.theme.surfaceForeground
+            SettingRow {
+                label: qsTr("Settings")
+                labelFont: popup.theme.titleMedium
+                StepButton {
+                    objectName: "settingsClose"
+                    Layout.rightMargin: -10
+                    icon.name: "material:close"
+                    Accessible.name: qsTr("Close settings")
+                    onClicked: popup.close()
+                }
             }
             SettingRow {
-                label: qsTr("Dark theme")
-                SK.Switch {
-                    objectName: "settingsDarkTheme"
-                    checked: popup.target.darkTheme
-                    Accessible.name: qsTr("Dark theme")
-                    // The Switch must finish its update before the style rebuilds its theme.
-                    onToggled: Qt.callLater(() => popup.target.darkTheme = checked)
+                label: qsTr("Theme")
+                Segments {
+                    Layout.preferredWidth: 148
+                    prefix: "settingsTheme_"
+                    options: [
+                        {
+                            value: "light",
+                            name: qsTr("Light")
+                        },
+                        {
+                            value: "dark",
+                            name: qsTr("Dark")
+                        }
+                    ]
+                    value: popup.target.darkTheme ? "dark" : "light"
+                    // The button must finish its click before the style rebuilds its theme.
+                    onChosen: value => Qt.callLater(() => popup.target.darkTheme = value === "dark")
                 }
             }
             SectionLabel {
@@ -183,12 +270,33 @@ SK.Popup {
                     }
                 }
             }
-            Rectangle {
+            Divider {}
+            SectionLabel {
+                text: qsTr("Font")
+            }
+            Segments {
                 Layout.fillWidth: true
-                Layout.topMargin: popup.theme.spacingLarge
-                Layout.bottomMargin: popup.theme.spacingSmall
-                implicitHeight: 1
-                color: popup.theme.outlineVariant
+                Layout.bottomMargin: 6
+                implicitHeight: 44
+                prefix: "settingsFace_"
+                options: [
+                    {
+                        value: "sans",
+                        name: qsTr("Sans")
+                    },
+                    {
+                        value: "serif",
+                        name: qsTr("Serif"),
+                        family: popup.families.serif
+                    },
+                    {
+                        value: "mono",
+                        name: qsTr("Mono"),
+                        family: popup.families.mono
+                    }
+                ]
+                value: popup.target.textFace
+                onChosen: value => popup.target.textFace = value
             }
             SettingRow {
                 label: qsTr("Text size")
@@ -199,8 +307,12 @@ SK.Popup {
                     enabled: popup.target.textOffset > -2
                     onClicked: popup.target.textOffset -= 1
                 }
+                StepValue {
+                    text: popup.bodySize
+                }
                 StepButton {
                     objectName: "settingsTextLarger"
+                    Layout.rightMargin: -10
                     icon.name: "material:add"
                     Accessible.name: qsTr("Larger text")
                     enabled: popup.target.textOffset < 6
@@ -208,8 +320,34 @@ SK.Popup {
                 }
             }
             SettingRow {
+                id: widthRow
+                readonly property int step: popup.widths.indexOf(popup.target.textWidth)
+                label: qsTr("Text width")
+                StepButton {
+                    objectName: "settingsNarrower"
+                    icon.name: "material:remove"
+                    Accessible.name: qsTr("Narrower text")
+                    enabled: widthRow.step > 0
+                    onClicked: popup.target.textWidth = popup.widths[widthRow.step - 1]
+                }
+                StepValue {
+                    objectName: "settingsWidth"
+                    text: popup.target.textWidth || qsTr("Full")
+                }
+                StepButton {
+                    objectName: "settingsWider"
+                    Layout.rightMargin: -10
+                    icon.name: "material:add"
+                    Accessible.name: qsTr("Wider text")
+                    enabled: widthRow.step < popup.widths.length - 1
+                    onClicked: popup.target.textWidth = popup.widths[widthRow.step + 1]
+                }
+            }
+            Divider {}
+            SettingRow {
                 label: qsTr("Show conversation")
                 SK.Switch {
+                    Layout.rightMargin: -8
                     checked: popup.target.showConversation
                     Accessible.name: qsTr("Show conversation")
                     onToggled: popup.target.showConversation = checked
