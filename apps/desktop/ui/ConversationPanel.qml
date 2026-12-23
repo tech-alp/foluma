@@ -103,7 +103,13 @@ Rectangle {
             onObjectAdded: (index, item) => sessionMenu.insertItem(index, item as SK.MenuItem)
             onObjectRemoved: (index, item) => sessionMenu.removeItem(item as SK.MenuItem)
         }
-        SK.MenuSeparator {}
+        SK.MenuSeparator {
+            background: null
+            contentItem: Rectangle {
+                implicitHeight: 1
+                color: panel.theme.outlineVariant
+            }
+        }
         DesktopMenuItem {
             objectName: "copyAgentSetup"
             text: qsTr("Copy agent setup")

@@ -102,7 +102,7 @@ Geçersiz, desteklenmeyen veya Foluma bloğu içermeyen Markdown kaynak görün�
 ## Mevcut sınırlar
 
 - Açıklamalarda CommonMark başlık, paragraf, liste, alıntı, kalın/italik, satır içi ve fenced kod ile bağlantı metni gösterilir. Ham HTML ve kod metin olarak kalır; görseller yüklenmez. GFM tablo/görev listesi uzantıları, matematik ve Mermaid çizimi yoktur. Başlıklar ve kullanıcı notları düz metindir.
-- Kanban sütunlar arası durum taşımasını destekler; sütun içinde yeniden sıralama yoktur ve Markdown görev sırası korunur. Görev ekleme/silme veya başlık/açıklama düzenleme bu sürümde yoktur.
+- Kanban sütunlar arası durum taşımasını destekler; sütun içinde yeniden sıralama yoktur ve Markdown görev sırası korunur. Görev eklenir, silinir; başlığı ve açıklaması kartta düzenlenir. Dar sayfada sütunlar alt alta gruplar olur.
 - Core Qt'den bağımsızdır. Public API header/source biçimindedir. `tests/toolchain` yalnız C++23 named-module exporter/importer kanıtıdır; dağıtılabilir module SDK değildir.
 - Oturum ve Qt modeli tek iş parçacığında kullanılır. Geçmiş oturum ömrü boyunca tutulur; geçmiş için bellek sınırı henüz yoktur. Yeniden açmada geçmiş sıfırlanır.
 - Host kaydetmeden önce tam içerik hash'ini karşılaştırır, ardından QSaveFile ile atomik değiştirir. Son hash kontrolüyle yazma arasında kalan yarış için işletim sistemleri arası CAS garantisi verilmez. Farklı kaydet mevcut dosyanın üzerine yazmaz.
@@ -149,4 +149,4 @@ links in the old Codex location `~/.codex/skills`.
 
 Paste a copied bitmap into a saved document with ⌘V on macOS or Ctrl+V on Windows/Linux. Foluma saves a PNG under `images/` next to the Markdown file; text paste is unchanged.
 
-See the [editor gallery](examples/editor-gallery/README.md) for Markdown, Kanban and Plan Map samples. The editor previews GFM tables and highlights fenced code with KDE Syntax Highlighting. Click a table cell to write in it, or a code block to edit its Markdown.
+See the [editor gallery](examples/editor-gallery/README.md) for Markdown, Kanban and Plan Map samples. The editor previews GFM tables and highlights fenced code with KDE Syntax Highlighting. Click a table cell to write in it, click a column head to align the column, or a code block to edit its Markdown.
