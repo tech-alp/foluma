@@ -7,7 +7,7 @@ fetchcontent_declare(
 fetchcontent_declare(
     foluma_qavsi_material3
     GIT_REPOSITORY https://github.com/Qavsi/material3.git
-    GIT_TAG a38e1b1b499e6af30bc79ea6a54067fca472243b
+    GIT_TAG 8024bb1fa24d3f9695e6c4858dc62a144aab72da
     SOURCE_SUBDIR foluma-no-add-subdirectory)
 fetchcontent_makeavailable(foluma_qavsi_icons foluma_qavsi_material3)
 block(PROPAGATE QavsiMaterial3_QML_IMPORT_DIR)
