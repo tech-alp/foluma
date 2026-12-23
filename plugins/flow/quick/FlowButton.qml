@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic as Controls
 import QtQuick.Shapes
 import Foluma.Editor
 
-// A round player button; `path` is its symbol in a 24 px box.
+// A player button; `path` is its symbol in a 24 px box.
 Controls.Button {
     id: root
     required property ViewTheme theme
@@ -29,13 +29,13 @@ Controls.Button {
         }
     }
     background: Rectangle {
-        radius: height / 2
+        radius: root.theme.radiusSmall
         color: root.filled ? root.theme.actionPrimary : root.hovered || root.down ? root.theme.surfaceContainer : "transparent"
         Rectangle {
             anchors.fill: parent
             anchors.margins: -3
             visible: root.visualFocus
-            radius: height / 2
+            radius: root.theme.radiusSmall + 3
             color: "transparent"
             border.width: 2
             border.color: root.theme.actionPrimary

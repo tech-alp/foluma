@@ -1099,7 +1099,7 @@ ListView {
         y: Math.min(view.height - height - 6, Math.max(6, view.dragPoint.y - height / 2))
         width: preview.status === Image.Ready ? preview.paintedWidth + 12 : 140
         height: preview.status === Image.Ready ? preview.paintedHeight + 12 : 100
-        radius: 8
+        radius: view.viewTheme.radius
         color: view.highlightColor
         border.color: view.accent
         opacity: 0.9

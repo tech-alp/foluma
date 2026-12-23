@@ -10,7 +10,7 @@ Controls.AbstractButton {
     hoverEnabled: true
     Accessible.name: text
     background: Rectangle {
-        radius: 6
+        radius: root.view.viewTheme.radiusSmall
         color: root.hovered ? root.view.viewTheme.surfaceRaised : root.view.viewTheme.surfaceContainer
         Rectangle {
             anchors.centerIn: parent

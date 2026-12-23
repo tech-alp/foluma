@@ -209,7 +209,7 @@ TableView {
         x: table.columnStart(table.menuColumn)
         width: table.sizes.columns[table.menuColumn] ?? 0
         height: table.contentHeight
-        radius: 8
+        radius: table.view.viewTheme.radiusSmall
         color: table.view.viewTheme.surfaceContainer
     }
     Rectangle {
@@ -220,7 +220,7 @@ TableView {
         y: table.sizes.rows.slice(0, Math.max(0, table.editRow)).reduce((sum, size) => sum + size, 0)
         width: table.sizes.columns[table.editColumn] ?? 0
         height: Math.max(table.sizes.rows[table.editRow] ?? 0, input.implicitHeight + table.linePadding * 2)
-        radius: 8
+        radius: table.view.viewTheme.radiusSmall
         color: table.view.viewTheme.surfaceContainer
         border.width: 2
         border.color: table.view.accent

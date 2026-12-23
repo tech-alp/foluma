@@ -178,7 +178,7 @@ BlockSweep {
         x: body.x - 6
         width: block.width - x
         height: block.height
-        radius: 6
+        radius: view.viewTheme.radiusSmall
         color: view.selectionColor
         opacity: 0.35
     }
@@ -362,7 +362,7 @@ BlockSweep {
                     color: "transparent"
                     border.width: 2
                     border.color: view.accent
-                    radius: 4
+                    radius: view.viewTheme.radiusExtraSmall
                 }
                 Repeater {
                     // Corner handles; the left one grows the image to the left, the right one to the right.
@@ -376,7 +376,7 @@ BlockSweep {
                         y: picture.height - height - 4
                         width: 12
                         height: 12
-                        radius: 3
+                        radius: view.viewTheme.radiusExtraSmall
                         color: view.accent
                         border.width: 2
                         border.color: view.selectedTextColor
@@ -1379,7 +1379,7 @@ BlockSweep {
                     text: qsTr("Copy")
                     onClicked: view.copyText(block.markdown.split("\n").slice(1, -1).join("\n"))
                     background: Rectangle {
-                        radius: 6
+                        radius: view.viewTheme.radiusSmall
                         color: copyCode.hovered ? view.viewTheme.surfaceRaised : view.codeBackground
                     }
                     contentItem: Text {

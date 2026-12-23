@@ -28,7 +28,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 18
         height: 18
-        radius: 5
+        radius: root.theme.radiusExtraSmall
         color: root.label === "☑" ? root.theme.actionPrimary : "transparent"
         border.width: 2
         border.color: root.label === "☑" ? root.theme.actionPrimary : root.theme.contentSecondary
