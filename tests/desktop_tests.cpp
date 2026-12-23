@@ -1214,6 +1214,28 @@ private slots:
         QVERIFY(!ui.item("actionButton"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void unknownFolumaBlockStaysEditable()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        const auto source = sample.readAll().replace("foluma.flow", "other.kind");
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1080, 900}));
+        auto *model = ui.host.model();
+        QVERIFY(model->diagnostic().isEmpty());
+        QCOMPARE(model->source().toUtf8(), source);
+        QTRY_VERIFY(ui.editor("altı adım sürer"));
+        auto *text = ui.editor("altı adım sürer");
+        text->forceActiveFocus();
+        text->setProperty("cursorPosition", text->property("text").toString().size());
+        ui.typeText("Son");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QVERIFY(model->source().contains("izle.Son"));
+        QVERIFY(model->source().contains("\"type\": \"other.kind\""));
+        QVERIFY(model->undo());
+        QCOMPARE(model->source().toUtf8(), source);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void documentMenuSitsBesideTheConversationToggle()
     {
         DesktopUi ui;

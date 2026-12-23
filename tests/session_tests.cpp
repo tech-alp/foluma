@@ -1,4 +1,5 @@
 #include "test_helpers.hpp"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <foluma/session.hpp>
 
@@ -130,6 +131,24 @@ TEST_CASE("plain Markdown is editable by block but rejects plan commands")
     CHECK(s.state().type == "markdown");
     CHECK_FALSE(s.execute({edit("status", std::string("done"))}, 0));
     CHECK_FALSE(s.dirty());
+}
+TEST_CASE("a Foluma block of an unknown type opens as plain editable Markdown")
+{
+    const std::string source = "# Title\n\n## Step\n<!-- foluma-task:a! -->\n\n```foluma\n{\"type\": "
+                               "\"other.kind\", \"items\": [1]}\n```\n\nText\n";
+    Session s(planCodec(), source);
+    REQUIRE(s.editable());
+    CHECK(s.state().type == "other.kind");
+    CHECK(s.state().source == source);
+    const auto fence = std::ranges::find_if(s.state().blocks, [&](const Block &block) {
+        return s.state().source.substr(block.begin, block.end - block.begin).starts_with("```foluma");
+    });
+    REQUIRE(fence != s.state().blocks.end());
+    CHECK(fence->type == "markdown");
+    CHECK_FALSE(s.execute({edit("status", std::string("done"))}, 0));
+    const auto text = s.state().blocks.back().id;
+    REQUIRE(s.execute({{"", text, "block.text", std::string("New text")}}, 0));
+    CHECK(s.state().source == replaced(source, "\nText\n", "\nNew text\n"));
 }
 TEST_CASE("CRLF BOM and unchanged surrounding bytes survive a command")
 {

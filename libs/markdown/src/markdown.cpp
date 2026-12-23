@@ -277,13 +277,18 @@ void Registry::add(std::shared_ptr<const Plugin> p)
     }
     plugins_.emplace(std::move(type), std::move(p));
 }
+std::shared_ptr<const Plugin> Registry::find(const std::string &type) const
+{
+    const auto it = plugins_.find(type);
+    return it == plugins_.end() ? nullptr : it->second;
+}
 std::shared_ptr<const Plugin> Registry::get(const std::string &type) const
 {
-    auto it = plugins_.find(type);
-    if (it == plugins_.end()) {
+    auto plugin = find(type);
+    if (!plugin) {
         fail("Unsupported block type: " + type);
     }
-    return it->second;
+    return plugin;
 }
 std::vector<std::shared_ptr<const Plugin>> Registry::plugins() const
 {
@@ -348,6 +353,34 @@ State MarkdownCodec::parse(std::string source) const
     input.metadata = input.source.substr(input.bodyBegin, input.bodyEnd - input.bodyBegin);
     // Lines references the original string, now moved: create a view of the owned bytes.
     Lines owned(input.source);
+    std::vector<std::set<std::string>> keys;
+    auto callback = [&](int depth, nlohmann::json::parse_event_t event, nlohmann::json &value) {
+        if (depth > 128) {
+            fail("JSON nesting exceeds 128 levels");
+        }
+        if (event == nlohmann::json::parse_event_t::object_start) {
+            keys.emplace_back();
+        }
+        if (event == nlohmann::json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second) {
+            fail("Duplicate JSON key");
+        }
+        if (event == nlohmann::json::parse_event_t::object_end) {
+            keys.pop_back();
+        }
+        return true;
+    };
+    auto json = nlohmann::json::parse(input.metadata, callback);
+    if (!json.is_object() || !json.contains("type") || !json["type"].is_string()) {
+        fail("Block type must be a string");
+    }
+    const auto type = json["type"].get<std::string>();
+    const auto plugin = registry_.find(type);
+    if (!plugin) {
+        // A newer Foluma or another program owns this block: show it as text and keep it.
+        State plain{input.source, {}, {}, type, nullptr, splitBlocks(root.get(), owned, {}, nullptr), 1};
+        plain.nextBlockId = plain.blocks.size() + 1;
+        return plain;
+    }
     std::vector<cmark_node *> headings;
     for (auto n = cmark_node_first_child(root.get()); n; n = cmark_node_next(n)) {
         if (cmark_node_get_type(n) == CMARK_NODE_HEADING && cmark_node_get_heading_level(n) <= 2) {
@@ -394,27 +427,6 @@ State MarkdownCodec::parse(std::string source) const
         input.sections.push_back(
             {id, headingText, input.source.substr(begin, end - begin), begin, end, owned.offset(line)});
     }
-    std::vector<std::set<std::string>> keys;
-    auto callback = [&](int depth, nlohmann::json::parse_event_t event, nlohmann::json &value) {
-        if (depth > 128) {
-            fail("JSON nesting exceeds 128 levels");
-        }
-        if (event == nlohmann::json::parse_event_t::object_start) {
-            keys.emplace_back();
-        }
-        if (event == nlohmann::json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second) {
-            fail("Duplicate JSON key");
-        }
-        if (event == nlohmann::json::parse_event_t::object_end) {
-            keys.pop_back();
-        }
-        return true;
-    };
-    auto json = nlohmann::json::parse(input.metadata, callback);
-    if (!json.is_object() || !json.contains("type") || !json["type"].is_string()) {
-        fail("Block type must be a string");
-    }
-    const auto plugin = registry_.get(json["type"].get<std::string>());
     auto state = plugin->decode(input);
     state.blocks = splitBlocks(root.get(), owned, input.sections, metadata, plugin.get(), &state);
     state.nextBlockId = state.blocks.size() + 1;

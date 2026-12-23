@@ -34,7 +34,7 @@ TEST_CASE("invalid metadata is rejected")
              {"\"schemaVersion\":1", "\"schemaVersion\":2"},
              {"\"schemaVersion\":1", "\"schemaVersion\":1.0"},
              {"\"schemaVersion\":1", "\"schemaVersion\":1,\"schemaVersion\":1"},
-             {"\"type\":\"foluma.plan\"", "\"type\":\"unknown\""},
+             {"\"type\":\"foluma.plan\"", "\"type\":7"},
              {"\"title\":\"Yayın\"", "\"title\":\"\""},
              {"\"status\":\"todo\"", "\"status\":\"blocked\""},
              {"\"reviewed\":false", "\"reviewed\":0"},

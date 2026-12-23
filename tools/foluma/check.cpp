@@ -33,6 +33,9 @@ QJsonObject checkFile(const QString &path)
     int tasks = 0, views = 0;
     try {
         const auto state = planCodec()->parse(source);
+        if (!state.model && state.type != "markdown") {
+            throw std::runtime_error("Unsupported block type: " + state.type);
+        }
         const auto &model = plan(state);
         const auto viewBlocks = PlanPlugin{}.viewBlocks();
         tasks = int(model.tasks.size());

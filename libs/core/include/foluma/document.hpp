@@ -23,6 +23,7 @@ struct Block
 };
 struct State
 {
+    // Without a model the document is plain Markdown; type then names the unknown Foluma block, if any.
     std::string source, documentId, blockId, type;
     std::shared_ptr<const Model> model;
     std::vector<Block> blocks;

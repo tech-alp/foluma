@@ -55,6 +55,8 @@ class Registry
 {
 public:
     void add(std::shared_ptr<const Plugin>);
+    // Null for a type that no plugin owns; get() throws instead.
+    std::shared_ptr<const Plugin> find(const std::string &) const;
     std::shared_ptr<const Plugin> get(const std::string &) const;
     std::vector<std::shared_ptr<const Plugin>> plugins() const;
 
