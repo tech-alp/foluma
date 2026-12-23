@@ -872,7 +872,6 @@ Item {
                     theme: doc.theme
                     objectName: "addBlock_" + gutterRow.blockId
                     size: 24
-                    radius: 6
                     symbol: "plus"
                     ink: doc.theme.surfaceVariantForeground
                     hint: qsTr("Add block below")
@@ -1213,7 +1212,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 12
         height: 96
-        radius: 11
+        radius: 12
         gradient: Gradient {
             GradientStop {
                 position: 0

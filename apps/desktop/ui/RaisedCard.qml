@@ -7,7 +7,7 @@ Rectangle {
     required property DesktopTheme theme
     color: theme.popup
     border.color: theme.outlineVariant
-    radius: 10
+    radius: theme.radiusMedium
     RectangularShadow {
         z: -1
         anchors.fill: parent

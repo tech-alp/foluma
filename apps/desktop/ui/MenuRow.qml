@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 
 // One line of a menu: symbol, name and its keys. Takes no focus, so the caret stays in the document.
@@ -19,35 +18,15 @@ SK.ItemDelegate {
     topPadding: 0
     bottomPadding: 0
     background: Rectangle {
-        radius: 6
+        radius: row.theme.radiusSmall
         color: row.highlighted || row.hovered || row.down ? row.theme.hover : row.theme.transparent
     }
-    contentItem: RowLayout {
-        spacing: 9
-        DesktopGlyph {
-            symbol: row.symbol
-            size: 17
-            color: row.theme.bodyForeground
-        }
-        Text {
-            Layout.fillWidth: true
-            text: row.text
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            font: row.labelFont
-            color: row.theme.surfaceForeground
-        }
-        Text {
-            visible: !!text
-            text: row.keys
-            font: row.theme.smallFont
-            color: row.theme.surfaceVariantForeground
-        }
-        DesktopGlyph {
-            visible: !!row.trailing
-            symbol: row.trailing
-            size: 14
-            color: row.theme.surfaceVariantForeground
-        }
+    contentItem: MenuRowContent {
+        theme: row.theme
+        symbol: row.symbol
+        text: row.text
+        keys: row.keys
+        trailing: row.trailing
+        labelFont: row.labelFont
     }
 }

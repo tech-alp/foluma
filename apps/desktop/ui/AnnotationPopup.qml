@@ -92,7 +92,7 @@ SK.Popup {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
-                radius: 10
+                radius: card.theme.radiusSmall
                 color: card.theme.surfaceContainerHigh
                 border.width: field.activeFocus ? 1 : 0
                 border.color: card.theme.primary

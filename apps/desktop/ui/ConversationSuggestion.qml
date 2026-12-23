@@ -80,8 +80,6 @@ ColumnLayout {
                 Layout.leftMargin: -8
                 Layout.maximumWidth: card.width + 8
                 theme: card.theme
-                size: 26
-                radius: 6
                 trailing: "arrow-up-left"
                 ink: card.theme.surfaceForeground
                 text: card.controller.model.task(edit.modelData.taskId ?? "").title ?? qsTr("Suggested edit")

@@ -256,7 +256,6 @@ Rectangle {
                     readonly property bool arrow: enabled && (plan.hovered || hovered || visualFocus)
                     enabled: !!branch.activity.tasks
                     opacity: 1
-                    radius: 6
                     symbol: !arrow ? "file-text" : branch.expanded ? "caret-down" : "caret-right"
                     iconSize: arrow ? 14 : 18
                     ink: plan.ink

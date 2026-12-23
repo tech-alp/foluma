@@ -100,7 +100,7 @@ SK.Popup {
         color: popup.theme.surfaceContainer
         Row {
             anchors.fill: parent
-            anchors.margins: 3
+            anchors.margins: 4
             Repeater {
                 model: segments.options
                 delegate: T.AbstractButton {
@@ -117,7 +117,7 @@ SK.Popup {
                     Accessible.checked: checked
                     onClicked: segments.chosen(modelData.value)
                     background: Rectangle {
-                        radius: 9
+                        radius: popup.theme.radiusSmall
                         color: segment.checked ? popup.theme.secondaryContainer : segment.hovered ? popup.theme.hover : popup.theme.transparent
                         border.width: segment.visualFocus ? 2 : 0
                         border.color: popup.theme.primary

@@ -17,6 +17,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlProperty>
 #include <QQuickItem>
+#include <QQuickItemGrabResult>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
 #include <QRegularExpression>
@@ -1883,14 +1884,20 @@ private slots:
         QTRY_VERIFY(ui.shown("selectionBold"));
         for (const auto *name : {"selectionBold", "selectionStrikethrough", "addNote", "closeConversation"}) {
             auto *tool = ui.item(name);
-            auto *surface = tool->property("background").value<QQuickItem *>();
+            // The plate that Qavsi paints inside the StyleKit background.
+            auto *surface = named(tool, "material3.small.background");
             QVERIFY2(surface, name);
+            const auto picture = [&] {
+                const auto grab = tool->grabToImage();
+                return grab && QTest::qWaitFor([&] { return !grab->image().isNull(); }) ? grab->image() : QImage();
+            };
+            const auto rest = picture();
             QCOMPARE(surface->property("radius").toReal(), 8.0);
             const auto at = tool->mapToScene(tool->boundingRect().center()).toPoint();
             QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, at);
             QVERIFY(tool->property("pressed").toBool());
             QCOMPARE(surface->property("radius").toReal(), 8.0);
-            QVERIFY(surface->property("color").value<QColor>().alpha() > 0);
+            QTRY_VERIFY(picture() != rest);
             // Released outside, so the tool does nothing.
             QTest::mouseMove(ui.window, QPoint(2, 2));
             QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, QPoint(2, 2));

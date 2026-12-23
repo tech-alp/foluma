@@ -20,7 +20,6 @@ SK.Popup {
     padding: 0
     background: RaisedCard {
         theme: popup.theme
-        radius: 14
     }
 
     readonly property var matches: {

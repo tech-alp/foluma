@@ -47,6 +47,10 @@ typography:
     fontFamily: Inter Variable
     fontSize: 14px
     fontWeight: 550
+  title:
+    fontFamily: Inter Variable
+    fontSize: 18px
+    fontWeight: 600
 rounded:
   extraSmall: 4px
   small: 8px
@@ -95,13 +99,13 @@ components:
   menu-row:
     textColor: "{colors.surfaceForeground}"
     typography: "{typography.ui}"
-    rounded: 6px
+    rounded: "{rounded.small}"
     height: 30px
   menu-row-hover:
     backgroundColor: "{colors.hover}"
   raised-card:
     backgroundColor: "{colors.popup}"
-    rounded: 10px
+    rounded: "{rounded.medium}"
 ---
 
 # Foluma
@@ -160,6 +164,7 @@ Varsayılan tema koyudur. Açık temada roller aynı kalır, değerler değişir
 - Kabuk, menü ve paneller `ui` kullanır; düğme ve araç yazısı `uiStrong`.
 - Kısayol, zaman ve alt satır gibi ikincil bilgi `small` kullanır.
 - Konuşma metni `chat`, konuşma başlıkları `chatStrong` kullanır.
+- Soru soran pencerenin başlığı `title` kullanır.
 - Belgenin yazı tipi, boyutu ve satır genişliği okuyanın seçimidir; kabuk ölçekleri belgeye uygulanmaz.
 
 Ara ağırlıklar yalnız `DesktopTheme.face()` ile doğru çizilir.
@@ -175,6 +180,7 @@ Zemini, ince kenarı ve gölgeyi bu bileşen verir.
 
 ## Shapes
 
+Pencerenin üstünde duran yüzey `medium`, içindeki satır, alan ve araç `small` köşe alır; aralarında `unit` boşluk kalır.
 Düğmeler tam yuvarlak değildir; Qavsi'nin `square` biçimiyle `small` köşe alır.
 
 ## Motion
@@ -186,8 +192,8 @@ Kullanıcı azaltılmış hareketi seçtiğinde geçişler ve bildirim animasyon
 Bir denetimin rengini, köşesini ve durumlarını Qavsi Material3 tarifi verir; Foluma tarifi seçer ve gerekirse ölçüyü ayarlar.
 
 - **Karar düğmesi** (`DesktopButton`): Yüzeyin ana eylemi `key` alır. Vazgeçme eylemi gri kalır. İşi silen eylem `danger` alır.
-- **Araç** (`DesktopTool`): Sessiz simge düğmesidir; zemini yalnız üzerine gelince ya da etkinken görünür. İpucu aracın adını ve kısayolunu söyler. Menü açan araç bunu okla gösterir.
-- **Menü satırı** (`MenuRow`): Simge, ad ve kısayol sırasıyla dizilir.
+- **Araç** (`DesktopTool`): Boyu 28 px; satır içinde 24, yüzen araç çubuğunda 32 px. Sessiz simge düğmesidir; zemini yalnız üzerine gelince ya da etkinken görünür. İpucu aracın adını ve kısayolunu söyler. Menü açan araç bunu okla gösterir.
+- **Menü satırı** (`MenuRow`, yerel menüde `DesktopMenuItem`): İçeriğini `MenuRowContent` çizer. Simge, ad ve kısayol sırasıyla dizilir.
 - **Simge** (`DesktopGlyph`): Phosphor adını alır ve rengini rol adından boyar.
 - **Bildirim** (`DesktopToasts`): `inverseSurface` üzerinde kısa mesajdır; geri alma önerisi bir sonraki düzenlemeyle kapanır.
 

@@ -75,9 +75,7 @@ SK.Popup {
                 text: dialog.question
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.family: dialog.theme.chatStrongFont.family
-                font.pixelSize: 18
-                font.weight: Font.DemiBold
+                font: dialog.theme.titleFont
                 color: dialog.theme.surfaceForeground
                 Accessible.role: Accessible.Heading
                 Accessible.name: text

@@ -51,7 +51,6 @@ SK.Popup {
     closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
     background: RaisedCard {
         theme: popup.theme
-        radius: 14
     }
     onAboutToShow: {
         chosen = null;

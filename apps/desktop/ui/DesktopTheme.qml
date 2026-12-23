@@ -46,6 +46,8 @@ Material3Theme {
     readonly property font smallFont: face(12, 450)
     readonly property font chatFont: face(14, 450)
     readonly property font chatStrongFont: face(14, 550)
+    // The question of a dialog.
+    readonly property font titleFont: face(18, 600)
     // Qt picks a named instance for a weight; the axis gives the weights between them.
     function face(pixelSize: int, weight: int, family = fontFamily, letterSpacing = 0): font {
         return Qt.font({

@@ -39,7 +39,6 @@ Item {
         anchors.fill: parent
         implicitWidth: tools.implicitWidth + 8
         theme: root.theme
-        radius: 14
         opacity: root.editing ? 1 : 0
         visible: opacity > 0
         enabled: root.editing
@@ -117,7 +116,7 @@ Item {
         theme: root.theme
         focusPolicy: Qt.NoFocus
         implicitHeight: root.editing ? 32 : 40
-        radius: root.editing ? 10 : 14
+        radius: root.editing ? root.theme.radiusSmall : root.theme.radiusMedium
         symbol: !root.editing ? "pencil-simple" : root.menuOpen ? "x" : "plus-bold"
         iconSize: root.editing ? 16 : 18
         Accessible.name: !root.editing ? qsTr("Edit") : root.menuOpen ? qsTr("Close block menu") : qsTr("Add block")
@@ -176,7 +175,6 @@ Item {
         theme: root.theme
         focusPolicy: Qt.NoFocus
         size: 32
-        radius: 10
         onPressed: blockMenu.close()
     }
     // A tool that opens a menu says so with an arrow.

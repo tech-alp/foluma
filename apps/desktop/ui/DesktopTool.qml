@@ -18,7 +18,6 @@ SK.Button {
     property bool active: false
     property int size: 28
     property int iconSize: 18
-    property int radius: 8
     property color ink: theme.bodyForeground
     implicitWidth: text ? contentItem.implicitWidth + leftPadding + rightPadding : size
     implicitHeight: size
@@ -28,15 +27,24 @@ SK.Button {
     bottomPadding: 0
     opacity: enabled ? 1 : 0.4
     Accessible.name: hint || text
-    background: Rectangle {
-        radius: tool.radius
-        color: tool.active ? tool.theme.secondaryContainer : tool.hovered || tool.down ? tool.theme.hover : tool.theme.transparent
-        border.width: tool.visualFocus ? 2 : 0
-        border.color: tool.theme.primary
-    }
+    // Only the plate of the tool takes room, so tools can stand close together.
+    leftInset: 0
+    rightInset: 0
+    topInset: 0
+    bottomInset: 0
+    SK.StyleVariation.variations: ["square", "iconStandard"]
     contentItem: Item {
         implicitWidth: row.implicitWidth
         implicitHeight: row.implicitHeight
+        // Qavsi shows a chosen quiet button by its ink alone.
+        Rectangle {
+            visible: tool.active
+            x: -tool.leftPadding
+            width: tool.width
+            height: tool.height
+            radius: tool.theme.radiusSmall
+            color: tool.theme.secondaryContainer
+        }
         RowLayout {
             id: row
             anchors.centerIn: parent
@@ -80,7 +88,7 @@ SK.Button {
             // Above the tool, or below it at the top of the window.
             y: tool.mapToItem(null, 0, 0).y < implicitHeight + 12 ? tool.height + 4 : -implicitHeight - 4
             contentItem: RowLayout {
-                spacing: 10
+                spacing: tool.theme.spacingSmall
                 Text {
                     text: toolTip.text
                     font: toolTip.font

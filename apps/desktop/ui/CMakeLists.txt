@@ -23,6 +23,7 @@ if(FOLUMA_BUILD_DESKTOP)
         KeyIconButton.qml
         DesktopMenuItem.qml
         MenuRow.qml
+        MenuRowContent.qml
         AgentMark.qml
         TaskStatusButton.qml
         TaskHeadingTools.qml
