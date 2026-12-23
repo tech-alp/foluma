@@ -109,14 +109,12 @@ ColumnLayout {
         Layout.topMargin: 14
         spacing: 6
         DesktopButton {
-            theme: card.theme
             objectName: card.batch ? "acceptProposal_" + card.message.row : "acceptProposal"
             key: true
             text: qsTr("Accept")
             onClicked: card.controller.review.accept(card.message.id, card.message.anchor.taskId || "")
         }
         DesktopButton {
-            theme: card.theme
             objectName: card.batch ? "rejectProposal_" + card.message.row : "rejectProposal"
             text: qsTr("Reject")
             onClicked: card.controller.review.reject(card.message.id)

@@ -91,7 +91,6 @@ ColumnLayout {
         visible: note.editing
         spacing: note.theme.spacingUnit
         DesktopButton {
-            theme: note.theme
             key: true
             objectName: "saveQueuedNote_" + note.message.row
             enabled: !!editor.text.trim()
@@ -100,7 +99,6 @@ ColumnLayout {
                 note.editing = false
         }
         DesktopButton {
-            theme: note.theme
             objectName: "cancelQueuedEdit_" + note.message.row
             text: qsTr("Cancel")
             onClicked: note.editing = false

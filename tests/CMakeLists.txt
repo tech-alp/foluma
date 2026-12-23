@@ -133,6 +133,7 @@ if(TARGET foluma_desktop)
         desktop-qml/main.cpp
         desktop-qml/tst_EditorToolbar.qml
         desktop-qml/tst_ConversationSuggestion.qml
+        desktop-qml/tst_DesktopButton.qml
         desktop-qml/tst_DesktopGlyph.qml
         desktop-qml/tst_DesktopTool.qml
         desktop-qml/tst_CommandPalette.qml

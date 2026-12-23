@@ -53,7 +53,6 @@ SK.Popup {
     onOpened: (discard.visible ? cancel : proceed).forceActiveFocus(Qt.PopupFocusReason)
 
     component Choice: DesktopButton {
-        theme: dialog.theme
         Keys.onReturnPressed: click()
         Keys.onEnterPressed: click()
     }

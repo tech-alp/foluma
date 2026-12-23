@@ -110,12 +110,11 @@ Item {
             }
         }
     }
-    DesktopButton {
+    KeyIconButton {
         id: mainButton
         objectName: "toolbarMain"
         anchors.centerIn: parent
         theme: root.theme
-        key: true
         focusPolicy: Qt.NoFocus
         implicitHeight: root.editing ? 32 : 40
         radius: root.editing ? 10 : 14

@@ -980,7 +980,6 @@ Item {
             }
             DesktopButton {
                 id: openFile
-                theme: doc.theme
                 key: true
                 visible: !doc.controller.path
                 symbol: "folder-open"

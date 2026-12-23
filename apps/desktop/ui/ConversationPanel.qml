@@ -243,7 +243,6 @@ Rectangle {
                     wrapMode: Text.Wrap
                 }
                 DesktopButton {
-                    theme: panel.theme
                     key: true
                     objectName: "copyAgentConnection"
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -290,7 +289,6 @@ Rectangle {
                     }
                     DesktopButton {
                         objectName: "sendQueuedNotes"
-                        theme: panel.theme
                         key: true
                         text: panel.queued.length === 1 ? qsTr("Send") : qsTr("Send all")
                         onClicked: if (panel.review.sendQueuedNotes())
@@ -415,11 +413,10 @@ Rectangle {
                                 panel.review.conversationDraft = text
                         }
                     }
-                    DesktopButton {
+                    KeyIconButton {
                         objectName: "sendToAgent"
                         Layout.alignment: Qt.AlignBottom
                         theme: panel.theme
-                        key: true
                         implicitHeight: 28
                         symbol: "arrow-up-bold"
                         Accessible.name: qsTr("Send")

@@ -141,13 +141,11 @@ SK.Popup {
                 }
                 DesktopButton {
                     objectName: "cancelAnnotation"
-                    theme: card.theme
                     text: qsTr("Cancel")
                     onClicked: card.close()
                 }
                 DesktopButton {
                     objectName: "queueAnnotation"
-                    theme: card.theme
                     key: true
                     text: qsTr("Add note")
                     enabled: !!field.text.trim()
