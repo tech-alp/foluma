@@ -2,10 +2,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QuickQanava as Qan
+import Foluma.Editor
 
 PlanQanavaGraph {
     id: root
-    property PlanMapPalette mapTheme: PlanMapPalette {}
+    property ViewTheme mapTheme: ViewTheme {}
     property string selectedId: ""
     property string connectionFrom: ""
     property string connectionError: ""

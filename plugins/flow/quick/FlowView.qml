@@ -7,13 +7,8 @@ import Foluma.Text as Rich
 Column {
     id: root
     required property DocumentSession session
-    property FlowPalette colors: FlowPalette {}
+    property ViewTheme theme: ViewTheme {}
     property bool reducedMotion: false
-    property bool dark: false
-    property var syntaxPalette: ({})
-    property color codeBackground: "#e7e8ee"
-    property font textFont
-    property string codeFamily
     // Id of the step shown; the host can keep it while the view is away.
     property string currentId
 
@@ -110,11 +105,10 @@ Column {
         id: map
         objectName: "flowMap"
         width: root.width
-        colors: root.colors
+        theme: root.theme
         steps: root.steps
         current: root.current
         trail: root.trail
-        fontFamily: root.textFont.family
         onPicked: index => root.pick(index)
     }
     Item {
@@ -127,7 +121,7 @@ Column {
             FlowButton {
                 objectName: "flowPrevious"
                 text: qsTr("Previous step")
-                colors: root.colors
+                theme: root.theme
                 path: "M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"
                 enabled: root.current > 0
                 onClicked: root.pick(root.current - 1)
@@ -135,7 +129,7 @@ Column {
             FlowButton {
                 objectName: "flowPlay"
                 text: root.playing ? qsTr("Pause") : qsTr("Play")
-                colors: root.colors
+                theme: root.theme
                 filled: true
                 path: root.playing ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"
                 onClicked: root.playing ? root.stop() : root.play()
@@ -143,7 +137,7 @@ Column {
             FlowButton {
                 objectName: "flowNext"
                 text: qsTr("Next step")
-                colors: root.colors
+                theme: root.theme
                 path: "M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"
                 enabled: root.current < root.steps.length - 1
                 onClicked: root.pick(root.current + 1)
@@ -159,10 +153,10 @@ Column {
             text: root.step?.title ?? ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            font.family: root.textFont.family
+            font.family: root.theme.fontFamily
             font.pixelSize: 16
             font.weight: Font.DemiBold
-            color: root.colors.text
+            color: root.theme.contentPrimary
         }
         Text {
             id: count
@@ -170,9 +164,9 @@ Column {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: (root.hasSamples ? qsTr("Step %1 of %2, sample data") : qsTr("Step %1 of %2")).arg(root.current + 1).arg(root.steps.length)
-            font.family: root.textFont.family
+            font.family: root.theme.fontFamily
             font.pixelSize: 13
-            color: root.colors.mutedText
+            color: root.theme.contentSecondary
         }
     }
     Rich.MarkdownView {
@@ -180,14 +174,14 @@ Column {
         width: root.width
         visible: !!markdown
         markdown: root.step?.text ?? ""
-        font.family: root.textFont.family
+        font.family: root.theme.fontFamily
         font.pixelSize: 15
-        color: root.colors.text
-        linkColor: root.colors.active
-        codeBackground: root.codeBackground
-        dark: root.dark
-        syntaxPalette: root.syntaxPalette
-        monospaceFamily: root.codeFamily
+        color: root.theme.contentPrimary
+        linkColor: root.theme.actionPrimary
+        codeBackground: root.theme.surfaceContainer
+        dark: root.theme.dark
+        syntaxPalette: root.theme.syntaxPalette
+        monospaceFamily: root.theme.codeFamily
         onLinkRequested: target => root.linkRequested(target)
     }
     Grid {
@@ -208,12 +202,7 @@ Column {
                 return from.length ? qsTr("Takes, from %1").arg(from.join(", ")) : qsTr("Takes");
             }
             samples: root.step?.inputs ?? []
-            colors: root.colors
-            syntaxPalette: root.syntaxPalette
-            dark: root.dark
-            codeBackground: root.codeBackground
-            fontFamily: root.textFont.family
-            codeFamily: root.codeFamily
+            theme: root.theme
         }
         FlowSample {
             objectName: "flowGives"
@@ -223,12 +212,7 @@ Column {
                 return to.length ? qsTr("Gives, to %1").arg(to.join(", ")) : qsTr("Gives");
             }
             samples: root.step?.output ?? []
-            colors: root.colors
-            syntaxPalette: root.syntaxPalette
-            dark: root.dark
-            codeBackground: root.codeBackground
-            fontFamily: root.textFont.family
-            codeFamily: root.codeFamily
+            theme: root.theme
         }
     }
 }

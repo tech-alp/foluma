@@ -10,17 +10,19 @@ ListView {
     readonly property DocumentBlocks blocks: session.blocks
     readonly property string revision: String(session.revision)
 
-    property bool dark: false
-    property color foreground: "black"
-    property color muted: "gray"
-    property color accent: "blue"
-    property color ruleColor: "lightgray"
-    property color codeBackground: ruleColor
+    // The host sets the look here once; plugin views read the same object.
+    property ViewTheme viewTheme: ViewTheme {}
+    property bool dark: viewTheme.dark
+    property color foreground: viewTheme.contentPrimary
+    property color muted: viewTheme.contentSecondary
+    property color accent: viewTheme.actionPrimary
+    property color ruleColor: viewTheme.outlineSubtle
+    property color codeBackground: viewTheme.surfaceContainer
     // Code colours by KSyntaxHighlighting text style; see MarkdownRenderer.syntaxPalette.
-    property var syntaxPalette: ({})
-    property color selectionColor: "lightblue"
-    property color selectedTextColor: foreground
-    property color highlightColor: "#200000ff"
+    property var syntaxPalette: viewTheme.syntaxPalette
+    property color selectionColor: viewTheme.actionContainer
+    property color selectedTextColor: viewTheme.actionContent
+    property color highlightColor: viewTheme.actionContainer
     readonly property int paragraphLineHeight: 120
     property font bodyFont
     property font titleFont

@@ -32,7 +32,7 @@ qt_add_qml_module(
     PlanMapBlock.qml
     PlanTaskBlock.qml
     FocusView.qml
-    PlanMapPalette.qml
+    PlanStatus.qml
     PlanMapIcon.qml
     PlanMapRelation.qml
     PlanMapButton.qml

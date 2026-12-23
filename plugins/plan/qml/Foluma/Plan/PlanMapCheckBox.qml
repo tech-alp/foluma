@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import Foluma.Editor
 
 Controls.CheckBox {
     id: root
-    required property PlanMapPalette mapTheme
+    required property ViewTheme mapTheme
     implicitHeight: 44
     padding: 12
     spacing: 10

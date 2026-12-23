@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import Foluma.Editor
 
 Controls.Button {
     id: root
-    required property PlanMapPalette mapTheme
+    required property ViewTheme mapTheme
     implicitWidth: implicitContentWidth + leftPadding + rightPadding
     implicitHeight: 38
     padding: 10

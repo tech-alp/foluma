@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
+import Foluma.Editor
 
 Controls.Control {
     id: root
@@ -8,7 +9,7 @@ Controls.Control {
     property string selectedId: ""
     property string stageId: ""
     property bool compactDetailsOpen: false
-    property PlanMapPalette mapTheme: PlanMapPalette {}
+    property ViewTheme mapTheme: ViewTheme {}
     readonly property var graph: sourceModel.graph
     signal selectTask(string id)
     signal linkRequested(url target)

@@ -3,11 +3,12 @@ import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import Foluma.Desktop
 import Foluma.Plan as Plan
+import Foluma.Editor
 
 Controls.Control {
     id: root
     required property ViewerController controller
-    property Plan.PlanMapPalette mapTheme: Plan.PlanMapPalette {}
+    property ViewTheme mapTheme: ViewTheme {}
     signal openRequested
     signal saveAsRequested
     signal reloadRequested

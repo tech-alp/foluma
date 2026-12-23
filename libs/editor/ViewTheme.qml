@@ -1,0 +1,34 @@
+import QtQuick
+
+// The look of a document and of every plugin view in it. The host fills it once in DocumentView.viewTheme;
+// a view takes its colours, faces and corners only from here. The defaults suit a light host.
+QtObject {
+    property bool dark: false
+    property string fontFamily: Application.font.family
+    property string codeFamily: "Menlo"
+    // Corner of a surface and of the cards on it.
+    property int radius: 12
+    property color surfaceCanvas: "#f7f9fc"
+    property color surfaceContainer: "#ffffff"
+    property color surfaceRaised: "#eef3fa"
+    property color outlineSubtle: "#dfe5ee"
+    property color contentPrimary: "#1e2c45"
+    property color contentSecondary: "#5f6e85"
+    property color connector: "#9ca9bd"
+    property color actionPrimary: "#0866ff"
+    // Text and marks on actionPrimary and statusSuccess.
+    property color actionForeground: "#ffffff"
+    // Selected text and items.
+    property color actionContainer: "#eaf2ff"
+    property color actionContent: "#005be8"
+    // The one step or item a view is at.
+    property color currentContainer: "#d6e3ff"
+    property color currentContent: "#001b3e"
+    property color statusSuccess: "#218b59"
+    property color statusSuccessContainer: "#e2f3ea"
+    property color statusSuccessContent: "#176b43"
+    property color statusWarning: "#a65c00"
+    property color statusWarningContainer: "#fff0d5"
+    // Code colours by KSyntaxHighlighting text style; see MarkdownRenderer.syntaxPalette.
+    property var syntaxPalette: ({})
+}

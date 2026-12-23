@@ -1,6 +1,7 @@
 #include "test_helpers.hpp"
 #include <QClipboard>
 #include <QDir>
+#include <QDirIterator>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -18,6 +19,7 @@
 #include <QQuickItem>
 #include <QQuickTextDocument>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTextBlock>
@@ -1324,14 +1326,14 @@ private slots:
         QTRY_COMPARE(model->source(), QString("Intro\n\n```json out\n{ }\n1\n```\n\nfirst\n\nsecond\n\nNext\n"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
-    void embeddedViewsUseTheSelectionColoursOfTheDocument_data()
+    void embeddedViewsUseTheThemeOfTheDocument_data()
     {
         QTest::addColumn<QString>("fixture");
         QTest::addColumn<QStringList>("views");
         QTest::newRow("flow") << "note-flow.md" << QStringList{"documentFlow"};
         QTest::newRow("plan") << "explicit-plan-views.md" << QStringList{"documentKanban", "documentPlanMap"};
     }
-    void embeddedViewsUseTheSelectionColoursOfTheDocument()
+    void embeddedViewsUseTheThemeOfTheDocument()
     {
         QFETCH(QString, fixture);
         QFETCH(QStringList, views);
@@ -1339,8 +1341,12 @@ private slots:
         QVERIFY(sample.open(QIODevice::ReadOnly));
         DesktopUi ui;
         QVERIFY(ui.open(sample.readAll(), {1280, 1000}));
+        // Another face than the default, so a view that forgets the theme shows.
+        ui.item("desktopDocument")->setProperty("textFace", "serif");
         const auto wanted = ui.item("documentScroll")->property("selectionColor").value<QColor>();
         const auto wantedText = ui.item("documentScroll")->property("selectedTextColor").value<QColor>();
+        auto *theme = ui.item("documentScroll")->property("viewTheme").value<QObject *>();
+        const QStringList families{theme->property("fontFamily").toString(), theme->property("codeFamily").toString()};
         for (const auto &name : views) {
             QTRY_VERIFY2(ui.item(name), qPrintable(name));
             QList<QQuickItem *> pending{ui.item(name)};
@@ -1351,8 +1357,29 @@ private slots:
                     QCOMPARE(item->property("selectionColor").value<QColor>(), wanted);
                     QCOMPARE(item->property("selectedTextColor").value<QColor>(), wantedText);
                 }
+                const bool drawn = item->inherits("QQuickText") || item->inherits("QQuickTextEdit");
+                static const QRegularExpression letter("\\p{L}");
+                if (drawn && item->isVisible() && item->property("text").toString().contains(letter)) {
+                    const auto family = item->property("font").value<QFont>().family();
+                    QVERIFY2(families.contains(family),
+                             qPrintable(name + ": " + item->property("text").toString() + ": " + family));
+                }
             }
         }
+    }
+    void pluginViewsWriteNoColoursOfTheirOwn()
+    {
+        const QRegularExpression literal("\"#[0-9a-fA-F]{3,8}\"");
+        int files = 0;
+        QDirIterator found(QStringLiteral(FOLUMA_FIXTURES "/../../plugins"), {"*.qml"}, QDir::Files,
+                           QDirIterator::Subdirectories);
+        while (found.hasNext()) {
+            QFile file(found.next());
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QVERIFY2(!QString::fromUtf8(file.readAll()).contains(literal), qPrintable(file.fileName()));
+            ++files;
+        }
+        QVERIFY(files > 20);
     }
     void flowStepSectionsHaveNumbersAndTakeNotes()
     {

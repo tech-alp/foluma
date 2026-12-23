@@ -4,7 +4,7 @@ import QtQuick.Shapes
 Item {
     id: root
     property string name: "document"
-    property color color: "#56647a"
+    required property color color
     implicitWidth: 24
     implicitHeight: 24
     Accessible.ignored: true

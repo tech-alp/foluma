@@ -2,19 +2,15 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import Foluma.Text as Rich
+import Foluma.Editor
 
 // Sample data of a step, as code blocks under one title.
 Item {
     id: root
-    required property FlowPalette colors
+    required property ViewTheme theme
     required property string title
     // {language, code} of every sample.
     required property var samples
-    property var syntaxPalette: ({})
-    property bool dark: false
-    property color codeBackground
-    property string fontFamily
-    property string codeFamily
     implicitHeight: box.y + box.height
     Text {
         id: heading
@@ -24,9 +20,9 @@ Item {
         text: root.title
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        font.family: root.fontFamily
+        font.family: root.theme.fontFamily
         font.pixelSize: 12
-        color: root.colors.mutedText
+        color: root.theme.contentSecondary
     }
     Text {
         id: language
@@ -34,9 +30,9 @@ Item {
         // Several samples can differ in language; the first one stands for them.
         text: root.samples[0]?.language ?? ""
         textFormat: Text.PlainText
-        font.family: root.fontFamily
+        font.family: root.theme.fontFamily
         font.pixelSize: 12
-        color: root.colors.mutedText
+        color: root.theme.contentSecondary
     }
     Rectangle {
         id: box
@@ -44,8 +40,8 @@ Item {
         width: root.width
         // One height for every step, so the document below does not move during playback.
         height: 220
-        radius: 10
-        color: root.codeBackground
+        radius: root.theme.radius
+        color: root.theme.surfaceContainer
         Flickable {
             id: page
             anchors.fill: parent
@@ -65,12 +61,12 @@ Item {
                         required property var modelData
                         width: blocks.width
                         markdown: modelData.code
-                        dark: root.dark
-                        color: root.colors.text
-                        codeBackground: root.codeBackground
-                        syntaxPalette: root.syntaxPalette
-                        monospaceFamily: root.codeFamily
-                        font.family: root.codeFamily
+                        dark: root.theme.dark
+                        color: root.theme.contentPrimary
+                        codeBackground: root.theme.surfaceContainer
+                        syntaxPalette: root.theme.syntaxPalette
+                        monospaceFamily: root.theme.codeFamily
+                        font.family: root.theme.codeFamily
                         font.pixelSize: 12
                         onEnsureVisibleRequested: area => {
                             const top = y + area.y;
@@ -87,9 +83,9 @@ Item {
             anchors.centerIn: parent
             visible: !root.samples.length
             text: qsTr("No sample data")
-            font.family: root.fontFamily
+            font.family: root.theme.fontFamily
             font.pixelSize: 13
-            color: root.colors.mutedText
+            color: root.theme.contentSecondary
         }
     }
 }

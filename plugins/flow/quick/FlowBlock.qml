@@ -6,7 +6,6 @@ import Foluma.Editor
 ViewBlock {
     id: block
     required property DocumentView host
-    property FlowPalette colors: FlowPalette {}
     property bool reducedMotion: false
     property string currentId
     signal linkRequested(url target)
@@ -23,13 +22,8 @@ ViewBlock {
                 objectName: "documentFlow"
                 width: parent.width
                 session: block.host.session
-                colors: block.colors
+                theme: block.host.viewTheme
                 reducedMotion: block.reducedMotion
-                dark: block.host.dark
-                syntaxPalette: block.host.syntaxPalette
-                codeBackground: block.host.codeBackground
-                textFont: block.host.bodyFont
-                codeFamily: block.host.codeFont.family
                 onLinkRequested: target => block.linkRequested(target)
                 Component.onCompleted: {
                     if (block.currentId)

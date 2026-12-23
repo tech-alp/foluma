@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Shapes
+import Foluma.Editor
 
 // An arrow between two steps, with its label.
 Item {
     id: root
-    required property FlowPalette colors
+    required property ViewTheme theme
     // The cubic curve {x1, y1, cx1, cy1, cx2, cy2, x2, y2}; (dx, dy) is the direction of its end.
     required property var curve
     // Where the label goes.
@@ -12,8 +13,7 @@ Item {
     property string label
     property bool passed: false
     property bool back: false
-    property string fontFamily
-    readonly property color lineColor: passed ? colors.active : colors.connector
+    readonly property color lineColor: passed ? theme.actionPrimary : theme.connector
     Accessible.ignored: true
     Shape {
         anchors.fill: parent
@@ -58,7 +58,7 @@ Item {
         y: root.middle.y - height / 2
         width: Math.min(caption.implicitWidth, 150) + 12
         height: 18
-        color: root.colors.canvas
+        color: root.theme.surfaceCanvas
         Text {
             id: caption
             anchors.fill: parent
@@ -67,9 +67,9 @@ Item {
             text: root.label
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            font.family: root.fontFamily
+            font.family: root.theme.fontFamily
             font.pixelSize: 12
-            color: root.colors.mutedText
+            color: root.theme.contentSecondary
         }
     }
 }

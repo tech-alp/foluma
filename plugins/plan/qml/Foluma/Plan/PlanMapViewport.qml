@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import QtQuick.Shapes
+import Foluma.Editor
 
 Item {
     id: root
@@ -9,7 +10,7 @@ Item {
     property bool qanavaEnabled: sourceModel.qanavaAvailable
     readonly property var displayGraph: qanavaLayer.status === Loader.Ready && qanavaLayer.item && qanavaLayer.item.presentation.nodes ? qanavaLayer.item.presentation : graph
     required property var graph
-    required property PlanMapPalette mapTheme
+    required property ViewTheme mapTheme
     property string selectedId: ""
     property bool compact: false
     property bool editable: true
@@ -297,10 +298,15 @@ Item {
                         width: 284
                         height: 126
                         radius: 8
-                        color: root.selectedId === modelData.id ? root.mapTheme.actionContainer : root.mapTheme.statusContainer(modelData.status)
-                        border.color: root.mapTheme.statusColor(modelData.status)
+                        color: root.selectedId === modelData.id ? root.mapTheme.actionContainer : look.container
+                        border.color: look.content
                         border.width: 4
                         Accessible.ignored: true
+                        PlanStatus {
+                            id: look
+                            theme: root.mapTheme
+                            status: modelData.status
+                        }
                     }
                 }
             }

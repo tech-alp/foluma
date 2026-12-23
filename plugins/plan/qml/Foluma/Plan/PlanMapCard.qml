@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
+import Foluma.Editor
 
 Controls.Button {
     id: root
     required property var node
-    required property PlanMapPalette mapTheme
+    required property ViewTheme mapTheme
     property bool selected: false
     property bool editable: true
     signal statusRequested(string status)
@@ -17,7 +18,7 @@ Controls.Button {
     hoverEnabled: true
     font.family: mapTheme.fontFamily
     font.weight: Font.Normal
-    Accessible.name: node.title + ", " + mapTheme.statusLabel(node.status)
+    Accessible.name: node.title + ", " + look.label
     Accessible.description: node.description
     Accessible.selected: selected
     readonly property string iconName: {
@@ -36,30 +37,11 @@ Controls.Button {
     Keys.onRightPressed: navigate(1)
     Keys.onDownPressed: navigate(2)
     Keys.onLeftPressed: navigate(3)
-    background: Item {
-        Rectangle {
-            x: -1
-            y: 2
-            width: parent.width + 2
-            height: parent.height + 1
-            radius: root.mapTheme.radius + 1
-            color: "#0b1e2c45"
-        }
-        Rectangle {
-            x: 0
-            y: 1
-            width: parent.width
-            height: parent.height
-            radius: root.mapTheme.radius
-            color: "#101e2c45"
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: root.mapTheme.radius
-            color: root.mapTheme.surfaceContainer
-            border.width: root.selected ? 2 : 1
-            border.color: root.selected ? root.mapTheme.actionPrimary : root.mapTheme.outlineSubtle
-        }
+    background: Rectangle {
+        radius: root.mapTheme.radius
+        color: root.mapTheme.surfaceContainer
+        border.width: root.selected ? 2 : 1
+        border.color: root.selected ? root.mapTheme.actionPrimary : root.mapTheme.outlineSubtle
     }
     Rectangle {
         anchors.fill: parent
@@ -70,6 +52,11 @@ Controls.Button {
         border.color: root.mapTheme.contentSecondary
         border.width: 1
         Accessible.ignored: true
+    }
+    PlanStatus {
+        id: look
+        theme: root.mapTheme
+        status: root.node.status
     }
     contentItem: RowLayout {
         spacing: 32
@@ -119,12 +106,12 @@ Controls.Button {
                     implicitWidth: badge.implicitWidth + 14
                     implicitHeight: 26
                     radius: 13
-                    color: root.mapTheme.statusContainer(root.node.status)
+                    color: look.container
                     Text {
                         id: badge
                         anchors.centerIn: parent
-                        text: (root.node.status === "done" ? "✓  " : root.node.status === "doing" ? "◔  " : "◷  ") + root.mapTheme.statusLabel(root.node.status)
-                        color: root.mapTheme.statusColor(root.node.status)
+                        text: (root.node.status === "done" ? "✓  " : root.node.status === "doing" ? "◔  " : "◷  ") + look.label
+                        color: look.content
                         font.family: root.mapTheme.fontFamily
                         font.pixelSize: 13
                         font.weight: Font.Normal

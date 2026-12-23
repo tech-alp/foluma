@@ -2,11 +2,12 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import Foluma.Plan
+import Foluma.Editor
 
 Controls.Control {
     id: root
     required property PlanListModel sourceModel
-    property PlanMapPalette mapTheme: PlanMapPalette {}
+    property ViewTheme mapTheme: ViewTheme {}
     signal tabRequested(int index)
     implicitHeight: 77
     padding: 16

@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Shapes
+import Foluma.Editor
 
 Item {
     id: root
     required property var edges
-    required property PlanMapPalette mapTheme
+    required property ViewTheme mapTheme
     property string selectedId: ""
     Accessible.ignored: true
     Repeater {

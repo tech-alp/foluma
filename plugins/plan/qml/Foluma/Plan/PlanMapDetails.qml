@@ -2,11 +2,12 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import Foluma.Text as Rich
+import Foluma.Editor
 
 Controls.ScrollView {
     id: root
     required property PlanListModel sourceModel
-    required property PlanMapPalette mapTheme
+    required property ViewTheme mapTheme
     property string selectedId: ""
     property bool connectionTools: false
     readonly property var details: {
@@ -74,15 +75,20 @@ Controls.ScrollView {
             Layout.leftMargin: 60
             Layout.preferredWidth: 126
             implicitHeight: 32
+            PlanStatus {
+                id: look
+                theme: root.mapTheme
+                status: root.details.status || "todo"
+            }
             background: Rectangle {
                 radius: 16
-                color: root.mapTheme.statusContainer(root.details.status)
+                color: look.container
                 border.width: status.activeFocus ? 2 : 0
                 border.color: root.mapTheme.actionPrimary
             }
             contentItem: Text {
                 text: status.displayText
-                color: root.mapTheme.statusColor(root.details.status)
+                color: look.content
                 font.pixelSize: 14
                 font.weight: Font.Normal
                 leftPadding: 12
@@ -91,7 +97,7 @@ Controls.ScrollView {
             }
             indicator: Text {
                 text: "⌄"
-                color: root.mapTheme.statusColor(root.details.status)
+                color: look.content
                 x: status.width - width - 12
                 y: (status.height - height) / 2
                 Accessible.ignored: true

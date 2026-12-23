@@ -1,15 +1,16 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import Foluma.Editor
 
 // One step on the map.
 Controls.AbstractButton {
     id: root
-    required property FlowPalette colors
+    required property ViewTheme theme
     required property var step
     required property int number
     property bool current: false
     property bool passed: false
-    readonly property color ink: current ? colors.activeCardText : colors.text
+    readonly property color ink: current ? theme.currentContent : theme.contentPrimary
     leftPadding: 14
     rightPadding: 14
     topPadding: 10
@@ -30,7 +31,7 @@ Controls.AbstractButton {
                 font.family: root.font.family
                 font.pixelSize: 12
                 font.weight: Font.Medium
-                color: root.current ? root.ink : root.colors.mutedText
+                color: root.current ? root.ink : root.theme.contentSecondary
             }
             Text {
                 id: place
@@ -39,7 +40,7 @@ Controls.AbstractButton {
                 font.family: root.font.family
                 font.pixelSize: 12
                 font.weight: Font.Medium
-                color: root.current ? root.ink : root.colors.mutedText
+                color: root.current ? root.ink : root.theme.contentSecondary
             }
         }
         Text {
@@ -65,18 +66,18 @@ Controls.AbstractButton {
         }
     }
     background: Rectangle {
-        radius: 12
-        color: root.current ? root.colors.activeCard : root.hovered ? root.colors.hover : root.colors.card
+        radius: root.theme.radius
+        color: root.current ? root.theme.currentContainer : root.hovered ? root.theme.surfaceContainer : root.theme.surfaceRaised
         border.width: 2
-        border.color: root.current || root.passed ? root.colors.active : root.colors.outline
+        border.color: root.current || root.passed ? root.theme.actionPrimary : root.theme.outlineSubtle
         Rectangle {
             anchors.fill: parent
             anchors.margins: -5
             visible: root.visualFocus
-            radius: 17
+            radius: root.theme.radius + 5
             color: "transparent"
             border.width: 2
-            border.color: root.colors.active
+            border.color: root.theme.actionPrimary
         }
     }
 }

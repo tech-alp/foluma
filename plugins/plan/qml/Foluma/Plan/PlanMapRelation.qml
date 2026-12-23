@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
+import Foluma.Editor
 
 Controls.Button {
     id: root
     required property var link
-    required property PlanMapPalette mapTheme
+    required property ViewTheme mapTheme
     property bool preceding: true
     property bool removable: false
     signal disconnectRequested

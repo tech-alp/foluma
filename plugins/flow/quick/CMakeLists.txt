@@ -19,7 +19,6 @@ qt_add_qml_module(
     FlowCard.qml
     FlowLink.qml
     FlowMap.qml
-    FlowPalette.qml
     FlowSample.qml
     FlowView.qml)
 target_include_directories(foluma_flow_quick PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

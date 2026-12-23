@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 import QtQuick.Shapes
+import Foluma.Editor
 
 // A round player button; `path` is its symbol in a 24 px box.
 Controls.Button {
     id: root
-    required property FlowPalette colors
+    required property ViewTheme theme
     required property string path
     property bool filled: false
     implicitWidth: 36
@@ -20,7 +21,7 @@ Controls.Button {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeWidth: -1
-                fillColor: root.filled ? root.colors.activeText : root.enabled ? root.colors.mutedText : root.colors.outline
+                fillColor: root.filled ? root.theme.actionForeground : root.enabled ? root.theme.contentSecondary : root.theme.outlineSubtle
                 PathSvg {
                     path: root.path
                 }
@@ -29,7 +30,7 @@ Controls.Button {
     }
     background: Rectangle {
         radius: height / 2
-        color: root.filled ? root.colors.active : root.hovered || root.down ? root.colors.hover : "transparent"
+        color: root.filled ? root.theme.actionPrimary : root.hovered || root.down ? root.theme.surfaceContainer : "transparent"
         Rectangle {
             anchors.fill: parent
             anchors.margins: -3
@@ -37,7 +38,7 @@ Controls.Button {
             radius: height / 2
             color: "transparent"
             border.width: 2
-            border.color: root.colors.active
+            border.color: root.theme.actionPrimary
         }
     }
 }

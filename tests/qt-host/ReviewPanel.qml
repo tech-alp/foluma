@@ -3,13 +3,14 @@ import QtQuick.Controls.Basic
 import Foluma.Desktop
 import Foluma.Plan as Plan
 import QtQuick.Layouts
+import Foluma.Editor
 
 Drawer {
     id: root
     objectName: "reviewPanel"
     required property ViewerController controller
     required property string taskId
-    property Plan.PlanMapPalette mapTheme: Plan.PlanMapPalette {}
+    property ViewTheme mapTheme: ViewTheme {}
     font.family: mapTheme.fontFamily
     font.pixelSize: 13
     palette.windowText: mapTheme.contentPrimary

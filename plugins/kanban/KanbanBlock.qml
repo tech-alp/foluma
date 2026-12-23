@@ -1,14 +1,15 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Foluma.Plan
+import Foluma.Editor
 
 PlanViewBlock {
     id: block
     property bool showColumnBorder: false
     property bool showProgress: false
     property real actionSpacing: 4
-    property color columnSurface: host.codeBackground
 
+    readonly property ViewTheme theme: host.viewTheme
     type: "kanban"
     title: qsTr("Kanban")
     view: Component {
@@ -25,20 +26,22 @@ PlanViewBlock {
                 onProgressChangedByUser: value => block.showProgress = value
                 headingFont: block.host.subheadingFont
                 actionSpacing: block.actionSpacing
-                columnSurface: block.columnSurface
-                outline: block.host.ruleColor
+                columnSurface: block.theme.surfaceCanvas
+                font.family: block.theme.fontFamily
+                outline: block.theme.outlineSubtle
                 objectName: "documentKanban"
                 anchors.fill: parent
                 sourceModel: block.host.sourceModel
-                palette.window: block.host.codeBackground
-                palette.windowText: block.host.foreground
-                palette.base: block.host.codeBackground
-                palette.text: block.host.foreground
-                palette.button: block.host.codeBackground
-                palette.buttonText: block.host.foreground
-                palette.placeholderText: block.host.muted
-                foreground: block.host.foreground
-                accent: block.host.accent
+                palette.window: block.theme.surfaceContainer
+                palette.windowText: block.theme.contentPrimary
+                palette.base: block.theme.surfaceContainer
+                palette.text: block.theme.contentPrimary
+                palette.button: block.theme.surfaceContainer
+                palette.alternateBase: block.theme.surfaceRaised
+                palette.buttonText: block.theme.contentPrimary
+                palette.placeholderText: block.theme.contentSecondary
+                foreground: block.theme.contentPrimary
+                accent: block.theme.actionPrimary
                 onSelectTask: taskId => block.host.selectTask(taskId)
             }
         }

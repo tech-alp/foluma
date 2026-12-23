@@ -1,17 +1,17 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Foluma.Editor
 
 // The boxes and arrows of a flow. A map wider than the page is scaled down to fit.
 Rectangle {
     id: root
-    required property FlowPalette colors
+    required property ViewTheme theme
     required property var steps
     required property int current
     // Indices of the steps before the current one, in the order they ran.
     property var trail: []
     // Place of the data on the first arrow of the current step, from 0 to 1; negative hides it.
     property real progress: -1
-    property string fontFamily
     signal picked(int index)
 
     readonly property int cardWidth: 196
@@ -104,8 +104,8 @@ Rectangle {
     }
 
     implicitHeight: bounds.height * map.scale
-    radius: 14
-    color: colors.canvas
+    radius: theme.radius
+    color: theme.surfaceCanvas
     Item {
         id: map
         width: root.bounds.width
@@ -120,13 +120,12 @@ Rectangle {
                 model: root.links
                 FlowLink {
                     required property var modelData
-                    colors: root.colors
+                    theme: root.theme
                     curve: modelData.curve
                     middle: root.pointOn(modelData.curve, 0.5)
                     label: modelData.label
                     back: modelData.to <= modelData.from
                     passed: root.ran(modelData.from, modelData.to)
-                    fontFamily: root.fontFamily
                 }
             }
             Repeater {
@@ -139,12 +138,12 @@ Rectangle {
                     y: modelData.y
                     width: root.cardWidth
                     height: root.cardHeight
-                    colors: root.colors
+                    theme: root.theme
                     step: modelData
                     number: index + 1
                     current: root.current === index
                     passed: root.trail.includes(index)
-                    font.family: root.fontFamily
+                    font.family: root.theme.fontFamily
                     onClicked: root.picked(index)
                 }
             }
@@ -159,7 +158,7 @@ Rectangle {
                 width: Math.min(name.implicitWidth, 170) + 24
                 height: 28
                 radius: 14
-                color: root.colors.active
+                color: root.theme.actionPrimary
                 Accessible.ignored: true
                 Text {
                     id: name
@@ -170,10 +169,10 @@ Rectangle {
                     text: root.steps[root.current]?.gives ?? ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    font.family: root.fontFamily
+                    font.family: root.theme.fontFamily
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
-                    color: root.colors.activeText
+                    color: root.theme.actionForeground
                 }
             }
         }

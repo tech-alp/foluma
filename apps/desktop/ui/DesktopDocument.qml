@@ -677,16 +677,31 @@ Item {
         onLinkRequested: target => doc.controller.requestLink(target)
         contentInset: doc.pad - 64 + 30
         gutterWidth: 64
-        dark: doc.theme.dark
-        codeBackground: doc.theme.surfaceContainerHigh
-        syntaxPalette: doc.syntaxPalette
-        foreground: doc.theme.surfaceForeground
-        muted: doc.theme.surfaceVariantForeground
-        accent: doc.theme.primary
-        ruleColor: doc.theme.outlineVariant
-        selectionColor: doc.theme.secondaryContainer
-        selectedTextColor: doc.theme.secondaryContainerForeground
-        highlightColor: doc.theme.secondaryContainer
+        viewTheme: Editor.ViewTheme {
+            dark: doc.theme.dark
+            fontFamily: page.bodyFont.family
+            codeFamily: page.codeFont.family
+            surfaceCanvas: doc.theme.surfaceContainerLow
+            surfaceContainer: doc.theme.surfaceContainerHigh
+            surfaceRaised: doc.theme.surfaceContainerHighest
+            outlineSubtle: doc.theme.outlineVariant
+            contentPrimary: doc.theme.surfaceForeground
+            contentSecondary: doc.theme.surfaceVariantForeground
+            connector: doc.theme.outline
+            actionPrimary: doc.theme.primary
+            actionForeground: doc.theme.primaryForeground
+            actionContainer: doc.theme.secondaryContainer
+            actionContent: doc.theme.secondaryContainerForeground
+            currentContainer: doc.theme.primaryContainer
+            currentContent: doc.theme.primaryContainerForeground
+            statusSuccess: doc.theme.tertiary
+            statusSuccessContainer: doc.theme.tertiaryContainer
+            statusSuccessContent: doc.theme.tertiaryContainerForeground
+            statusWarning: doc.theme.error
+            // The error text sits on it, so it stays a surface.
+            statusWarningContainer: doc.theme.surfaceContainerHighest
+            syntaxPalette: doc.syntaxPalette
+        }
         bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
         onEditingEnded: doc.editing = false
         bodyFont.family: doc.textFamily || Application.font.family
@@ -699,48 +714,14 @@ Item {
             Kanban.KanbanBlock {
                 host: page
                 actionSpacing: doc.theme.spacingUnit
-                columnSurface: doc.theme.surfaceContainerLow
             },
             Plan.PlanMapBlock {
                 host: page
-                mapTheme: Plan.PlanMapPalette {
-                    fontFamily: doc.theme.bodyMedium.family
-                    surfaceCanvas: doc.theme.surfaceContainerLow
-                    surfaceContainer: doc.theme.surfaceContainerHigh
-                    surfaceRaised: doc.theme.surfaceContainerHighest
-                    outlineSubtle: doc.theme.outlineVariant
-                    contentPrimary: doc.theme.surfaceForeground
-                    contentSecondary: doc.theme.surfaceVariantForeground
-                    actionPrimary: doc.theme.primary
-                    actionForeground: doc.theme.primaryForeground
-                    actionContent: doc.theme.secondaryContainerForeground
-                    actionContainer: doc.theme.secondaryContainer
-                    statusSuccess: doc.theme.tertiary
-                    statusSuccessContent: doc.theme.tertiaryContainerForeground
-                    statusSuccessContainer: doc.theme.tertiaryContainer
-                    statusWarning: doc.theme.error
-                    // The error text sits on it, so it stays a surface.
-                    statusWarningContainer: doc.theme.surfaceContainerHighest
-                    connector: doc.theme.outline
-                }
             },
             Flow.FlowBlock {
                 host: page
                 reducedMotion: doc.reducedMotion
                 onLinkRequested: target => doc.controller.requestLink(target)
-                colors: Flow.FlowPalette {
-                    canvas: doc.theme.surfaceContainerLow
-                    card: doc.theme.surfaceContainerHighest
-                    outline: doc.theme.outlineVariant
-                    text: doc.theme.surfaceForeground
-                    mutedText: doc.theme.surfaceVariantForeground
-                    connector: doc.theme.outline
-                    active: doc.theme.primary
-                    activeText: doc.theme.primaryForeground
-                    activeCard: doc.theme.primaryContainer
-                    activeCardText: doc.theme.primaryContainerForeground
-                    hover: doc.theme.surfaceContainerHigh
-                }
             }
         ]
         markerFont: doc.theme.labelLarge
