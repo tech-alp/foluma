@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <foluma/document.hpp>
 #include <map>
 #include <string_view>
@@ -14,8 +15,11 @@ std::uint64_t carryBlockIds(const State &before, State &after, std::uint64_t nex
     std::vector<bool> used(before.blocks.size());
     // 1. Unchanged text keeps its id, also after a move. Equal texts pair in document order.
     std::multimap<std::string_view, std::size_t> pool;
+    // Empty paragraphs all read the same, so step 2 matches them by their place.
     for (std::size_t i = 0; i < before.blocks.size(); ++i) {
-        pool.emplace(text(before, before.blocks[i]), i);
+        if (before.blocks[i].begin != before.blocks[i].end) {
+            pool.emplace(text(before, before.blocks[i]), i);
+        }
     }
     for (std::size_t j = 0; j < after.blocks.size(); ++j) {
         if (const auto it = pool.find(text(after, after.blocks[j])); it != pool.end()) {
@@ -31,21 +35,30 @@ std::uint64_t carryBlockIds(const State &before, State &after, std::uint64_t nex
             floor = match[j] + 1;
             continue;
         }
-        auto ceiling = before.blocks.size();
-        for (auto k = j + 1; k < after.blocks.size(); ++k) {
-            if (match[k] != none) {
-                ceiling = match[k];
-                break;
-            }
+        auto end = j + 1;
+        while (end < after.blocks.size() && match[end] == none) {
+            ++end;
         }
+        const auto ceiling = end < after.blocks.size() ? match[end] : before.blocks.size();
+        std::vector<std::size_t> free;
         for (auto i = floor; i < ceiling; ++i) {
             if (!used[i] && before.blocks[i].type == after.blocks[j].type) {
-                match[j] = i;
-                used[i] = true;
-                floor = i + 1;
-                break;
+                free.push_back(i);
             }
         }
+        if (free.empty()) {
+            continue;
+        }
+        // When blocks went away here, an empty paragraph is one that was empty, not a removed one.
+        const auto empty = [](const Block &block) { return block.begin == block.end; };
+        auto pick = free.begin();
+        if (empty(after.blocks[j]) && free.size() > end - j) {
+            pick = std::ranges::find_if(free, [&](std::size_t i) { return empty(before.blocks[i]); });
+            pick = pick == free.end() ? free.begin() : pick;
+        }
+        match[j] = *pick;
+        used[*pick] = true;
+        floor = *pick + 1;
     }
     for (std::size_t j = 0; j < after.blocks.size(); ++j) {
         after.blocks[j].id = match[j] != none ? before.blocks[match[j]].id : "b" + std::to_string(next++);

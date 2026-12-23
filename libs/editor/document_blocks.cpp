@@ -37,6 +37,9 @@ QString DocumentBlocks::content(const Row &row)
     if (row.block.type == "check") {
         return QString(row.text).remove(checkMarker);
     }
+    if (row.block.type == "paragraph" && row.text.trimmed().isEmpty()) {
+        return {};
+    }
     if (row.block.type != "heading" && row.block.type != "task") {
         return row.text;
     }

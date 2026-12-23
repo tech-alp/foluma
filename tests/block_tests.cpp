@@ -120,6 +120,48 @@ TEST_CASE("empty documents accept a first block")
     CHECK(s.state().blocks.at(0).id == "b1");
 }
 
+TEST_CASE("extra blank lines are empty paragraphs")
+{
+    // Two blank lines are only spacing; every two after the first hold one empty paragraph.
+    CHECK(Session(planCodec(), "A\n\n\nB\n\n").state().blocks.size() == 2);
+    CHECK(Session(planCodec(), "A\r\n\r\n\r\n\r\n\r\n\r\nB\r\n").state().blocks.size() == 4);
+
+    Session s(planCodec(), "A\n\nB\n");
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "b1", "")}, 0));
+    REQUIRE(s.execute({blockEdit(s, "block.insertAfter", "b3", "")}, 1));
+    CHECK(s.state().source == "A\n\n\n\n\n\nB\n");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b3", "b4", "b2"});
+    // Text in one of them leaves the other, and both ids, alone.
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b3", "X")}, 2));
+    CHECK(s.state().source == "A\n\nX\n\n\n\nB\n");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b3", "b4", "b2"});
+    // Removing or moving a neighbour keeps the empty line.
+    REQUIRE(s.execute({blockEdit(s, "block.remove", "b3")}, 3));
+    CHECK(s.state().source == "A\n\n\n\nB\n");
+    REQUIRE(s.execute({blockEdit(s, "block.remove", "b2")}, 4));
+    CHECK(s.state().source == "A\n\n\n");
+    CHECK(s.state().blocks.size() == 2);
+    REQUIRE(s.undo(5));
+    REQUIRE(s.execute({blockEdit(s, "block.move", "b4", "b2")}, 6));
+    CHECK(s.state().source == "A\n\nB\n\n\n");
+    CHECK(s.state().blocks.size() == 3);
+    REQUIRE(s.execute({blockEdit(s, "block.remove", s.state().blocks.back().id)}, 7));
+    CHECK(s.state().source == "A\n\nB\n");
+    REQUIRE(s.undo(8));
+    REQUIRE(s.undo(9));
+    REQUIRE(s.execute({blockEdit(s, "block.remove", "b1"), blockEdit(s, "block.remove", "b4")}, 10));
+    CHECK(s.state().source == "B\n");
+
+    // It gets the blank lines it needs, also in a tight list and at an end without a line break.
+    for (const std::string source : {"- [ ] A\n- [ ] B\n", "# A\nB", "A"}) {
+        Session tight(planCodec(), source);
+        const auto before = tight.state().blocks.size();
+        REQUIRE(tight.execute({blockEdit(tight, "block.insertAfter", "b1", "")}, 0));
+        CHECK(tight.state().blocks.size() == before + 1);
+        CHECK(text(tight, 1).empty());
+    }
+}
+
 TEST_CASE("plan block commands keep task structure valid")
 {
     Session s(planCodec(), fixture());

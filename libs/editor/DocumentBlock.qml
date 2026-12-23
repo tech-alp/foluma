@@ -27,6 +27,16 @@ BlockSweep {
     readonly property real firstLineCenter: body.y + (body.item ? body.item.firstLineCenter : 12)
     readonly property int notes: view.noteCounts[blockId] || 0
 
+    // Names the type of a line that has no text yet. Quieter than text: smaller, lighter, centred on the caret.
+    component EmptyHint: Text {
+        required property DocumentView view
+        leftPadding: 2
+        color: view.muted
+        opacity: 0.8
+        font.family: view.bodyFont.family
+        font.pixelSize: view.bodyFont.pixelSize - 3
+    }
+
     function focusCaret(direction: int, x: real): bool {
         const editor = body.item?.editor;
         if (!editor)
@@ -179,17 +189,12 @@ BlockSweep {
         sourceComponent: FocusScope {
             readonly property alias editor: draftEditor
             height: Math.max(draftEditor.implicitHeight, 28) + 8
-            Text {
+            EmptyHint {
                 objectName: "paragraphDraftPlaceholder"
+                view: block.view
                 visible: draftEditor.activeFocus && !draftEditor.text
-                text: view.draftPrefix ? qsTr("Write here") : qsTr("Write, or press / for types")
-                // Quieter than text: smaller, lighter and centred on the caret.
+                text: view.emptyHint(view.draftPrefix)
                 y: (draftEditor.cursorRectangle.height - height) / 2
-                leftPadding: 2
-                color: view.muted
-                opacity: 0.8
-                font.family: view.bodyFont.family
-                font.pixelSize: view.bodyFont.pixelSize - 3
             }
             TextEdit {
                 id: draftEditor
@@ -767,6 +772,24 @@ BlockSweep {
                     color: view.muted
                 }
             }
+            EmptyHint {
+                objectName: "emptyHint_" + block.blockId
+                view: block.view
+                // Markdown prefix of the line with the caret when nothing is written after it, or null.
+                readonly property var prefix: {
+                    if (!edit.activeFocus || edit.readOnly || area.table || area.code)
+                        return null;
+                    if (block.blockType !== "markdown")
+                        return edit.text ? null : block.blockType === "check" ? "- [ ] " : edit.singleLine ? "#".repeat(block.level) + " " : "";
+                    const start = area.lineStart(edit.cursorPosition);
+                    const marker = edit.text.substring(start).split("\n", 1)[0].match(/^[ \t]*(?:([-*+])|(>)|\d{1,9}[.)])[ \t]+(\[[ xX]\][ \t]*)?$/);
+                    return !marker ? null : marker[3] ? "- [ ] " : marker[1] ? "- " : marker[2] ? "> " : "1. ";
+                }
+                visible: prefix !== null && !edit.inputMethodComposing
+                text: visible ? view.emptyHint(prefix) : ""
+                x: edit.x + edit.cursorRectangle.x
+                y: edit.y + edit.cursorRectangle.y + (edit.cursorRectangle.height - height) / 2
+            }
             Text {
                 visible: block.blockType === "task"
                 y: edit.y + (edit.positionToRectangle(0).height - height) / 2
@@ -950,6 +973,11 @@ BlockSweep {
                             event.accepted = true;
                             return;
                         }
+                    }
+                    if (event.key === Qt.Key_Slash && event.modifiers === Qt.NoModifier && length === 0 && block.blockType === "paragraph" && !inputMethodComposing) {
+                        view.blockCommandsRequested(block.blockId, edit);
+                        event.accepted = true;
+                        return;
                     }
                     if (view.isArrow(event) && !inputMethodComposing) {
                         event.accepted = area.arrow(event.key, navigationModifiers === Qt.ShiftModifier);

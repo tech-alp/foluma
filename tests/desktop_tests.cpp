@@ -1576,6 +1576,64 @@ private slots:
         QTRY_COMPARE(ui.host.model()->source(), QString("First paragraph.\n\nNew paragraph.\n\nSecond paragraph.\n"));
     }
 
+    void enterOnAnEmptyLineAddsEmptyParagraphs()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {960, 640}));
+        auto *model = ui.host.model();
+        const auto draft = [&] { return ui.item("paragraphDraftEditor"); };
+        auto *first = ui.editor("First.");
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 6);
+        // Fast key presses must not get lost between two frames.
+        for (int i = 0; i < 3; ++i) {
+            QTest::keyClick(ui.window, Qt::Key_Return);
+        }
+        QVERIFY(draft() && draft()->hasActiveFocus());
+        QCOMPARE(model->source(), QString("First.\n\n\n\n\n\nSecond.\n"));
+        // Undo takes one empty line away and leaves the caret on the empty line.
+        QVERIFY(model->undo());
+        QTRY_VERIFY(draft() && draft()->hasActiveFocus());
+        QCOMPARE(model->source(), QString("First.\n\n\n\nSecond.\n"));
+        ui.typeText("New");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QCOMPARE(model->source(), QString("First.\n\n\n\nNew\n\nSecond.\n"));
+        // The empty line is a normal block: it says so, takes text, and Backspace removes it.
+        const auto id = model->blocks()->idAt(1);
+        auto *empty = ui.item("blockEditor_" + id);
+        QVERIFY(empty);
+        empty->forceActiveFocus();
+        auto *hint = ui.item("emptyHint_" + id);
+        QVERIFY(hint && hint->isVisible());
+        QCOMPARE(hint->property("text").toString(), QString("Write, or press / for types"));
+        ui.typeText("Mid");
+        QVERIFY(!hint->isVisible());
+        ui.editor("Second.")->forceActiveFocus();
+        QCOMPARE(model->source(), QString("First.\n\nMid\n\nNew\n\nSecond.\n"));
+        QVERIFY(model->undo());
+        QTRY_VERIFY(ui.item("blockEditor_" + model->blocks()->idAt(1)));
+        ui.item("blockEditor_" + model->blocks()->idAt(1))->forceActiveFocus();
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QTRY_COMPARE(model->source(), QString("First.\n\nNew\n\nSecond.\n"));
+        QTRY_VERIFY(ui.editor("First.")->hasActiveFocus());
+    }
+
+    void slashOnAnEmptyParagraphTurnsItIntoAList()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\n\n\nLast.\n", {960, 640}));
+        auto *model = ui.host.model();
+        ui.item("blockEditor_" + model->blocks()->idAt(1))->forceActiveFocus();
+        QTest::keyClick(ui.window, Qt::Key_Slash);
+        QTRY_VERIFY(ui.item("blockCommandSearch") && ui.item("blockCommandSearch")->hasActiveFocus());
+        ui.typeText("bullet");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(model->source(), QString("First.\n\n- \n\nLast.\n"));
+        const auto id = model->blocks()->idAt(1);
+        QTRY_VERIFY(ui.item("emptyHint_" + id) && ui.item("emptyHint_" + id)->isVisible());
+        QCOMPARE(ui.item("emptyHint_" + id)->property("text").toString(), QString("Bulleted list"));
+    }
+
     void deleteAtParagraphBoundaryMergesAndKeepsCaret()
     {
         DesktopUi ui;

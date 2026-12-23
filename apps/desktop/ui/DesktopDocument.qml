@@ -204,7 +204,10 @@ Item {
             check: "- [ ] ",
             heading: "#".repeat(data.level) + " "
         }[data.blockType];
-        return prefix === undefined ? "" : (textTypes.find(type => type.prefix === prefix)?.label ?? qsTr("Heading"));
+        return prefix === undefined ? "" : prefixName(prefix);
+    }
+    function prefixName(prefix: string): string {
+        return textTypes.find(type => type.prefix === prefix)?.label ?? qsTr("Heading");
     }
     function turnInto(target: string, prefix: string, caret = -1): void {
         const content = blocks.block(target).content;
@@ -553,7 +556,8 @@ Item {
             }, ...doc.blockEntries.map(entry => Object.assign({
                     group: add
                 }, entry)));
-            if (!fromDraft) {
+            // An empty line most likely becomes another type; text most likely gets a block below it.
+            if (!fromDraft && doc.blocks.block(doc.insertTarget).content) {
                 const firstInsert = entries.findIndex(item => item.group === add);
                 entries.push(...entries.splice(0, firstInsert));
             }
@@ -649,7 +653,8 @@ Item {
     Plan.PlanDocumentView {
         id: page
         objectName: "documentScroll"
-        onBlockCommandsRequested: (target, anchor) => doc.openInsertMenu(target, anchor, true)
+        onBlockCommandsRequested: (target, anchor) => doc.openInsertMenu(target, anchor, !!page.draftAfterId)
+        typeName: doc.prefixName
         anchors.fill: parent
         anchors.topMargin: titleRow.height
         topMargin: 29

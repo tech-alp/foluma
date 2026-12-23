@@ -59,6 +59,12 @@ struct Lines
         }
         return result;
     }
+    int count() const { return static_cast<int>(offsets.size()); }
+    // Number of the line that holds a byte offset.
+    int lineAt(std::size_t position) const
+    {
+        return static_cast<int>(std::ranges::upper_bound(offsets, position) - offsets.begin());
+    }
 };
 const std::regex taskMarker(R"(^[ \t]*<!-- foluma-task:([A-Za-z0-9_-]{1,64}) -->[ \t]*$)");
 // Layout of the image on the line above, e.g. <!-- foluma-image: width=320 align=right -->.
@@ -96,6 +102,17 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
     static const std::regex viewOpen(
         R"rx(^ {0,3}\{\{([a-z][a-z0-9-]{0,63}) source="([A-Za-z0-9_-]{1,64})"\}\}[ \t]*$)rx");
     static const std::regex viewClose(R"(^ {0,3}\{\{/([a-z][a-z0-9-]{0,63})\}\}[ \t]*$)");
+    // The task section a block is in, and whether the block is its heading.
+    const auto place = [&](Block &block) {
+        for (const auto &section : sections) {
+            if (block.begin >= section.headingBegin && block.begin < section.end) {
+                block.taskId = section.id;
+                if (block.begin == section.headingBegin) {
+                    block.type = "task";
+                }
+            }
+        }
+    };
     // Adds lines [first, last] without trailing blank lines; returns the block's end offset.
     const auto add = [&](int first, int last, std::string type, int level) {
         while (last > first && blank(lines.line(last))) {
@@ -109,15 +126,7 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
         block.end = block.tail = lines.lineEnd(last);
         block.type = std::move(type);
         block.level = level;
-        for (const auto &section : sections) {
-            if (block.begin >= section.headingBegin && block.begin < section.end) {
-                block.taskId = section.id;
-                if (block.begin == section.headingBegin) {
-                    block.type = "task";
-                }
-            }
-        }
-        block.id = "b" + std::to_string(blocks.size() + 1);
+        place(block);
         blocks.push_back(std::move(block));
     };
     for (auto node = cmark_node_first_child(root); node; node = cmark_node_next(node)) {
@@ -184,7 +193,27 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
             add(first, last, "markdown", 0);
         }
     }
-    return blocks;
+    // One blank line separates two blocks. Every two more hold an empty paragraph between them, as if its
+    // text were empty; Markdown itself has none, and other programs do not show it.
+    std::vector<Block> result;
+    for (auto &block : blocks) {
+        const int last = lines.lineAt(block.tail);
+        result.push_back(std::move(block));
+        for (int n = last + 2;
+             n < lines.count() && blank(lines.line(n - 1)) && blank(lines.line(n)) && blank(lines.line(n + 1));
+             n += 2) {
+            Block empty;
+            empty.begin = lines.offset(n);
+            empty.end = empty.tail = lines.lineEnd(n);
+            empty.type = "paragraph";
+            place(empty);
+            result.push_back(std::move(empty));
+        }
+    }
+    for (std::size_t i = 0; i < result.size(); ++i) {
+        result[i].id = "b" + std::to_string(i + 1);
+    }
+    return result;
 }
 } // namespace
 bool validUtf8(const std::string &s)
@@ -399,12 +428,27 @@ void insertBlock(std::string &source, std::size_t at, const std::string &text, c
     }
     else {
         source.insert(at, eol + eol + text);
+        if (text.empty()) {
+            // An empty paragraph shows only with a blank line, or the end of the text, below it.
+            const auto rest = at + 2 * eol.size();
+            const auto next = rest == source.size() ? rest : source.find('\n', rest) + 1;
+            const auto shown = source.find_first_not_of(" \t", next);
+            if (rest == source.size() ||
+                (shown != std::string::npos && source[shown] != '\n' && source[shown] != '\r')) {
+                source.insert(rest, eol);
+            }
+        }
     }
 }
-// Removes [begin, tail) with its line break and the blank lines after it; returns the removed length.
-std::size_t removeBlock(std::string &source, std::size_t begin, std::size_t tail)
+// Removes a block with its line break and the blank lines after it, but no empty paragraph next to it;
+// returns the removed length.
+std::size_t removeBlock(std::string &source, const std::vector<Block> &blocks, const Block &block)
 {
-    auto end = tail;
+    const auto row = static_cast<std::size_t>(&block - blocks.data());
+    const auto floor = row > 0 ? blocks[row - 1].tail : 0;
+    const auto ceiling = row + 1 < blocks.size() ? blocks[row + 1].begin : std::string::npos;
+    auto begin = block.begin;
+    auto end = block.tail;
     const auto skipBreak = [&] {
         if (end < source.size() && source[end] == '\r') {
             ++end;
@@ -416,7 +460,7 @@ std::size_t removeBlock(std::string &source, std::size_t begin, std::size_t tail
         return false;
     };
     skipBreak();
-    while (end < source.size()) {
+    while (end < std::min(ceiling, source.size())) {
         const auto next = source.find_first_not_of(" \t", end);
         if (next == std::string::npos || (source[next] != '\n' && source[next] != '\r')) {
             break;
@@ -426,7 +470,7 @@ std::size_t removeBlock(std::string &source, std::size_t begin, std::size_t tail
     }
     if (end == source.size()) {
         // Last block: drop the blank lines before it instead, but keep the previous line's break.
-        while (begin > 0 && (source[begin - 1] == '\n' || source[begin - 1] == '\r')) {
+        while (begin > floor && (source[begin - 1] == '\n' || source[begin - 1] == '\r')) {
             --begin;
         }
         if (begin > 0) {
@@ -465,7 +509,8 @@ std::string applyBlockEdit(const State &state, const Edit &edit)
         return it;
     };
     if (edit.operation == "block.insertAfter") {
-        if (text.find_first_not_of(" \t\r\n") == std::string::npos) {
+        // An empty text adds an empty paragraph, which needs a block above it.
+        if (text.find_first_not_of(" \t\r\n") == std::string::npos && (!text.empty() || edit.targetId.empty())) {
             throw std::runtime_error("A new block needs text");
         }
         if (!edit.targetId.empty() && find(edit.targetId)->type == "check" && std::regex_search(text, checkItem)) {
@@ -482,7 +527,7 @@ std::string applyBlockEdit(const State &state, const Edit &edit)
         return source;
     }
     if (edit.operation == "block.remove") {
-        removeBlock(source, block->begin, block->tail);
+        removeBlock(source, state.blocks, *block);
         return source;
     }
     throw std::runtime_error("Unknown operation: " + edit.operation);
@@ -520,7 +565,7 @@ std::string writeMove(const State &state, const BlockMove &move)
     const std::string eol = state.source.find("\r\n") != std::string::npos ? "\r\n" : "\n";
     auto source = state.source;
     const auto chunk = source.substr(move.block.begin, move.block.tail - move.block.begin);
-    const auto removed = removeBlock(source, move.block.begin, move.block.tail);
+    const auto removed = removeBlock(source, state.blocks, move.block);
     if (move.after) {
         insertBlock(source, move.anchor.tail - removed, chunk, eol);
     }

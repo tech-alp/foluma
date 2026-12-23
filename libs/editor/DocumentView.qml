@@ -59,6 +59,23 @@ ListView {
     property string draftPrefix
     property bool commandMenuActive
     signal blockCommandsRequested(string target, Item anchor)
+    // Host name for the type that a Markdown prefix such as "- " makes; shown on a line with no text yet.
+    property var typeName: prefix => ""
+    function emptyHint(prefix: string): string {
+        return prefix ? typeName(prefix) || qsTr("Write here") : qsTr("Write, or press / for types");
+    }
+    // Undo can take away the block that the draft is below; the draft then moves up to the block before it.
+    Connections {
+        target: view.blocks
+        function onRowsAboutToBeRemoved(parent: var, first: int, last: int): void {
+            const row = view.blocks.indexOf(view.draftAfterId);
+            if (row < first || row > last)
+                return;
+            // Closed before it opens again, so the old editor's loss of focus does not end the new one.
+            view.draftAfterId = "";
+            view.draftAfterId = view.blocks.idAt(first - 1);
+        }
+    }
     function restoreDraftFocus(id: string): void {
         const row = blocks.indexOf(id);
         const target = row < 0 ? null : itemAtIndex(row);
@@ -77,19 +94,31 @@ ListView {
         draftAfterId = "";
         return id;
     }
-    // Enter in the draft: saves its text and goes on below it, in the same list when it is one.
+    // Makes the new row at once, so the next key press already goes to the draft.
+    function openDraft(id: string): void {
+        if (!id)
+            return;
+        draftAfterId = id;
+        showRow(blocks.indexOf(id));
+        forceLayout();
+    }
+    // Enter in the draft: saves its text and goes on below it, in the same list when it is one. On an empty
+    // line it ends the list, and then adds one empty paragraph each time.
     function continueDraft(): void {
         const row = blocks.indexOf(draftAfterId);
         const list = !!draftPrefix && !draftPrefix.startsWith("#");
         if (!draftText.trim()) {
-            draftPrefix = "";
+            if (draftPrefix)
+                draftPrefix = "";
+            else
+                openDraft(blocks.insertAfter(closeDraft(), "", session.revision));
             return;
         }
         if (!closeDraft())
             return;
         const id = blocks.idAt(row + 1);
         if (!list) {
-            draftAfterId = id;
+            openDraft(id);
             return;
         }
         focusTextAt(id, -1);
