@@ -4,13 +4,12 @@ import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Icons.Material
 import Qavsi.Material3.Style
-import Qavsi.Material3.Theme
 import "searchtext.js" as SearchText
 
 SK.Popup {
     id: popup
     required property var plans
-    required property Material3Theme theme
+    required property DesktopTheme theme
     signal planRequested(int index)
 
     width: Math.min(640, parent.width - 32)
@@ -84,7 +83,7 @@ SK.Popup {
                 Layout.fillWidth: true
                 Accessible.name: qsTr("Search open plans")
                 placeholderText: qsTr("Search plans…")
-                font: popup.theme.bodyLarge
+                font: popup.theme.uiFont
                 background: Item {}
                 SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
                 color: popup.theme.surfaceForeground
@@ -129,7 +128,7 @@ SK.Popup {
             Layout.bottomMargin: popup.theme.spacingSmall
             visible: results.count > 0
             text: qsTr("Open plans")
-            font: popup.theme.labelMedium
+            font: popup.theme.smallFont
             color: popup.theme.primary
         }
 
@@ -202,7 +201,7 @@ SK.Popup {
             Layout.topMargin: popup.theme.spacingSmall
             Layout.bottomMargin: popup.theme.spacingMedium
             text: qsTr("↑ ↓  Select     ↵  Open")
-            font: popup.theme.labelMedium
+            font: popup.theme.smallFont
             color: popup.theme.surfaceVariantForeground
         }
     }

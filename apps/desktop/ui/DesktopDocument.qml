@@ -8,7 +8,6 @@ import Foluma.Editor as Editor
 import Foluma.Flow as Flow
 import Foluma.Kanban as Kanban
 import Foluma.Plan as Plan
-import Qavsi.Material3.Theme
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Icons.Material
@@ -18,7 +17,7 @@ import Qavsi.Icons.Material
 Item {
     id: doc
     required property ViewerController controller
-    required property Material3Theme theme
+    required property DesktopTheme theme
     required property bool conversationOpen
     readonly property Editor.DocumentBlocks blocks: controller.model.blocks
     // KDE keeps the code colour categories; each colour is set to the Material3 tone of a theme role
@@ -42,7 +41,6 @@ Item {
         palette.Error = palette.Alert = doc.theme.error;
         return palette;
     }
-    readonly property bool isPlan: controller.model.editable
     readonly property string activeTask: page.activeBlockId ? (blocks.block(page.activeBlockId).taskId || "") : ""
     readonly property var activeBlock: ({
             blockId: page.activeBlockId
@@ -66,26 +64,16 @@ Item {
         const installed = Qt.fontFamilies();
         return wanted.find(family => installed.includes(family)) ?? (face === "mono" ? "monospace" : "serif");
     }
-    function inTextFace(base: font): font {
-        return textFamily ? Qt.font({
-            family: textFamily,
-            pixelSize: base.pixelSize,
-            weight: base.weight,
-            letterSpacing: base.letterSpacing
-        }) : base;
-    }
+    // Large letters stand a little closer.
     function headingFace(larger: int, weight: int): font {
-        return Qt.font({
-            family: textFamily || theme.headlineSmall.family,
-            pixelSize: bodySize + larger,
-            weight
-        });
+        const size = bodySize + larger;
+        return theme.face(size, weight, textFamily || theme.fontFamily, -0.0125 * size);
     }
     // User text size step from settings, added to the responsive base size.
     property int textOffset: 0
     // Space the window keeps free for the traffic lights and sidebar toggle when the sidebar is hidden.
     property int leadingInset: 0
-    readonly property int bodySize: (width >= 570 ? 17 : 16) + textOffset
+    readonly property int bodySize: (width >= 570 ? 16 : 15) + textOffset
     Rectangle {
         anchors.fill: parent
         color: doc.theme.surfaceContainer
@@ -469,7 +457,7 @@ Item {
         rightPadding: 12
         background: Rectangle {
             radius: 8
-            color: command.highlighted ? doc.theme.secondaryContainer : command.hovered ? doc.theme.surfaceContainerHigh : "transparent"
+            color: command.highlighted ? doc.theme.secondaryContainer : command.hovered ? doc.theme.hover : "transparent"
         }
         contentItem: RowLayout {
             spacing: 12
@@ -485,7 +473,7 @@ Item {
                 text: command.text
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                font.family: doc.theme.bodyLarge.family
+                font.family: doc.theme.uiFont.family
                 font.pixelSize: [15, 16, 19, 22][level]
                 font.weight: level ? Font.DemiBold : Font.Normal
                 color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceForeground
@@ -493,7 +481,7 @@ Item {
             Text {
                 visible: !!text
                 text: command.keys
-                font: doc.theme.labelMedium
+                font: doc.theme.smallFont
                 color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
             }
         }
@@ -623,7 +611,7 @@ Item {
                     height: insertMenu.headingHeight
                     leftPadding: 12
                     verticalAlignment: Text.AlignVCenter
-                    font: doc.theme.labelMedium
+                    font: doc.theme.smallFont
                     color: doc.theme.surfaceVariantForeground
                     text: section
                 }
@@ -662,6 +650,7 @@ Item {
             surfaceRaised: doc.theme.surfaceContainerHighest
             outlineSubtle: doc.theme.outlineVariant
             contentPrimary: doc.theme.surfaceForeground
+            contentBody: doc.theme.bodyForeground
             contentSecondary: doc.theme.surfaceVariantForeground
             connector: doc.theme.outline
             actionPrimary: doc.theme.primary
@@ -670,9 +659,9 @@ Item {
             actionContent: doc.theme.secondaryContainerForeground
             currentContainer: doc.theme.primaryContainer
             currentContent: doc.theme.primaryContainerForeground
-            statusSuccess: doc.theme.tertiary
-            statusSuccessContainer: doc.theme.tertiaryContainer
-            statusSuccessContent: doc.theme.tertiaryContainerForeground
+            statusSuccess: doc.theme.primary
+            statusSuccessContainer: doc.theme.primaryContainer
+            statusSuccessContent: doc.theme.primaryContainerForeground
             statusWarning: doc.theme.error
             // The error text sits on it, so it stays a surface.
             statusWarningContainer: doc.theme.surfaceContainerHighest
@@ -680,13 +669,11 @@ Item {
         }
         bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
         onEditingEnded: doc.editing = false
-        bodyFont.family: doc.textFamily || Application.font.family
-        bodyFont.pixelSize: doc.bodySize
-        bodyFont.letterSpacing: 0.18
+        bodyFont: doc.theme.face(doc.bodySize, 450, doc.textFamily || doc.theme.fontFamily)
         // Each level is smaller than the one above and larger than the text, at every text size.
-        titleFont: doc.headingFace(13, Font.Normal)
-        headingFont: doc.headingFace(6, Font.Normal)
-        subheadingFont: doc.headingFace(1, Font.DemiBold)
+        titleFont: doc.headingFace(doc.width >= 570 ? 18 : 13, 620)
+        headingFont: doc.headingFace(3, 600)
+        subheadingFont: doc.headingFace(1, 600)
         views: [
             Kanban.KanbanBlock {
                 host: page
@@ -701,9 +688,9 @@ Item {
                 onLinkRequested: target => doc.controller.requestLink(target)
             }
         ]
-        markerFont: doc.theme.labelLarge
+        markerFont: doc.theme.uiStrongFont
         codeFont.family: "Menlo"
-        codeFont.pixelSize: doc.bodySize - 3
+        codeFont.pixelSize: doc.bodySize - 2
         hasImageToPaste: () => doc.controller.hasClipboardImage()
         pasteImage: (after, beforeText, afterText) => {
             const markdown = doc.controller.importClipboardImage();
@@ -896,42 +883,6 @@ Item {
                 }
             }
         }
-        header: Item {
-            width: page.width
-            height: hero.visible ? hero.height + 28 : 0
-            Rectangle {
-                id: hero
-                x: doc.pad
-                objectName: "planHero"
-                visible: doc.isPlan && !!doc.controller.model.graph.title
-                width: page.width - doc.pad * 2
-                height: heroContent.implicitHeight + doc.theme.spacingLarge * 2
-                radius: doc.theme.radiusLarge
-                color: doc.theme.surfaceContainerHigh
-                ColumnLayout {
-                    id: heroContent
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: doc.theme.spacingLarge
-                    spacing: doc.theme.spacingSmall
-                    Text {
-                        text: qsTr("Engineering plan")
-                        font: doc.theme.labelMedium
-                        color: doc.theme.primary
-                    }
-                    Text {
-                        objectName: "planHeroTitle"
-                        Layout.fillWidth: true
-                        text: doc.controller.model.graph.title || ""
-                        textFormat: Text.PlainText
-                        font: doc.inTextFace(doc.width >= 720 ? doc.theme.displayLarge : doc.theme.headlineMedium)
-                        wrapMode: Text.Wrap
-                        color: doc.theme.surfaceForeground
-                    }
-                }
-            }
-        }
         footer: Column {
             id: documentFooter
             x: doc.pad
@@ -1050,7 +1001,7 @@ Item {
         width: (linking ? linkRow : selectionTools).implicitWidth + 12
         height: selectionTools.implicitHeight + 8
         radius: doc.theme.radiusMedium
-        color: doc.theme.dark ? doc.theme.surfaceContainerHighest : doc.theme.surfaceContainerLowest
+        color: doc.theme.popup
         border.color: doc.theme.outlineVariant
         RectangularShadow {
             z: -1
@@ -1083,7 +1034,7 @@ Item {
                     objectName: "selectionType"
                     SK.StyleVariation.variations: ["comboBoxExtraSmall"]
                     // Set here because StyleKit gives a control created later the wrong font until the theme changes.
-                    font: doc.theme.labelLarge
+                    font: doc.theme.uiStrongFont
                     model: doc.textTypes
                     textRole: "label"
                     currentIndex: doc.textTypes.findIndex(type => type.label === selectionBar.typeName)
@@ -1188,7 +1139,7 @@ Item {
     component QuietField: SK.TextField {
         SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
         background: Item {}
-        font: doc.theme.bodyMedium
+        font: doc.theme.uiFont
         color: doc.theme.surfaceForeground
         placeholderTextColor: doc.theme.surfaceVariantForeground
         leftPadding: 4

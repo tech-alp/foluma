@@ -966,7 +966,7 @@ BlockSweep {
                 selectByMouse: true
                 persistentSelection: true
                 // Stays in place under the rendering so it can take focus at any time.
-                color: area.rich ? "transparent" : area.done ? view.muted : view.foreground
+                color: area.rich ? "transparent" : area.done ? view.muted : singleLine || area.code ? view.foreground : view.bodyForeground
                 selectionColor: view.selectionColor
                 selectedTextColor: view.selectedTextColor
                 // Level 1 is the largest; a task heading is a level 2 heading with a number.
@@ -1293,7 +1293,7 @@ BlockSweep {
                 selectByMouse: true
                 persistentSelection: true
                 font: edit.font
-                color: block.checked ? view.muted : view.foreground
+                color: block.checked ? view.muted : view.bodyForeground
                 selectionColor: view.selectionColor
                 selectedTextColor: view.selectedTextColor
                 onSelectedTextChanged: area.publishSelection(richText)

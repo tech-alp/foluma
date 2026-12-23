@@ -1,11 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Qavsi.Material3.Theme
 
 RowLayout {
     id: row
-    required property Material3Theme theme
+    required property DesktopTheme theme
     required property string title
     property string subtitle
     property string symbol
@@ -28,7 +27,7 @@ RowLayout {
             text: row.title
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            font: row.theme.bodyLarge
+            font: row.theme.uiFont
             color: row.selected ? row.theme.secondaryContainerForeground : row.theme.surfaceForeground
         }
         Text {
@@ -37,7 +36,7 @@ RowLayout {
             text: row.subtitle
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            font: row.theme.bodySmall
+            font: row.theme.smallFont
             color: row.selected ? row.theme.secondaryContainerForeground : row.theme.surfaceVariantForeground
         }
     }
@@ -45,7 +44,7 @@ RowLayout {
         visible: !!row.trailing
         text: row.trailing
         textFormat: Text.PlainText
-        font: row.theme.labelMedium
+        font: row.theme.smallFont
         color: row.selected ? row.theme.secondaryContainerForeground : row.theme.surfaceVariantForeground
     }
 }

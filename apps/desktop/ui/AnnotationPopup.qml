@@ -2,13 +2,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Theme
 
 SK.Popup {
     id: card
     objectName: "annotationPopup"
     required property ReviewController review
-    required property Material3Theme theme
+    required property DesktopTheme theme
     property var anchor: ({})
     property bool triedQueue: false
     property point anchorPoint
@@ -84,7 +83,7 @@ SK.Popup {
                     text: card.anchor.quote || ""
                     textFormat: Text.PlainText
                     color: card.theme.surfaceVariantForeground
-                    font: card.theme.bodyMedium
+                    font: card.theme.uiFont
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
@@ -112,7 +111,7 @@ SK.Popup {
                         placeholderText: qsTr("What should change here?")
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
-                        font: card.theme.bodyMedium
+                        font: card.theme.uiFont
                         color: card.theme.surfaceForeground
                         placeholderTextColor: card.theme.surfaceVariantForeground
                         background: null
@@ -137,7 +136,7 @@ SK.Popup {
                     color: error ? card.theme.error : card.theme.surfaceVariantForeground
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    font.family: card.theme.bodySmall.family
+                    font.family: card.theme.smallFont.family
                     font.pixelSize: 12
                 }
                 SK.Button {

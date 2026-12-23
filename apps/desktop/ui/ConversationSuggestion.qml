@@ -2,14 +2,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Theme
 import "changedlines.js" as ChangedLines
 
 // An edit the agent suggests. Only an open one shows its lines; a closed one is a single row.
 Rectangle {
     id: card
     required property ViewerController controller
-    required property Material3Theme theme
+    required property DesktopTheme theme
     required property var message
     readonly property var proposal: {
         const version = controller.review.version;
@@ -35,7 +34,7 @@ Rectangle {
             Layout.alignment: Qt.AlignTop
             Layout.preferredWidth: 10
             text: lines.sign
-            font: card.theme.bodyMedium
+            font: card.theme.chatFont
             color: lines.ink
             Accessible.ignored: true
         }
@@ -44,7 +43,7 @@ Rectangle {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            font: card.theme.bodyMedium
+            font: card.theme.chatFont
             color: lines.ink
             Accessible.name: lines.meaning.arg(text)
         }
@@ -79,7 +78,7 @@ Rectangle {
                         rejected: qsTr("Edit rejected")
                     })[card.message.status] ?? qsTr("Edit out of date, the plan changed")
                 wrapMode: Text.Wrap
-                font: card.open ? card.theme.titleSmall : card.theme.bodyMedium
+                font: card.open ? card.theme.chatStrongFont : card.theme.chatFont
                 color: card.theme.surfaceForeground
             }
         }

@@ -9,7 +9,7 @@ import Foluma.Plan as Plan
 RowLayout {
     id: root
     required property Plan.PlanListModel model
-    required property Material3Theme theme
+    required property DesktopTheme theme
     property Editor.DocumentBlock block
     readonly property var task: block && model.editable ? (model.revision, model.task(block.taskId)) : ({})
     readonly property bool done: task.status === "done"
@@ -26,7 +26,7 @@ RowLayout {
         objectName: "taskSubtasks_" + (root.block?.taskId ?? "")
         visible: !!root.task.subtasks?.length
         text: visible ? qsTr("%1 of %2").arg(root.task.completedSubtasks).arg(root.task.subtasks.length) : ""
-        font: root.theme.labelMedium
+        font: root.theme.smallFont
         color: root.theme.surfaceVariantForeground
     }
     SK.Button {
@@ -60,7 +60,7 @@ RowLayout {
             }
             Text {
                 text: status.text
-                font: root.theme.labelLarge
+                font: root.theme.uiStrongFont
                 color: root.look?.[3] ?? "transparent"
             }
         }

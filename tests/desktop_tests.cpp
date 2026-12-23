@@ -621,7 +621,7 @@ private slots:
         QTRY_VERIFY(ui.shown("selectionType"));
         auto *type = ui.item("selectionType");
         QCOMPARE(type->property("displayText").toString(), "Body text");
-        QCOMPARE(type->property("font").value<QFont>().pixelSize(), 14);
+        QCOMPARE(type->property("font").value<QFont>().pixelSize(), 13);
         QVERIFY(ui.click("selectionType"));
         QTRY_VERIFY(type->property("popup").value<QObject *>()->property("opened").toBool());
         QTest::keyClick(ui.window, Qt::Key_Down);
@@ -3489,7 +3489,8 @@ private slots:
         const auto toggleBounds = toggle->mapRectToScene(toggle->boundingRect());
         QVERIFY(searchBounds.top() >= toggleBounds.bottom());
         QVERIFY(searchBounds.left() < toggleBounds.left());
-        auto title = ui.item("planHeroTitle");
+        // The title stands in the document only.
+        auto title = ui.editor(ui.host.model()->graph().value("title").toString());
         QVERIFY(title && title->isVisible() && !title->property("text").toString().isEmpty());
         auto outlineItem = ui.item("navigate_a");
         QVERIFY(outlineItem && outlineItem->isVisible());

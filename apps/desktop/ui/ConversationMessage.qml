@@ -1,14 +1,13 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Qavsi.Material3.Theme
 
 // A sent message or an answer: the user's words on the right, the agent's on the left,
 // and below them the edit that the agent suggests.
 ColumnLayout {
     id: message
     required property ViewerController controller
-    required property Material3Theme theme
+    required property DesktopTheme theme
     required property var modelData
     property bool linked: false
     readonly property int row: modelData.row
@@ -37,7 +36,7 @@ ColumnLayout {
                 objectName: "messageState_" + message.row
                 visible: message.linked
                 text: message.linked ? qsTr("Selected block") : ""
-                font: message.theme.labelMedium
+                font: message.theme.smallFont
                 color: words.color
             }
             ConversationQuote {
@@ -58,7 +57,7 @@ ColumnLayout {
                 text: message.modelData.comment
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font: message.theme.bodyMedium
+                font: message.theme.chatFont
                 color: message.fromAgent ? message.theme.surfaceForeground : message.theme.secondaryContainerForeground
                 Accessible.name: (message.fromAgent ? qsTr("Agent: %1") : qsTr("You: %1")).arg(text)
             }
@@ -71,7 +70,7 @@ ColumnLayout {
                 waiting: qsTr("Waiting for agent"),
                 stale: qsTr("Plan changed; send a new note")
             })[message.modelData.status] ?? ""
-        font: message.theme.labelMedium
+        font: message.theme.smallFont
         color: message.theme.surfaceVariantForeground
     }
     ConversationSuggestion {

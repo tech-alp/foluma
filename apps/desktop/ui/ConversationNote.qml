@@ -4,13 +4,12 @@ import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Icons.Material
-import Qavsi.Material3.Theme
 
 // A note that waits to be sent.
 ColumnLayout {
     id: note
     required property ReviewController review
-    required property Material3Theme theme
+    required property DesktopTheme theme
     required property var message
     property bool linked: false
     property bool editing: false
@@ -21,7 +20,7 @@ ColumnLayout {
         visible: note.linked
         text: note.linked ? qsTr("Selected block") : ""
         color: note.theme.primary
-        font: note.theme.labelMedium
+        font: note.theme.smallFont
     }
     RowLayout {
         Layout.fillWidth: true
@@ -43,7 +42,7 @@ ColumnLayout {
                 text: note.message.comment
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font: note.theme.bodyMedium
+                font: note.theme.chatFont
                 color: note.theme.surfaceForeground
             }
         }

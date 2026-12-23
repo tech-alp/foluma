@@ -13,6 +13,8 @@ QtObject {
     property color surfaceRaised: "#eef3fa"
     property color outlineSubtle: "#dfe5ee"
     property color contentPrimary: "#1e2c45"
+    // Running text; contentPrimary is for titles and items.
+    property color contentBody: contentPrimary
     property color contentSecondary: "#5f6e85"
     property color connector: "#9ca9bd"
     property color actionPrimary: "#0866ff"

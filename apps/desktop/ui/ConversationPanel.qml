@@ -5,12 +5,11 @@ import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Icons.Material
-import Qavsi.Material3.Theme
 
 Rectangle {
     id: panel
     required property ViewerController controller
-    required property Material3Theme theme
+    required property DesktopTheme theme
     property var activeBlock: ({})
     property var revealedAnchor: null
     // Block ids live for the whole session, so a note stays linked to its block after edits.
@@ -159,7 +158,7 @@ Rectangle {
                     }
                     Text {
                         text: sessionButton.text
-                        font: panel.theme.titleMedium
+                        font: panel.theme.chatStrongFont
                         color: panel.theme.surfaceForeground
                     }
                     DesktopGlyph {
@@ -195,7 +194,7 @@ Rectangle {
             // Starts below the session name.
             Layout.leftMargin: 28
             text: panel.connectionCopied ? qsTr("Setup copied, paste it into your agent") : panel.review.agentReady ? qsTr("Ready") : panel.review.agentBusy ? qsTr("Waiting for agent") : qsTr("Not connected")
-            font: panel.theme.labelMedium
+            font: panel.theme.smallFont
             color: panel.review.agentReady ? panel.theme.primary : panel.theme.surfaceVariantForeground
             elide: Text.ElideRight
             ToolTip.visible: endpointHover.hovered && !!panel.review.agentEndpoint
@@ -239,14 +238,14 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                     text: panel.connected ? qsTr("No messages yet") : qsTr("Connect an agent")
                     color: panel.theme.surfaceForeground
-                    font: panel.theme.titleMedium
+                    font: panel.theme.chatStrongFont
                 }
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     text: panel.connected ? qsTr("Write a message below, or right-click a passage to queue a note.") : qsTr("Copy the setup and paste it into your agent. It then receives your notes and proposes edits.")
                     color: panel.theme.surfaceVariantForeground
-                    font: panel.theme.bodyMedium
+                    font: panel.theme.chatFont
                     lineHeight: 1.25
                     wrapMode: Text.Wrap
                 }
@@ -271,7 +270,7 @@ Rectangle {
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             color: panel.theme.error
-            font: panel.theme.bodyMedium
+            font: panel.theme.chatFont
         }
         Rectangle {
             Layout.fillWidth: true
@@ -291,7 +290,7 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         text: panel.queued.length === 1 ? qsTr("1 note to send") : qsTr("%1 notes to send").arg(panel.queued.length)
-                        font: panel.theme.titleSmall
+                        font: panel.theme.chatStrongFont
                         color: panel.theme.surfaceForeground
                     }
                     SK.Button {
@@ -364,7 +363,7 @@ Rectangle {
                         Layout.fillWidth: true
                         text: panel.quote.quote || ""
                         textFormat: Text.PlainText
-                        font: panel.theme.bodyMedium
+                        font: panel.theme.chatFont
                         color: panel.theme.surfaceForeground
                         maximumLineCount: 3
                         elide: Text.ElideRight
@@ -410,7 +409,7 @@ Rectangle {
                             bottomPadding: 10
                             leftPadding: panel.theme.spacingSmall
                             rightPadding: panel.theme.spacingSmall
-                            font: panel.theme.bodyMedium
+                            font: panel.theme.chatFont
                             text: panel.review.conversationDraft
                             textFormat: TextEdit.PlainText
                             wrapMode: TextEdit.Wrap

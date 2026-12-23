@@ -11,7 +11,7 @@ import Qavsi.Material3.Theme
 SK.Popup {
     id: popup
     objectName: "settingsPopup"
-    required property Material3Theme theme
+    required property DesktopTheme theme
     required property QtObject target
     // Text size of the page now, and the font family that each text face stands for.
     required property int bodySize
@@ -64,14 +64,14 @@ SK.Popup {
         Text {
             id: name
             Layout.fillWidth: true
-            font: popup.theme.bodyMedium
+            font: popup.theme.uiFont
             color: popup.theme.surfaceForeground
         }
     }
     component SectionLabel: Text {
         Layout.topMargin: 8
         Layout.bottomMargin: 6
-        font: popup.theme.labelMedium
+        font: popup.theme.smallFont
         color: popup.theme.surfaceVariantForeground
     }
     component Divider: Rectangle {
@@ -84,7 +84,7 @@ SK.Popup {
     component StepValue: Text {
         Layout.preferredWidth: 36
         horizontalAlignment: Text.AlignHCenter
-        font: popup.theme.bodyMedium
+        font: popup.theme.uiFont
         color: popup.theme.surfaceForeground
     }
     // One of a few choices, side by side in a track.
@@ -118,7 +118,7 @@ SK.Popup {
                     onClicked: segments.chosen(modelData.value)
                     background: Rectangle {
                         radius: 9
-                        color: segment.checked ? popup.theme.secondaryContainer : segment.hovered ? popup.theme.surfaceContainerHigh : popup.theme.transparent
+                        color: segment.checked ? popup.theme.secondaryContainer : segment.hovered ? popup.theme.hover : popup.theme.transparent
                         border.width: segment.visualFocus ? 2 : 0
                         border.color: popup.theme.primary
                     }
@@ -126,9 +126,9 @@ SK.Popup {
                         text: segment.text
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        font.family: segment.modelData.family || popup.theme.labelLarge.family
-                        font.pixelSize: popup.theme.labelLarge.pixelSize
-                        font.weight: popup.theme.labelLarge.weight
+                        font.family: segment.modelData.family || popup.theme.uiStrongFont.family
+                        font.pixelSize: popup.theme.uiStrongFont.pixelSize
+                        font.weight: popup.theme.uiStrongFont.weight
                         color: segment.checked ? popup.theme.secondaryContainerForeground : popup.theme.surfaceForeground
                     }
                 }
@@ -198,7 +198,7 @@ SK.Popup {
             spacing: 0
             SettingRow {
                 label: qsTr("Settings")
-                labelFont: popup.theme.titleMedium
+                labelFont: popup.theme.chatStrongFont
                 StepButton {
                     objectName: "settingsClose"
                     Layout.rightMargin: -10

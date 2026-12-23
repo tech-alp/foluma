@@ -17,6 +17,7 @@ if(FOLUMA_BUILD_DESKTOP)
         RaisedCard.qml
         LeaveDialog.qml
         DesktopHeader.qml
+        DesktopTheme.qml
         DesktopTool.qml
         TaskHeadingTools.qml
         EditorToolbar.qml
@@ -57,7 +58,9 @@ qt_add_qml_module(
     viewer_controller.cpp
     viewer_engine.hpp
     QML_FILES
-    ${desktop_qml_files})
+    ${desktop_qml_files}
+    RESOURCES
+    fonts/InterVariable.ttf)
 target_include_directories(foluma_desktop_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(
     foluma_desktop_ui

@@ -1,14 +1,13 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Qavsi.Material3.Theme
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 
 // Floats over the document. A pen while reading; undo, block types and + while editing.
 Item {
     id: root
-    required property Material3Theme theme
+    required property DesktopTheme theme
     property bool editing: false
     property bool reducedMotion: false
     property bool canUndo: false
@@ -189,7 +188,7 @@ Item {
                 Text {
                     visible: !!menuTool.letter
                     text: menuTool.letter
-                    font.family: root.theme.titleMedium.family
+                    font.family: root.theme.chatStrongFont.family
                     font.pixelSize: 18
                     font.weight: Font.DemiBold
                     color: root.theme.surfaceVariantForeground

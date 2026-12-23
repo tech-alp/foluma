@@ -4,14 +4,13 @@ import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Icons.Material
-import Qavsi.Material3.Theme
 import "searchtext.js" as SearchText
 
 Rectangle {
     id: nav
     required property ViewerController controller
     required property string activeTask
-    required property Material3Theme theme
+    required property DesktopTheme theme
     signal navigate(string taskId)
     signal planRequested(int index)
     signal openRequested
@@ -34,7 +33,7 @@ Rectangle {
         Accessible.selected: highlighted
         background: Rectangle {
             radius: nav.theme.radiusMedium
-            color: row.highlighted ? nav.theme.secondaryContainer : row.hovered ? nav.theme.surfaceContainerHigh : nav.theme.transparent
+            color: row.highlighted ? nav.theme.secondaryContainer : row.hovered ? nav.theme.hover : nav.theme.transparent
             border.width: row.visualFocus ? 1 : 0
             border.color: nav.theme.primary
         }
@@ -51,7 +50,7 @@ Rectangle {
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 // The weight marks the selection too; in the light theme its container is close to the sidebar.
-                font: row.highlighted ? nav.theme.labelLarge : nav.theme.bodyMedium
+                font: row.highlighted ? nav.theme.uiStrongFont : nav.theme.uiFont
                 color: row.highlighted ? nav.theme.secondaryContainerForeground : nav.theme.surfaceForeground
             }
         }
@@ -94,7 +93,7 @@ Rectangle {
             Layout.preferredHeight: 40
             SK.StyleVariation.variations: ["searchField"]
             TextFieldSupport.leadingIcon: "material:search"
-            font: nav.theme.bodyMedium
+            font: nav.theme.uiFont
             rightPadding: nav.theme.spacingMedium + (shortcutHint.visible ? shortcutHint.implicitWidth + nav.theme.spacingSmall : 0)
             Text {
                 id: shortcutHint
@@ -103,7 +102,7 @@ Rectangle {
                 anchors.rightMargin: nav.theme.spacingMedium
                 anchors.verticalCenter: parent.verticalCenter
                 text: Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K"
-                font: nav.theme.labelMedium
+                font: nav.theme.smallFont
                 color: nav.theme.surfaceVariantForeground
                 visible: input.length === 0 && input.preeditText.length === 0
                 Accessible.ignored: true
@@ -135,7 +134,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: 8
                 text: qsTr("Plans")
-                font: nav.theme.labelMedium
+                font: nav.theme.smallFont
                 color: nav.theme.surfaceVariantForeground
             }
             SK.Button {
@@ -176,7 +175,7 @@ Rectangle {
                     visible: !!input.query && list.implicitHeight <= implicitHeight
                     text: qsTr("No matches")
                     color: nav.theme.surfaceVariantForeground
-                    font: nav.theme.bodyMedium
+                    font: nav.theme.uiFont
                 }
             }
         }
@@ -225,7 +224,7 @@ Rectangle {
             Accessible.selected: highlighted
             background: Rectangle {
                 radius: nav.theme.radiusMedium
-                color: plan.highlighted ? nav.theme.secondaryContainer : plan.hovered ? nav.theme.surfaceContainerHigh : nav.theme.transparent
+                color: plan.highlighted ? nav.theme.secondaryContainer : plan.hovered ? nav.theme.hover : nav.theme.transparent
                 border.width: plan.visualFocus ? 1 : 0
                 border.color: nav.theme.primary
             }
@@ -260,7 +259,7 @@ Rectangle {
                         text: plan.text
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        font: plan.quiet ? nav.theme.bodyMedium : nav.theme.titleSmall
+                        font: plan.quiet ? nav.theme.uiFont : nav.theme.uiStrongFont
                         color: plan.ink
                     }
                     Text {
@@ -269,7 +268,7 @@ Rectangle {
                         text: branch.activity.tasks ? qsTr("%1 of %2 done, %3").arg(branch.activity.done).arg(branch.activity.tasks).arg(branch.file) : branch.file
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        font: nav.theme.bodySmall
+                        font: nav.theme.smallFont
                         color: plan.highlighted ? nav.theme.secondaryContainerForeground : nav.theme.surfaceVariantForeground
                     }
                 }

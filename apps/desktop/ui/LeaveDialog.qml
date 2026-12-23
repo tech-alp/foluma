@@ -3,12 +3,11 @@ import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import Qavsi.Material3.Theme
 
 // Asks before the window closes or a file is read again, and says what each button does with the work.
 SK.Popup {
     id: dialog
-    required property Material3Theme theme
+    required property DesktopTheme theme
     property bool closing: true
     property string file
     // Names of the documents with unsaved changes.
@@ -82,7 +81,7 @@ SK.Popup {
                 text: dialog.question
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font.family: dialog.theme.titleMedium.family
+                font.family: dialog.theme.chatStrongFont.family
                 font.pixelSize: 18
                 font.weight: Font.DemiBold
                 color: dialog.theme.surfaceForeground
@@ -95,7 +94,7 @@ SK.Popup {
                 text: dialog.explanation
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                font: dialog.theme.bodyMedium
+                font: dialog.theme.uiFont
                 color: dialog.theme.surfaceVariantForeground
             }
             RowLayout {

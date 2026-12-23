@@ -1,5 +1,4 @@
 import QtQuick
-import Qavsi.Material3.Theme
 import Toastify
 import Toastify.Style
 
@@ -7,7 +6,7 @@ import Toastify.Style
 Toastify {
     id: toasts
     required property ViewerController controller
-    required property Material3Theme theme
+    required property DesktopTheme theme
     property bool reducedMotion: false
     // Keeps messages above whatever floats at the bottom of the page.
     property real bottomOffset: 24
@@ -82,9 +81,9 @@ Toastify {
                 textColor: toasts.theme.inversePrimary
             })
         fonts: ({
-                family: toasts.theme.bodyMedium.family,
-                size: toasts.theme.bodyMedium.pixelSize,
-                weight: toasts.theme.bodyMedium.weight
+                family: toasts.theme.uiFont.family,
+                size: toasts.theme.uiFont.pixelSize,
+                weight: toasts.theme.uiFont.weight
             })
         containerSizes: ({
                 minimum: 288,

@@ -32,35 +32,42 @@ SK.ApplicationWindow {
     // Chosen in settings and persisted; light and dark use the same seed and scheme.
     property color seedColor: brandSeed
     property int colorScheme: MaterialColorScheme.TonalSpot
+    readonly property DesktopTheme theme: darkTheme ? darkColors : lightColors
+    DesktopTheme {
+        id: lightColors
+        seedColor: window.seedColor
+        scheme: window.colorScheme
+    }
+    DesktopTheme {
+        id: darkColors
+        dark: true
+        seedColor: window.seedColor
+        scheme: window.colorScheme
+    }
     readonly property Material3Style materialStyle: Material3Style {
-        // The page is surfaceContainer too, so menus and popups need another surface to stand out.
-        readonly property color raisedSurface: tokens.dark ? tokens.surfaceContainerHighest : tokens.surfaceContainerLowest
-        popup.background.color: raisedSurface
+        popup.background.color: window.theme.popup
         popup.background.border.width: 1
         popup.background.border.color: tokens.outlineVariant
-        menu.background.color: raisedSurface
+        menu.background.color: window.theme.popup
         menu.background.border.width: 1
-        menu.focused.background.color: raisedSurface
+        menu.focused.background.color: window.theme.popup
         menu.focused.background.border.width: 1
         menu.background.border.color: tokens.outlineVariant
         themeName: window.darkTheme ? "Dark" : "Light"
-        lightTokens: Material3Theme {
-            dynamicColors: true
-            seedColor: window.seedColor
-            scheme: window.colorScheme
-        }
-        darkTokens: Material3Theme {
-            dark: true
-            dynamicColors: true
-            seedColor: window.seedColor
-            scheme: window.colorScheme
-        }
+        lightTokens: lightColors
+        darkTokens: darkColors
+        fonts.system: window.theme.uiFont
+        fonts.button: window.theme.uiStrongFont
+        fonts.itemDelegate: window.theme.uiFont
+        fonts.textArea: window.theme.chatFont
+        fonts.textField: window.theme.uiFont
+        fonts.comboBox: window.theme.uiFont
     }
     SK.StyleKit.style: materialStyle
     SK.StyleKit.transitionsEnabled: !materialStyle.effectiveReducedMotion
     visible: false
     title: qsTr("Fomula · %1").arg(fileName) + (controller.pendingChanges ? " *" : "")
-    color: materialStyle.tokens.surfaceDim
+    color: window.theme.surfaceDim
     topPadding: 0
     minimumWidth: 1080
     minimumHeight: 620
@@ -132,7 +139,7 @@ SK.ApplicationWindow {
     }
     DesktopSettings {
         id: settingsPopup
-        theme: materialStyle.tokens
+        theme: window.theme
         target: window
         bodySize: document.bodySize
         families: ({
@@ -143,14 +150,14 @@ SK.ApplicationWindow {
     }
     QuickPlanSwitcher {
         id: quickPlanSwitcher
-        theme: materialStyle.tokens
+        theme: window.theme
         plans: quickPlanSwitcher.visible ? window.controller.openPlans : []
         onPlanRequested: index => window.switchPlan(index)
     }
     CommandPalette {
         id: commandPalette
         objectName: "commandPalette"
-        theme: materialStyle.tokens
+        theme: window.theme
     }
     function openCommandPalette(): void {
         if (!document.commitActiveEdit())
@@ -284,7 +291,7 @@ SK.ApplicationWindow {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 font.pixelSize: 16
-                color: materialStyle.tokens.error
+                color: window.theme.error
             }
             DesktopTool {
                 symbol: "close"
@@ -301,7 +308,7 @@ SK.ApplicationWindow {
             spacing: 8
             DesktopNavigation {
                 id: navigation
-                theme: materialStyle.tokens
+                theme: window.theme
                 visible: window.showNavigation
                 Layout.preferredWidth: window.navWidth - 8
                 Layout.topMargin: desktopHeader.height
@@ -317,7 +324,7 @@ SK.ApplicationWindow {
             DesktopDocument {
                 id: document
                 objectName: "desktopDocument"
-                theme: materialStyle.tokens
+                theme: window.theme
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 controller: window.controller
@@ -345,7 +352,7 @@ SK.ApplicationWindow {
                 objectName: "conversationPanel"
                 activeBlock: document.activeBlock
                 revealedAnchor: document.revealedAnchor
-                theme: materialStyle.tokens
+                theme: window.theme
                 visible: window.showConversation
                 Layout.preferredWidth: Math.min(375, Math.round(window.width * 0.296))
                 Layout.minimumWidth: 318
@@ -359,7 +366,7 @@ SK.ApplicationWindow {
     DesktopToasts {
         parent: document
         controller: window.controller
-        theme: materialStyle.tokens
+        theme: window.theme
         reducedMotion: materialStyle.effectiveReducedMotion
         commitEdit: () => document.commitActiveEdit()
         bottomOffset: document.toolbarSpace ? document.toolbarSpace - 12 : 24
@@ -422,7 +429,7 @@ SK.ApplicationWindow {
     LeaveDialog {
         id: confirm
         objectName: "confirmChanges"
-        theme: materialStyle.tokens
+        theme: window.theme
         onAccepted: save => window.continueAction(save)
     }
 }

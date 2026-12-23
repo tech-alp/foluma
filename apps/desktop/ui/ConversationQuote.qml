@@ -1,12 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Theme
 
 // The passage a note is about; a click shows it in the document.
 SK.Button {
     id: quote
-    required property Material3Theme theme
+    required property DesktopTheme theme
     property color ink: theme.surfaceVariantForeground
     leftPadding: 11
     rightPadding: 0
@@ -18,7 +17,7 @@ SK.Button {
         wrapMode: Text.Wrap
         maximumLineCount: 4
         elide: Text.ElideRight
-        font: quote.theme.bodyMedium
+        font: quote.theme.chatFont
         color: quote.ink
         opacity: quote.hovered ? 1 : 0.85
     }

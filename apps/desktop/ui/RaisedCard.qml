@@ -1,12 +1,11 @@
 import QtQuick
 import QtQuick.Effects
-import Qavsi.Material3.Theme
 
-// Surface of a card that lies over the window. The page is surfaceContainer, so the card needs another one.
+// Surface of a card that lies over the window.
 Rectangle {
     id: card
-    required property Material3Theme theme
-    color: theme.dark ? theme.surfaceContainerHighest : theme.surfaceContainerLowest
+    required property DesktopTheme theme
+    color: theme.popup
     border.color: theme.outlineVariant
     radius: theme.radiusMedium
     RectangularShadow {

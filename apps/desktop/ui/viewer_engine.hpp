@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QFontDatabase>
+#include <QGuiApplication>
 #include <QQmlEngine>
 
 namespace foluma::desktop
@@ -11,6 +13,11 @@ inline bool configureViewerEngine(QQmlEngine &engine)
 #else
     (void) engine;
 #endif
+    if (const auto id =
+            QFontDatabase::addApplicationFont(QStringLiteral(":/qt/qml/Foluma/Desktop/fonts/InterVariable.ttf"));
+        id >= 0) {
+        QGuiApplication::setFont(QFontDatabase::applicationFontFamilies(id).constFirst());
+    }
     return true;
 }
 } // namespace foluma::desktop

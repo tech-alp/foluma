@@ -14,6 +14,7 @@ ListView {
     property ViewTheme viewTheme: ViewTheme {}
     property bool dark: viewTheme.dark
     property color foreground: viewTheme.contentPrimary
+    property color bodyForeground: viewTheme.contentBody
     property color muted: viewTheme.contentSecondary
     property color accent: viewTheme.actionPrimary
     property color ruleColor: viewTheme.outlineSubtle

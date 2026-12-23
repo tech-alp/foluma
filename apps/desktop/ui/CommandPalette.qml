@@ -2,13 +2,12 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Theme
 import "searchtext.js" as SearchText
 
 // Finds a command by name and shows its keys.
 SK.Popup {
     id: popup
-    required property Material3Theme theme
+    required property DesktopTheme theme
     // { group, label, symbol, shortcut, run }. Rows of one group follow each other. The owner declares the
     // working Shortcut; here `shortcut` only names it.
     property var commands: []
@@ -86,7 +85,7 @@ SK.Popup {
                 placeholderText: qsTr("Search commands")
                 SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
                 background: Item {}
-                font: popup.theme.bodyLarge
+                font: popup.theme.uiFont
                 color: popup.theme.surfaceForeground
                 placeholderTextColor: popup.theme.surfaceVariantForeground
                 leftPadding: 0
@@ -106,7 +105,7 @@ SK.Popup {
             }
             Text {
                 text: ownKeys.nativeText
-                font: popup.theme.labelMedium
+                font: popup.theme.smallFont
                 color: popup.theme.surfaceVariantForeground
                 Accessible.ignored: true
                 // Named only, like the keys of the rows.
@@ -149,7 +148,7 @@ SK.Popup {
                     verticalAlignment: Text.AlignBottom
                     text: entry.modelData.command.group
                     textFormat: Text.PlainText
-                    font: popup.theme.labelMedium
+                    font: popup.theme.smallFont
                     color: popup.theme.surfaceVariantForeground
                 }
                 SK.ItemDelegate {
@@ -188,7 +187,7 @@ SK.Popup {
             Layout.margins: popup.theme.spacingLarge
             visible: results.count === 0
             text: qsTr("No matching commands")
-            font: popup.theme.bodyMedium
+            font: popup.theme.uiFont
             color: popup.theme.surfaceVariantForeground
         }
     }
