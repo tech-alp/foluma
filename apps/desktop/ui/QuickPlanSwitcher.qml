@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Style
 import "searchtext.js" as SearchText
 
 SK.Popup {
@@ -100,16 +99,12 @@ SK.Popup {
                     }
                 }
             }
-            SK.Button {
-                id: closeButton
-                objectName: "quickPlanClose"
+            // Names the key; a press outside closes it too.
+            Text {
                 text: qsTr("Esc")
-                SK.StyleVariation.variations: ["buttonExtraSmall", "outline"]
-                contentItem: Material3ButtonContent {
-                    control: closeButton
-                }
-                Accessible.name: qsTr("Close plan search")
-                onClicked: popup.close()
+                font: popup.theme.smallFont
+                color: popup.theme.surfaceVariantForeground
+                Accessible.ignored: true
             }
         }
 
@@ -126,7 +121,7 @@ SK.Popup {
             visible: results.count > 0
             text: qsTr("Open plans")
             font: popup.theme.smallFont
-            color: popup.theme.primary
+            color: popup.theme.surfaceVariantForeground
         }
 
         ListView {
