@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QAbstractTableModel>
+#include <QFont>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <foluma/render.hpp>
 
@@ -21,6 +23,17 @@ public:
     int columnCount(const QModelIndex &parent = {}) const override;
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
+
+    // Markdown of one cell, and the table's Markdown after a change. Row 0 is the header.
+    Q_INVOKABLE QString cellSource(int row, int column) const;
+    Q_INVOKABLE QString withCell(int row, int column, const QString &text) const;
+    Q_INVOKABLE QString withRowAfter(int row) const;
+    Q_INVOKABLE QString withColumnAfter(int column) const;
+    // Without the row or the column when it holds no text; empty when it cannot go.
+    Q_INVOKABLE QString withoutEmpty(int row, int column) const;
+    // {columns, rows, height} for a table this wide, with its text wrapped in the cells.
+    Q_INVOKABLE QVariantMap measure(qreal width, const QFont &cell, const QFont &header, qreal horizontalPadding,
+                                    qreal verticalPadding) const;
 
 signals:
     void sourceChanged();

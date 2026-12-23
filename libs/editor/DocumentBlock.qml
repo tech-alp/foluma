@@ -42,6 +42,8 @@ BlockSweep {
         const editor = body.item?.editor;
         if (!editor)
             return false;
+        if (body.item.table)
+            return body.item.openCell(direction < 0);
         editor.forceActiveFocus(Qt.OtherFocusReason);
         const line = editor.positionToRectangle(direction < 0 ? editor.length : 0);
         const horizontal = editor.mapFromItem(view, x, 0).x;
@@ -70,6 +72,10 @@ BlockSweep {
         const editor = body.item?.editor;
         if (!editor)
             return;
+        if (body.item.table) {
+            body.item.openCell(offset < 0);
+            return;
+        }
         editor.forceActiveFocus(Qt.OtherFocusReason);
         editor.deselect();
         editor.cursorPosition = offset < 0 ? editor.length : Math.min(offset, editor.length);
@@ -93,6 +99,8 @@ BlockSweep {
         return body.item.horizontalSelectionPosition(previous, direction);
     }
     function commitEdit(): bool {
+        if (body.item?.table)
+            return body.item.commitCell();
         return !body.item || !body.item.editor || body.item.editor.commit();
     }
     function releaseEditorFocus(): void {
@@ -428,18 +436,26 @@ BlockSweep {
             readonly property bool done: block.checked || !!headingTools.item?.done
             // Space around code on its surface.
             readonly property int inset: code ? 12 : 0
+            function openCell(last: bool): bool {
+                return !!tablePreview.item?.openEdge(last);
+            }
+            function commitCell(): bool {
+                return !tablePreview.item || tablePreview.item.commit();
+            }
             // The editor formats its own text, so what is shown and what is edited are one item and share
             // positions. Tables, code and text that cannot be formatted in place still show a rendering
             // until the caret enters; rawAt and renderedAt map between the two.
             readonly property bool live: formatter.exact
             readonly property TextEdit shown: live ? edit : richText
-            readonly property bool rich: !live && !edit.activeFocus && edit.selectionStart === edit.selectionEnd
+            readonly property bool rich: table || (!live && !edit.activeFocus && edit.selectionStart === edit.selectionEnd)
             readonly property real firstLineCenter: {
+                if (table)
+                    return (tablePreview.item?.sizes.rows[0] ?? 24) / 2;
                 edit.contentHeight;
                 const first = edit.positionToRectangle(0);
                 return edit.y + first.y + first.height / 2;
             }
-            height: edit.y + (rich ? (table ? tablePreview.height : richText.implicitHeight) : edit.implicitHeight) + inset
+            height: edit.y + (rich ? (table ? tablePreview.height : richText.implicitHeight) : edit.implicitHeight) + (table ? 8 : inset)
 
             // Raw offset for a rendered position: rendered characters are matched in order and markup is
             // skipped. A start lands on the next shown character, an end right after the previous one.
@@ -770,12 +786,17 @@ BlockSweep {
                 return true;
             }
             function sweepPositionAt(scenePoint: point): int {
+                if (table) {
+                    tablePreview.item?.close();
+                    view.forceActiveFocus();
+                    return 0;
+                }
                 if (rich)
-                    return table ? 0 : richPositionAt(scenePoint);
+                    return richPositionAt(scenePoint);
                 // The raw editor had the drag: map its position, then hand the keyboard to the view so the
-                // editor commits and the block shows its rendering again. A table is selected whole.
+                // editor commits and the block shows its rendering again.
                 const local = edit.mapFromItem(null, scenePoint.x, scenePoint.y);
-                const position = table ? 0 : renderedAt(edit.positionAt(local.x, local.y));
+                const position = renderedAt(edit.positionAt(local.x, local.y));
                 edit.deselect();
                 // The list is a focus scope: without this, forceActiveFocus would hand focus back to the editor.
                 edit.focus = false;
@@ -826,11 +847,12 @@ BlockSweep {
                 caret: edit.activeFocus && !edit.readOnly && !press.active && edit.selectionStart === edit.selectionEnd ? edit.cursorPosition : -1
             }
             Rectangle {
-                objectName: "codeSurface_" + block.blockId
-                visible: area.code
-                anchors.fill: parent
+                objectName: (area.table ? "tableSurface_" : "codeSurface_") + block.blockId
+                visible: area.code || area.table
+                width: parent.width
+                height: area.table ? tablePreview.height : parent.height
                 radius: view.viewTheme.radius
-                color: view.codeBackground
+                color: area.table ? view.viewTheme.surfaceCanvas : view.codeBackground
             }
             Rectangle {
                 objectName: "quoteBar_" + block.blockId
@@ -939,6 +961,8 @@ BlockSweep {
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 readOnly: !view.blocks.editable
+                // A table is written cell by cell; its Markdown is never shown.
+                enabled: !area.table
                 selectByMouse: true
                 persistentSelection: true
                 // Stays in place under the rendering so it can take focus at any time.
@@ -979,6 +1003,10 @@ BlockSweep {
                     if (view.focusBlockId !== block.blockId)
                         return;
                     view.focusBlockId = "";
+                    if (area.table) {
+                        area.openCell(false);
+                        return;
+                    }
                     forceActiveFocus(Qt.OtherFocusReason);
                     selectAll();
                 }
@@ -1193,27 +1221,45 @@ BlockSweep {
             }
             Loader {
                 id: tablePreview
-                active: area.rich && area.table
-                x: edit.x
-                y: edit.y
-                width: edit.width
+                active: area.table
+                width: area.width
                 sourceComponent: DocumentTable {
                     objectName: "blockTable_" + block.blockId
+                    view: block.view
+                    blockId: block.blockId
                     source: block.content
-                    foreground: view.foreground
-                    headerForeground: view.selectedTextColor
-                    headerBackground: view.selectionColor
-                    gridColor: view.ruleColor
-                    cellFont: view.bodyFont
-                    onEditRequested: {
-                        if (view.blocks.editable)
-                            edit.forceActiveFocus(Qt.MouseFocusReason);
-                    }
                     onAnnotationRequested: pos => {
                         view.activeBlockId = block.blockId;
                         view.annotateRequested(view.anchorFor(block.blockId, 0, block.content.length, block.content), pos);
                     }
                 }
+            }
+            TableAdd {
+                id: addRow
+                objectName: "tableAddRow_" + block.blockId
+                view: block.view
+                visible: area.table && view.blocks.editable
+                opacity: block.hovered || hovered || addColumn.hovered || !!tablePreview.item?.writing ? 1 : 0
+                y: tablePreview.height
+                width: tablePreview.width
+                height: 20
+                topInset: 4
+                text: qsTr("Add row")
+                onClicked: tablePreview.item.addRow()
+            }
+            // In the margin beside the block, so the pointer goes from one to the other without a gap.
+            TableAdd {
+                id: addColumn
+                objectName: "tableAddColumn_" + block.blockId
+                view: block.view
+                visible: addRow.visible
+                opacity: addRow.opacity
+                x: tablePreview.width
+                width: 20
+                height: tablePreview.height
+                leftInset: 4
+                text: qsTr("Add column")
+                onClicked: tablePreview.item.addColumn()
             }
             Rectangle {
                 objectName: "blockSelectionCaret_" + block.blockId

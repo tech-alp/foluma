@@ -21,6 +21,7 @@ qt_add_qml_module(
     ViewBlock.qml
     ViewTheme.qml
     DocumentBlock.qml
+    TableAdd.qml
     DocumentTable.qml)
 target_include_directories(foluma_editor_quick PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # No plugin target here: the link graph keeps the editor free of plan code.

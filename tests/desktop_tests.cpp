@@ -180,27 +180,72 @@ private slots:
         QTRY_COMPARE(table->property("columns").toInt(), 2);
     }
 
-    void clickingTableEditsMarkdownAndEscapeRestoresTheTable()
+    void tableCellsAreWrittenInPlace()
     {
         DesktopUi ui;
-        const QByteArray markdown = "| Key | Value |\n| --- | ---: |\n| alpha | 10 |\n\nAfter the table.\n";
-        QVERIFY(ui.open(markdown, {1280, 800}));
+        QVERIFY(ui.open("| Key | Value |\n| --- | ---: |\n| alpha | 10 |\n\nAfter the table.\n", {1280, 800}));
         QTRY_VERIFY(ui.shown("blockTable_b1"));
+        auto *model = ui.host.model();
         auto *table = ui.item("blockTable_b1");
         QTRY_COMPARE(table->property("rows").toInt(), 2);
         QTRY_COMPARE(table->property("columns").toInt(), 2);
-        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, table->mapToScene(QPointF(16, 16)).toPoint());
-        QTRY_VERIFY(ui.editor("| alpha | 10 |") && ui.editor("| alpha | 10 |")->hasActiveFocus());
-        auto *source = ui.editor("| alpha | 10 |");
-        const QString edited = QStringLiteral("| Key | Value |\n| --- | ---: |\n| alpha | 11 |");
-        QVERIFY(source->setProperty("text", edited));
+        const auto type = [&](const char *text) {
+            for (const auto *c = text; *c; ++c) {
+                QTest::keyClick(ui.window, *c);
+            }
+        };
+        const auto first = [&] { return model->source().section("\n\n", 0, 0); };
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier,
+                          table->mapToScene({20, table->height() - 12}).toPoint());
+        auto *cell = ui.item("tableCell_b1");
+        QTRY_VERIFY(cell->hasActiveFocus());
+        QCOMPARE(cell->property("text").toString(), "alpha");
+        type("|x");
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QCOMPARE(first(), "| Key | Value |\n| --- | ---: |\n| alpha\\|x | 10 |");
+        QCOMPARE(cell->property("text").toString(), "10");
+        // Tab in the last cell adds a row; an empty row goes away with Backspace.
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QTRY_COMPARE(table->property("rows").toInt(), 3);
+        QVERIFY(cell->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QTRY_COMPARE(table->property("rows").toInt(), 2);
+        QCOMPARE(cell->property("text").toString(), "alpha|x");
+        // Typing that is not saved yet is part of what a save writes.
+        type("y");
+        QVariant done;
+        QVERIFY(
+            QMetaObject::invokeMethod(ui.item("documentScroll"), "commitActiveEdit", Q_RETURN_ARG(QVariant, done)) ||
+            QMetaObject::invokeMethod(ui.item("desktopDocument"), "commitActiveEdit"));
+        QVERIFY(first().contains("alpha\\|xy"));
+        QTest::keySequence(ui.window, QKeySequence::Undo);
+        QVERIFY(!first().contains("xy"));
+        QCOMPARE(cell->property("text").toString(), "alpha|x");
+        // Down leaves the table for the text below it.
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QTRY_VERIFY(ui.editor("After the table.")->hasActiveFocus());
+        QVERIFY(!cell->isVisible());
+        QTest::keyClick(ui.window, Qt::Key_Up);
+        QTRY_VERIFY(cell->hasActiveFocus());
         QTest::keyClick(ui.window, Qt::Key_Escape);
-        const auto editedId = ui.host.model()->blocks()->idAt(0);
-        const auto saved = ui.host.model()->blocks()->block(editedId);
-        QCOMPARE(saved.value("blockType").toString(), QStringLiteral("table"));
-        QVERIFY2(saved.value("markdown").toString().contains("11"), qPrintable(saved.value("markdown").toString()));
-        QCOMPARE(ui.host.model()->blocks()->rowCount(), 2);
-        QTRY_VERIFY(ui.shown("blockTable_" + editedId));
+        QVERIFY(!cell->isVisible());
+        QVERIFY(ui.click("tableAddColumn_b1"));
+        QTRY_COMPARE(table->property("columns").toInt(), 3);
+        QVERIFY(ui.click("tableAddRow_b1"));
+        QTRY_COMPARE(table->property("rows").toInt(), 3);
+        QCOMPARE(model->blocks()->rowCount(), 2);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void longTableCellsWrap()
+    {
+        DesktopUi ui;
+        const QByteArray text = QByteArray("a long cell that wraps ").repeated(12);
+        QVERIFY(ui.open("| Key | Value |\n| --- | --- |\n| b | " + text + "|\n", {1000, 800}));
+        QTRY_VERIFY(ui.shown("blockTable_b1"));
+        auto *table = ui.item("blockTable_b1");
+        QVERIFY(table->height() > 120);
+        QTRY_VERIFY(std::abs(table->property("contentHeight").toReal() - table->height()) < 1);
+        QVERIFY(table->property("contentWidth").toReal() <= table->width() + 1);
     }
 
     void cleanupTestCase() { QSettings().clear(); }
@@ -2217,7 +2262,7 @@ private slots:
         qInfo() << "theme combinations took" << timer.elapsed() << "ms";
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
-    void sweepFromRawTableSelectsAcrossBlocksAndScrolls()
+    void sweepFromATableCellSelectsAcrossBlocks()
     {
         DesktopUi ui;
         const QByteArray markdown = "Intro paragraph text.\n\n| Key | Value |\n| --- | --- |\n| alpha | 10 |\n| beta | "
@@ -2226,13 +2271,12 @@ private slots:
         auto *view = ui.item("documentScroll");
         QTRY_VERIFY(ui.shown("blockTable_b2"));
         (void) ui.window->grabWindow();
-        // A click opens the table's raw Markdown, as the gallery suggests.
         auto *table = ui.item("blockTable_b2");
         QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, table->mapToScene(QPointF(16, 16)).toPoint());
-        auto *raw = ui.editor("| alpha | 10 |");
-        QTRY_VERIFY(raw && raw->hasActiveFocus());
+        auto *cell = ui.item("tableCell_b2");
+        QTRY_VERIFY(cell->hasActiveFocus());
         (void) ui.window->grabWindow();
-        // Drag from inside the raw table up into the paragraph: the view takes the drag over.
+        // Drag from inside the open cell up into the paragraph: the view takes the drag over.
         const auto drag = [&](QPoint from, QPoint to) {
             QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, from);
             for (int i = 1; i <= 8; ++i) {
@@ -2240,15 +2284,13 @@ private slots:
             }
             QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, to);
         };
-        QRectF mark;
-        QMetaObject::invokeMethod(raw, "positionToRectangle", Q_RETURN_ARG(QRectF, mark), Q_ARG(int, 40));
         auto *intro = ui.text("b1");
-        drag(raw->mapToScene(mark.center()).toPoint(), intro->mapToScene(QPointF(60, intro->height() / 2)).toPoint());
+        drag(cell->mapToScene({8, 8}).toPoint(), intro->mapToScene(QPointF(60, intro->height() / 2)).toPoint());
         QTRY_COMPARE(view->property("rangeStart").toInt(), 0);
         QCOMPARE(view->property("rangeEnd").toInt(), 1);
-        // The table left its raw Markdown, shows as a table and is highlighted as part of the selection.
+        // The table closed its cell and is highlighted as part of the selection.
         QTRY_VERIFY(ui.shown("blockTable_b2"));
-        QVERIFY(!raw->isVisible() || raw->property("selectedText").toString().isEmpty());
+        QVERIFY(!cell->isVisible());
         QVERIFY(ui.shown("blockRange_b2"));
         QVERIFY(!ui.text("b1")->property("selectedText").toString().isEmpty());
         QVERIFY(view->hasActiveFocus());

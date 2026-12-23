@@ -11,6 +11,7 @@
 #include <QtTest>
 #include <live_markdown.hpp>
 #include <markdown_renderer.hpp>
+#include <markdown_table_model.hpp>
 #include <source_highlighter.hpp>
 
 using namespace foluma::quick;
@@ -258,6 +259,28 @@ private slots:
         QVERIFY(is(0, 1, 4, 23));
         QVERIFY(is(1, 2, 10, 17));
         QVERIFY(is(2, 1, 28, 33));
+    }
+    void tableChangesKeepTheRestOfTheMarkdown()
+    {
+        MarkdownTableModel table;
+        table.setSource("| Key   | V |\n|:------|--:|\n| `a\\|b` | 1 |\n| short |\n");
+        QCOMPARE(table.columnCount(), 2);
+        QCOMPARE(table.cellSource(1, 0), "`a|b`");
+        QCOMPARE(table.cellSource(2, 1), "");
+        QCOMPARE(table.withCell(1, 1, " 2|3\n4 "), "| Key   | V |\n|:------|--:|\n| `a\\|b` | 2\\|3 4 |\n| short |\n");
+        QCOMPARE(table.withCell(2, 1, "x"), "| Key   | V |\n|:------|--:|\n| `a\\|b` | 1 |\n| short | x |\n");
+        QCOMPARE(table.withCell(9, 0, "x"), table.source());
+        QCOMPARE(table.withRowAfter(0), "| Key   | V |\n|:------|--:|\n|  |  |\n| `a\\|b` | 1 |\n| short |\n");
+        QVERIFY(table.withoutEmpty(1, 1).isEmpty());
+        // What was added can be taken away, and the alignment of the other columns stays.
+        table.setSource(table.withColumnAfter(0));
+        QCOMPARE(table.columnCount(), 3);
+        QCOMPARE(table.data(table.index(0, 2), Qt::UserRole + 1).toInt(), int(Qt::AlignRight));
+        table.setSource(table.withoutEmpty(0, 1));
+        QCOMPARE(table.columnCount(), 2);
+        QCOMPARE(table.cellSource(1, 0), "`a|b`");
+        table.setSource("Key | V\n--- | ---\na | 1");
+        QCOMPARE(table.withCell(1, 0, "b"), "Key | V\n--- | ---\nb | 1");
     }
     void previewHasReadableFormatsAndLiteralHostileContent()
     {
