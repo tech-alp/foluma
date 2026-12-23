@@ -1,0 +1,198 @@
+---
+version: alpha
+name: Foluma
+description: Foluma masaüstü uygulamasının ve belge görünümlerinin tasarım dili.
+colors:
+  surfaceDim: "#0f0f0f"
+  surface: "#181818"
+  surfaceContainerHigh: "#222222"
+  surfaceContainerHighest: "#2b2b2b"
+  popup: "#262626"
+  hover: "#ededed12"
+  surfaceForeground: "#ededed"
+  bodyForeground: "#c2c2c2"
+  surfaceVariantForeground: "#9b9b9b"
+  secondaryContainer: "#292929"
+  secondaryContainerForeground: "{colors.surfaceForeground}"
+  outline: "#757575"
+  outlineVariant: "#ffffff17"
+  primary: "#8dd5b3"
+  primaryForeground: "#003826"
+  primaryContainer: "#2a342f"
+  primaryContainerForeground: "#a9ffd7"
+  error: "#ffb4ab"
+  errorForeground: "#690005"
+  errorContainer: "#463735"
+  errorContainerForeground: "#ffb4ab"
+  inverseSurface: "#ededed"
+  inverseSurfaceForeground: "#181818"
+typography:
+  ui:
+    fontFamily: Inter Variable
+    fontSize: 13px
+    fontWeight: 450
+  uiStrong:
+    fontFamily: Inter Variable
+    fontSize: 13px
+    fontWeight: 550
+  small:
+    fontFamily: Inter Variable
+    fontSize: 12px
+    fontWeight: 450
+  chat:
+    fontFamily: Inter Variable
+    fontSize: 14px
+    fontWeight: 450
+  chatStrong:
+    fontFamily: Inter Variable
+    fontSize: 14px
+    fontWeight: 550
+rounded:
+  extraSmall: 4px
+  small: 8px
+  medium: 12px
+  large: 16px
+  extraLarge: 28px
+  extraExtraLarge: 32px
+spacing:
+  unit: 4px
+  small: 8px
+  medium: 16px
+  large: 24px
+  extraLarge: 32px
+components:
+  button-key:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primaryForeground}"
+    typography: "{typography.uiStrong}"
+    rounded: "{rounded.small}"
+    height: 32px
+  button-quiet:
+    textColor: "{colors.surfaceVariantForeground}"
+    typography: "{typography.uiStrong}"
+    rounded: "{rounded.small}"
+    height: 32px
+  button-danger:
+    textColor: "{colors.error}"
+    typography: "{typography.uiStrong}"
+    rounded: "{rounded.small}"
+    height: 32px
+  button-danger-key:
+    backgroundColor: "{colors.error}"
+    textColor: "{colors.errorForeground}"
+    typography: "{typography.uiStrong}"
+    rounded: "{rounded.small}"
+    height: 32px
+  tool:
+    textColor: "{colors.bodyForeground}"
+    typography: "{typography.uiStrong}"
+    rounded: "{rounded.small}"
+    size: 28px
+  tool-hover:
+    backgroundColor: "{colors.hover}"
+  tool-active:
+    backgroundColor: "{colors.secondaryContainer}"
+  menu-row:
+    textColor: "{colors.surfaceForeground}"
+    typography: "{typography.ui}"
+    rounded: 6px
+    height: 30px
+  menu-row-hover:
+    backgroundColor: "{colors.hover}"
+  raised-card:
+    backgroundColor: "{colors.popup}"
+    rounded: 10px
+---
+
+# Foluma
+
+## Overview
+
+Foluma, insanın ve ajanın aynı Markdown planı üzerinde çalıştığı masaüstü uygulamasıdır.
+Belge ekranın sahibidir, araçlar gerekince görünür.
+Bir düğmenin ne açtığı basmadan anlaşılır ve her sık işin klavye yolu vardır.
+
+## Colors
+
+Yüzeyler ve yazılar nötr gridir.
+Yalnız vurgu rolleri (`primary` ailesi) kullanıcının ayarlarda seçtiği tohum renkten üretilir; buradaki değerleri marka tohumu verir.
+Bu yüzden vurguyu her zaman rol adıyla iste.
+
+- Pencere zemini `surfaceDim`, sayfa `surface`, sayfadaki alanlar ve balonlar `surfaceContainerHigh`.
+- Başlık ve denetim yazısı `surfaceForeground`, akan metin `bodyForeground`, ikincil bilgi `surfaceVariantForeground`.
+- Üzerine gelinen öğe `hover`, listede seçili öğe `secondaryContainer`.
+- İşi silen eylem `error` ailesini kullanır.
+
+Belge ve eklenti görünümleri rengini, yazı tipini ve köşesini yalnız `ViewTheme` üzerinden alır.
+
+## Themes
+
+Varsayılan tema koyudur. Açık temada roller aynı kalır, değerler değişir:
+
+| Token | Açık |
+|---|---|
+| surfaceDim | `#f1f1f1` |
+| surface | `#ffffff` |
+| surfaceContainerHigh | `#f5f5f5` |
+| surfaceContainerHighest | `#ececec` |
+| popup | `#ffffff` |
+| hover | `#1a1a1a0d` |
+| surfaceForeground | `#1a1a1a` |
+| bodyForeground | `#4d4d4d` |
+| surfaceVariantForeground | `#6b6b6b` |
+| secondaryContainer | `#e4e4e4` |
+| secondaryContainerForeground | `#1a1a1a` |
+| outline | `#8a8a8a` |
+| outlineVariant | `#00000017` |
+| primary | `#1f6a4e` |
+| primaryForeground | `#ffffff` |
+| primaryContainer | `#dde9e4` |
+| primaryContainerForeground | `#18523c` |
+| error | `#ba1a1a` |
+| errorForeground | `#ffffff` |
+| errorContainer | `#f6e1e1` |
+| errorContainerForeground | `#9b1616` |
+| inverseSurface | `#1a1a1a` |
+| inverseSurfaceForeground | `#ffffff` |
+
+## Typography
+
+- Kabuk, menü ve paneller `ui` kullanır; düğme ve araç yazısı `uiStrong`.
+- Kısayol, zaman ve alt satır gibi ikincil bilgi `small` kullanır.
+- Konuşma metni `chat`, konuşma başlıkları `chatStrong` kullanır.
+- Belgenin yazı tipi, boyutu ve satır genişliği okuyanın seçimidir; kabuk ölçekleri belgeye uygulanmaz.
+
+Ara ağırlıklar yalnız `DesktopTheme.face()` ile doğru çizilir.
+
+## Layout
+
+Boşluğu `spacing` adlarıyla ver; kodda karşılıkları `spacingUnit`, `spacingSmall`, `spacingMedium`, `spacingLarge` ve `spacingExtraLarge`.
+
+## Elevation & Depth
+
+Pencerenin üstünde duran menü, palet, açılır pencere ve araç çubuğu `RaisedCard` yüzeyini kullanır.
+Zemini, ince kenarı ve gölgeyi bu bileşen verir.
+
+## Shapes
+
+Düğmeler tam yuvarlak değildir; Qavsi'nin `square` biçimiyle `small` köşe alır.
+
+## Motion
+
+Kullanıcı azaltılmış hareketi seçtiğinde geçişler ve bildirim animasyonları süresiz, anında olur.
+
+## Components
+
+Bir denetimin rengini, köşesini ve durumlarını Qavsi Material3 tarifi verir; Foluma tarifi seçer ve gerekirse ölçüyü ayarlar.
+
+- **Karar düğmesi** (`DesktopButton`): Yüzeyin ana eylemi `key` alır. Vazgeçme eylemi gri kalır. İşi silen eylem `danger` alır.
+- **Araç** (`DesktopTool`): Sessiz simge düğmesidir; zemini yalnız üzerine gelince ya da etkinken görünür. İpucu aracın adını ve kısayolunu söyler. Menü açan araç bunu okla gösterir.
+- **Menü satırı** (`MenuRow`): Simge, ad ve kısayol sırasıyla dizilir.
+- **Simge** (`DesktopGlyph`): Phosphor adını alır ve rengini rol adından boyar.
+- **Bildirim** (`DesktopToasts`): `inverseSurface` üzerinde kısa mesajdır; geri alma önerisi bir sonraki düzenlemeyle kapanır.
+
+## Do's and Don'ts
+
+- Bir yüzeyde birden çok `key` düğmesi kullanma.
+- Düzenleme araçlarına ve menü satırlarına odak verme; imleç belgede kalır.
+- Enter tuşunu iş silen seçeneğe bağlama.
