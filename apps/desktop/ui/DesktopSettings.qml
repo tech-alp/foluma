@@ -5,7 +5,6 @@ import QtQuick.Templates as T
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Material3.Theme
-import "icons.js" as Icons
 
 // Appearance settings, above the button that opens them. The window owns and persists the values.
 // The window is not dimmed, so a colour change shows on the document right away.
@@ -203,7 +202,7 @@ SK.Popup {
                 StepButton {
                     objectName: "settingsClose"
                     Layout.rightMargin: -10
-                    icon.name: Icons.source("x")
+                    icon.name: "phosphor:x"
                     Accessible.name: qsTr("Close settings")
                     onClicked: popup.close()
                 }
@@ -303,7 +302,7 @@ SK.Popup {
                 label: qsTr("Text size")
                 StepButton {
                     objectName: "settingsTextSmaller"
-                    icon.name: Icons.source("minus")
+                    icon.name: "phosphor:minus"
                     Accessible.name: qsTr("Smaller text")
                     enabled: popup.target.textOffset > -2
                     onClicked: popup.target.textOffset -= 1
@@ -314,7 +313,7 @@ SK.Popup {
                 StepButton {
                     objectName: "settingsTextLarger"
                     Layout.rightMargin: -10
-                    icon.name: Icons.source("plus")
+                    icon.name: "phosphor:plus"
                     Accessible.name: qsTr("Larger text")
                     enabled: popup.target.textOffset < 6
                     onClicked: popup.target.textOffset += 1
@@ -326,7 +325,7 @@ SK.Popup {
                 label: qsTr("Text width")
                 StepButton {
                     objectName: "settingsNarrower"
-                    icon.name: Icons.source("minus")
+                    icon.name: "phosphor:minus"
                     Accessible.name: qsTr("Narrower text")
                     enabled: widthRow.step > 0
                     onClicked: popup.target.textWidth = popup.widths[widthRow.step - 1]
@@ -338,7 +337,7 @@ SK.Popup {
                 StepButton {
                     objectName: "settingsWider"
                     Layout.rightMargin: -10
-                    icon.name: Icons.source("plus")
+                    icon.name: "phosphor:plus"
                     Accessible.name: qsTr("Wider text")
                     enabled: widthRow.step < popup.widths.length - 1
                     onClicked: popup.target.textWidth = popup.widths[widthRow.step + 1]

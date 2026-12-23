@@ -123,6 +123,7 @@ if(TARGET foluma_desktop)
         PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures" FOLUMA_CLI="$<TARGET_FILE:foluma_cli>")
     add_dependencies(foluma_desktop_tests foluma_cli)
     qavsi_icons_add_material_fonts(foluma_desktop_tests ALL)
+    qavsi_icons_add_phosphor_fonts(foluma_desktop_tests ALL BOLD)
     add_test(NAME foluma_desktop COMMAND foluma_desktop_tests)
     add_test(NAME foluma_desktop_smoke COMMAND foluma_desktop --smoke-test "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/release-plan.md")
     # Desktop components that need no controller are tested in QML.
@@ -132,12 +133,14 @@ if(TARGET foluma_desktop)
         desktop-qml/main.cpp
         desktop-qml/tst_EditorToolbar.qml
         desktop-qml/tst_ConversationSuggestion.qml
+        desktop-qml/tst_DesktopGlyph.qml
         desktop-qml/tst_DesktopTool.qml
         desktop-qml/tst_CommandPalette.qml
         desktop-qml/tst_LeaveDialog.qml)
     target_link_libraries(foluma_desktop_qml_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::QuickTest)
     target_compile_definitions(foluma_desktop_qml_tests PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/desktop-qml")
     qavsi_icons_add_material_fonts(foluma_desktop_qml_tests ALL)
+    qavsi_icons_add_phosphor_fonts(foluma_desktop_qml_tests ALL BOLD)
     add_test(NAME foluma_desktop_qml COMMAND foluma_desktop_qml_tests)
     set_tests_properties(
         foluma_desktop foluma_desktop_smoke foluma_desktop_qml
