@@ -173,6 +173,13 @@ BlockSweep {
         x: view.gutterWidth
         y: 4
         width: Math.max(0, block.width - x - (block.notes ? 72 : 0))
+        // Text selected in a view of a plugin ends the selection of the document, as in any other block.
+        onActiveFocusChanged: {
+            if (activeFocus && view.embeddedViews[block.blockType]) {
+                view.clearRange();
+                view.clearSelection();
+            }
+        }
         sourceComponent: block.view.blockViews[block.blockType] ?? (block.blockType === "image" ? imageBody : textBody)
         onLoaded: {
             if (block.blockType === "view-source") {

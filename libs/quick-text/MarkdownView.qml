@@ -45,6 +45,9 @@ Item {
     }
     TextEdit {
         id: content
+        // The host sets these through its palette, or one by one.
+        selectionColor: root.palette.highlight
+        selectedTextColor: root.palette.highlightedText
         objectName: "documentText"
         anchors.fill: parent
         readOnly: true

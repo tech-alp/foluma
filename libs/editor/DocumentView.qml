@@ -232,6 +232,9 @@ ListView {
     // Where a drag started: {row, pos} in rendered text.
     property var sweepAnchor: null
 
+    // Every control and text of an embedded view takes its selection colours from here.
+    palette.highlight: selectionColor
+    palette.highlightedText: selectedTextColor
     // Views a plugin puts in the document, as block type -> Component.
     property var embeddedViews: ({})
     // Task blocks belong to a plugin, which moves a whole task section.

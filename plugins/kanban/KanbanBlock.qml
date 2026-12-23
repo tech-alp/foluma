@@ -37,8 +37,6 @@ PlanViewBlock {
                 palette.button: block.host.codeBackground
                 palette.buttonText: block.host.foreground
                 palette.placeholderText: block.host.muted
-                palette.highlight: block.host.selectionColor
-                palette.highlightedText: block.host.selectedTextColor
                 foreground: block.host.foreground
                 accent: block.host.accent
                 onSelectTask: taskId => block.host.selectTask(taskId)

@@ -17,6 +17,9 @@ Item {
     implicitHeight: content.contentHeight
     TextEdit {
         id: content
+        // The host sets these through its palette, or one by one.
+        selectionColor: root.palette.highlight
+        selectedTextColor: root.palette.highlightedText
         anchors.fill: parent
         text: root.source
         textFormat: TextEdit.PlainText

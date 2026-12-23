@@ -1305,6 +1305,36 @@ private slots:
         QCOMPARE(model->source().toUtf8(), source);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void embeddedViewsUseTheSelectionColoursOfTheDocument_data()
+    {
+        QTest::addColumn<QString>("fixture");
+        QTest::addColumn<QStringList>("views");
+        QTest::newRow("flow") << "note-flow.md" << QStringList{"documentFlow"};
+        QTest::newRow("plan") << "explicit-plan-views.md" << QStringList{"documentKanban", "documentPlanMap"};
+    }
+    void embeddedViewsUseTheSelectionColoursOfTheDocument()
+    {
+        QFETCH(QString, fixture);
+        QFETCH(QStringList, views);
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/") + fixture);
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY(ui.open(sample.readAll(), {1280, 1000}));
+        const auto wanted = ui.item("documentScroll")->property("selectionColor").value<QColor>();
+        const auto wantedText = ui.item("documentScroll")->property("selectedTextColor").value<QColor>();
+        for (const auto &name : views) {
+            QTRY_VERIFY2(ui.item(name), qPrintable(name));
+            QList<QQuickItem *> pending{ui.item(name)};
+            while (!pending.isEmpty()) {
+                auto *item = pending.takeFirst();
+                pending << item->childItems();
+                if (item->property("selectionColor").isValid()) {
+                    QCOMPARE(item->property("selectionColor").value<QColor>(), wanted);
+                    QCOMPARE(item->property("selectedTextColor").value<QColor>(), wantedText);
+                }
+            }
+        }
+    }
     void flowStepSectionsHaveNumbersAndTakeNotes()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));

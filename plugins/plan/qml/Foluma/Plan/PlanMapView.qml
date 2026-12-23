@@ -22,8 +22,6 @@ Controls.Control {
     palette.windowText: mapTheme.contentPrimary
     palette.text: mapTheme.contentPrimary
     palette.placeholderText: mapTheme.contentSecondary
-    palette.highlight: mapTheme.actionPrimary
-    palette.highlightedText: mapTheme.actionForeground
     background: Rectangle {
         color: root.mapTheme.surfaceCanvas
     }
