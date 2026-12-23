@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import Foluma.Text as Rich
 
 // One document block. The block type picks the body from a fixed map below.
@@ -150,7 +151,10 @@ BlockSweep {
         x: block.view.contentInset
     }
     width: view.blockWidth
-    height: Math.max(body.height, 28) + 8 + (draft.active ? view.spacing + draft.height : 0)
+    // Items of a checklist are blocks of their own, but stand as close as the items of any list.
+    readonly property bool tight: blockType === "check" && (draft.active ? view.draftPrefix.startsWith("- [") : (view.revision, view.blocks.block(view.blocks.idAt(index + 1)).blockType === "check"))
+    readonly property real rowHeight: tight ? body.height - 1 : Math.max(body.height, 28) + 8
+    height: rowHeight + (draft.active ? view.spacing + draft.height : 0)
     opacity: view.dragBlockId && index >= view.dragRow && index < view.dragRow + view.dragCount ? 0.4 : 1
 
     // Covers the gutter too, so the pointer can travel from the text to the icons.
@@ -192,7 +196,7 @@ BlockSweep {
         active: view.draftAfterId === block.blockId
         x: body.x
         // Where the text of a new block below this one would be, so saving it moves nothing.
-        y: Math.max(body.height, 28) + 8 + view.spacing + body.y
+        y: block.rowHeight + view.spacing + body.y
         width: body.width
         sourceComponent: FocusScope {
             readonly property alias editor: draftEditor
@@ -418,6 +422,12 @@ BlockSweep {
             readonly property alias editor: edit
             readonly property bool table: block.blockType === "table"
             readonly property bool code: block.blockType === "markdown" && /^ {0,3}(```|~~~)/.test(block.markdown)
+            readonly property bool quote: block.blockType === "markdown" && /^ {0,3}>/.test(block.markdown)
+            readonly property bool rule: block.blockType === "markdown" && /^ {0,3}([-*_])[ \t]*(?:\1[ \t]*){2,}$/.test(block.markdown.trim())
+            readonly property bool task: block.blockType === "task"
+            readonly property bool done: block.checked || !!headingTools.item?.done
+            // Space around code on its surface.
+            readonly property int inset: code ? 12 : 0
             // The editor formats its own text, so what is shown and what is edited are one item and share
             // positions. Tables, code and text that cannot be formatted in place still show a rendering
             // until the caret enters; rawAt and renderedAt map between the two.
@@ -429,7 +439,7 @@ BlockSweep {
                 const first = edit.positionToRectangle(0);
                 return edit.y + first.y + first.height / 2;
             }
-            height: edit.y + (rich ? (table ? tablePreview.height : richText.implicitHeight) : edit.implicitHeight)
+            height: edit.y + (rich ? (table ? tablePreview.height : richText.implicitHeight) : edit.implicitHeight) + inset
 
             // Raw offset for a rendered position: rendered characters are matched in order and markup is
             // skipped. A start lands on the next shown character, an end right after the previous one.
@@ -794,7 +804,8 @@ BlockSweep {
                 id: renderer
                 source: area.live ? "" : block.content
                 compact: true
-                paragraphLineHeight: block.blockType === "paragraph" ? view.paragraphLineHeight : 100
+                bareCode: true
+                paragraphLineHeight: area.code || area.table || edit.singleLine ? 100 : view.paragraphLineHeight
                 linkColor: view.accent
                 dark: view.dark
                 codeBackground: view.codeBackground
@@ -806,7 +817,7 @@ BlockSweep {
                 textDocument: edit.textDocument
                 kind: view.textKind(block.blockType) || block.blockType
                 font: edit.font
-                struck: block.checked
+                struck: area.done
                 linkColor: view.accent
                 markupColor: view.muted
                 codeBackground: view.codeBackground
@@ -814,10 +825,50 @@ BlockSweep {
                 // While text is being selected markup stays hidden, so nothing moves under the pointer.
                 caret: edit.activeFocus && !edit.readOnly && !press.active && edit.selectionStart === edit.selectionEnd ? edit.cursorPosition : -1
             }
+            Rectangle {
+                objectName: "codeSurface_" + block.blockId
+                visible: area.code
+                anchors.fill: parent
+                radius: view.viewTheme.radius
+                color: view.codeBackground
+            }
+            Rectangle {
+                objectName: "quoteBar_" + block.blockId
+                visible: area.quote
+                x: 7
+                width: 3
+                height: parent.height
+                radius: 2
+                color: view.accent
+            }
+            Rectangle {
+                objectName: "rule_" + block.blockId
+                visible: area.rule && area.rich
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                height: 1
+                color: view.ruleColor
+            }
+            Repeater {
+                model: area.live ? formatter.guides : []
+                delegate: Rectangle {
+                    required property var modelData
+                    readonly property rect last: {
+                        edit.contentHeight;
+                        edit.width;
+                        return edit.positionToRectangle(modelData.end);
+                    }
+                    objectName: "listGuide_" + block.blockId
+                    x: edit.x + modelData.level * 28 - 20
+                    y: edit.y + (last, edit.positionToRectangle(modelData.start).y)
+                    width: 1
+                    height: edit.y + last.y + last.height - y
+                    color: view.ruleColor
+                }
+            }
             Repeater {
                 model: area.live || edit.activeFocus ? formatter.markers : []
-                delegate: Text {
-                    id: marker
+                delegate: ListMarker {
                     required property var modelData
                     readonly property rect mark: {
                         edit.contentHeight;
@@ -825,12 +876,14 @@ BlockSweep {
                         return edit.positionToRectangle(modelData.position);
                     }
                     objectName: "listMarker_" + block.blockId
-                    x: edit.x + mark.x - width - 8
+                    theme: view.viewTheme
+                    label: modelData.label
+                    depth: modelData.depth
+                    font.family: edit.font.family
+                    font.pixelSize: edit.font.pixelSize - 2
+                    x: edit.x + mark.x - width
                     y: edit.y + mark.y
-                    text: modelData.label
-                    textFormat: Text.PlainText
-                    font: edit.font
-                    color: view.muted
+                    height: mark.height
                 }
             }
             EmptyHint {
@@ -864,22 +917,32 @@ BlockSweep {
                 id: checkBox
                 active: block.blockType === "check" && !!view.checkBox
                 sourceComponent: view.checkBox
+                // The box itself, not its label space, is centred in the marker column.
+                x: 9 - (item?.indicator ? item.indicator.x + item.indicator.width / 2 : width / 2)
+                y: edit.y + (edit.positionToRectangle(0).height - height) / 2
+                onLoaded: item.block = block
+            }
+            Loader {
+                id: headingTools
+                active: area.task && !!view.headingTools
+                sourceComponent: view.headingTools
+                anchors.right: parent.right
                 y: edit.y + (edit.positionToRectangle(0).height - height) / 2
                 onLoaded: item.block = block
             }
             TextEdit {
                 id: edit
                 objectName: "blockEditor_" + block.blockId
-                x: block.blockType === "task" ? 44 : checkBox.active ? checkBox.width + 4 : 0
-                y: block.blockType === "task" || (block.blockType === "heading" && block.level <= 2) ? 10 : block.blockType === "heading" ? 6 : 0
-                width: area.width - x
+                x: area.task ? 36 : checkBox.active ? 28 : area.code ? 16 : area.quote ? 25 : 0
+                y: area.code ? area.inset : !singleLine ? 0 : block.level === 1 ? 10 : block.level === 2 ? 18 : 12
+                width: area.width - x - (area.code ? 16 : headingTools.width ? headingTools.width + 12 : 0)
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 readOnly: !view.blocks.editable
                 selectByMouse: true
                 persistentSelection: true
                 // Stays in place under the rendering so it can take focus at any time.
-                color: area.rich ? "transparent" : block.checked ? view.muted : view.foreground
+                color: area.rich ? "transparent" : area.done ? view.muted : view.foreground
                 selectionColor: view.selectionColor
                 selectedTextColor: view.selectedTextColor
                 // Level 1 is the largest; a task heading is a level 2 heading with a number.
@@ -1169,9 +1232,12 @@ BlockSweep {
                 id: richText
                 objectName: "blockRich_" + block.blockId
                 visible: area.rich && !area.table
-                x: edit.x
+                // The rule is drawn on its own; the text under it still takes the click.
+                opacity: area.rule ? 0 : 1
+                // A quote brings its own indent.
+                x: area.quote ? 0 : edit.x
                 y: edit.y
-                width: edit.width
+                width: edit.x + edit.width - x
                 readOnly: true
                 textFormat: TextEdit.RichText
                 // The block gap comes from the list, so drop the renderer's paragraph and list margins.
@@ -1212,6 +1278,42 @@ BlockSweep {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: point => area.annotate(richText, point.position)
+                }
+            }
+            Row {
+                visible: area.code && area.rich
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                y: 6
+                spacing: 4
+                Text {
+                    objectName: "codeLanguage_" + block.blockId
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: block.markdown.match(/^ {0,3}(?:`{3,}|~{3,})[ \t]*([^\s`{]*)/)?.[1] ?? ""
+                    textFormat: Text.PlainText
+                    font.family: view.bodyFont.family
+                    font.pixelSize: 12
+                    color: view.muted
+                }
+                Controls.AbstractButton {
+                    id: copyCode
+                    objectName: "copyCode_" + block.blockId
+                    visible: block.hovered
+                    focusPolicy: Qt.NoFocus
+                    padding: 6
+                    text: qsTr("Copy")
+                    onClicked: view.copyText(block.markdown.split("\n").slice(1, -1).join("\n"))
+                    background: Rectangle {
+                        radius: 6
+                        color: copyCode.hovered ? view.viewTheme.surfaceRaised : view.codeBackground
+                    }
+                    contentItem: Text {
+                        text: copyCode.text
+                        font.family: view.bodyFont.family
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: view.accent
+                    }
                 }
             }
         }

@@ -73,11 +73,18 @@ Item {
             letterSpacing: base.letterSpacing
         }) : base;
     }
+    function headingFace(larger: int, weight: int): font {
+        return Qt.font({
+            family: textFamily || theme.headlineSmall.family,
+            pixelSize: bodySize + larger,
+            weight
+        });
+    }
     // User text size step from settings, added to the responsive base size.
     property int textOffset: 0
     // Space the window keeps free for the traffic lights and sidebar toggle when the sidebar is hidden.
     property int leadingInset: 0
-    readonly property int bodySize: (width >= 570 ? 18 : 16) + textOffset
+    readonly property int bodySize: (width >= 570 ? 17 : 16) + textOffset
     Rectangle {
         anchors.fill: parent
         color: doc.theme.surfaceContainer
@@ -676,6 +683,7 @@ Item {
         onSelectTask: taskId => doc.navigate(taskId)
         onLinkRequested: target => doc.controller.requestLink(target)
         contentInset: doc.pad - 64 + 30
+        trailingInset: doc.pad
         gutterWidth: 64
         viewTheme: Editor.ViewTheme {
             dark: doc.theme.dark
@@ -707,9 +715,10 @@ Item {
         bodyFont.family: doc.textFamily || Application.font.family
         bodyFont.pixelSize: doc.bodySize
         bodyFont.letterSpacing: 0.18
-        titleFont: doc.inTextFace(doc.theme.headlineMedium)
-        headingFont: doc.inTextFace(doc.theme.headlineSmall)
-        subheadingFont: doc.inTextFace(doc.theme.titleMedium)
+        // Each level is smaller than the one above and larger than the text, at every text size.
+        titleFont: doc.headingFace(13, Font.Normal)
+        headingFont: doc.headingFace(6, Font.Normal)
+        subheadingFont: doc.headingFace(1, Font.DemiBold)
         views: [
             Kanban.KanbanBlock {
                 host: page
@@ -726,7 +735,7 @@ Item {
         ]
         markerFont: doc.theme.labelLarge
         codeFont.family: "Menlo"
-        codeFont.pixelSize: doc.bodySize - 2
+        codeFont.pixelSize: doc.bodySize - 3
         hasImageToPaste: () => doc.controller.hasClipboardImage()
         pasteImage: (after, beforeText, afterText) => {
             const markdown = doc.controller.importClipboardImage();
@@ -828,6 +837,12 @@ Item {
                         onClicked: doc.blocks.remove([imageBar.block.blockId], doc.controller.model.revision)
                     }
                 }
+            }
+        }
+        headingTools: Component {
+            TaskHeadingTools {
+                model: doc.controller.model
+                theme: doc.theme
             }
         }
         checkBox: Component {

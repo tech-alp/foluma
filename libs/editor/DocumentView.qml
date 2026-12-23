@@ -32,10 +32,14 @@ ListView {
     property font codeFont
     property real gutterWidth: 64
     property real contentInset: 0
+    property real trailingInset: contentInset
     // Built per block by the host; it gets `required property DocumentBlock block`.
     property Component gutter
     // Checklist box for "check" blocks; it gets `property DocumentBlock block` like the gutter.
     property Component checkBox
+    // Controls at the end of a "task" heading; they get `property DocumentBlock block` like the gutter.
+    // `done` strikes the heading through.
+    property Component headingTools
     // Toolbar over a selected image; it gets `property DocumentBlock block` like the gutter.
     property Component imageTools
     // Image block chosen by a click; it shows a frame, resize handles and imageTools.
@@ -270,7 +274,7 @@ ListView {
     signal annotateRequested(var anchor, point scenePoint)
     signal errorOccurred(string message)
 
-    readonly property real blockWidth: Math.max(0, width - contentInset * 2)
+    readonly property real blockWidth: Math.max(0, width - contentInset - trailingInset)
 
     function anchorFor(block: string, start: int, end: int, quote: string): var {
         const data = blocks.block(block);

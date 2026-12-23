@@ -32,8 +32,11 @@ class LiveMarkdown : public QSyntaxHighlighter
     Q_PROPERTY(int caret READ caret WRITE setCaret NOTIFY caretChanged)
     // False when the text has something this cannot show in place (HTML, images, entities, loose lists).
     Q_PROPERTY(bool exact READ exact NOTIFY exactChanged)
-    // List markers to draw in the margin: {position, label}, position being where the item text starts.
+    // List markers to draw in the margin: {position, label, depth}, position being where the item text starts.
+    // depth starts at 1.
     Q_PROPERTY(QVariantList markers READ markers NOTIFY markersChanged)
+    // Runs of items nested in another one: {level, start, end}; level 1 is the outermost list.
+    Q_PROPERTY(QVariantList guides READ guides NOTIFY guidesChanged)
 public:
     explicit LiveMarkdown(QObject *parent = nullptr);
     ~LiveMarkdown() override;
@@ -43,6 +46,7 @@ public:
     void setCaret(int);
     bool exact() const { return exact_; }
     QVariantList markers() const { return markers_; }
+    QVariantList guides() const { return guides_; }
     // Moves a selection edge off hidden markup: a start to the next shown character, an end to just after
     // the previous one.
     Q_INVOKABLE int snap(int position, bool end) const;
@@ -71,6 +75,7 @@ signals:
     void caretChanged();
     void exactChanged();
     void markersChanged();
+    void guidesChanged();
 
 protected:
     void highlightBlock(const QString &) override;
@@ -120,6 +125,7 @@ private:
     std::vector<Part> parts_;
     std::vector<Span> spans_;
     QVariantList markers_;
+    QVariantList guides_;
     int caret_ = -1;
     bool struck_ = false, dirty_ = true, paragraph_ = true, edited_ = false, updating_ = false, toggling_ = false,
          parsedExact_ = true, exact_ = true;

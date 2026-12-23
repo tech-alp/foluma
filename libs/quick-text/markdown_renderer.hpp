@@ -20,6 +20,8 @@ class MarkdownRenderer : public QObject
     Q_PROPERTY(int paragraphLineHeight READ paragraphLineHeight WRITE setParagraphLineHeight NOTIFY renderedChanged)
     Q_PROPERTY(bool preserveLineSpacing READ preserveLineSpacing WRITE setPreserveLineSpacing NOTIFY renderedChanged)
     Q_PROPERTY(bool compact READ compact WRITE setCompact NOTIFY renderedChanged)
+    // A code block without padding, for a host that draws its surface.
+    Q_PROPERTY(bool bareCode MEMBER bareCode_ NOTIFY renderedChanged)
     Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY renderedChanged)
     Q_PROPERTY(bool omittedImages READ omittedImages NOTIFY renderedChanged)
     Q_PROPERTY(QColor codeBackground READ codeBackground WRITE setCodeBackground NOTIFY renderedChanged)
@@ -65,6 +67,7 @@ private:
     RenderedMarkdown rendered_;
     int paragraphLineHeight_ = 100;
     bool compact_ = false;
+    bool bareCode_ = false;
     bool preserveLineSpacing_ = false;
     bool dark_ = false;
     QColor codeBackground_{"#e9eceb"}, linkColor_{"#006b63"};

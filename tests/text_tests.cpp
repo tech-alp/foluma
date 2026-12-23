@@ -246,6 +246,19 @@ private slots:
         QCOMPARE(live.document->toPlainText(), QString("- a\n  - b"));
         QVERIFY(margin(1) > margin(0));
     }
+    void liveMarkdownGuidesRunOverTheNestedItems()
+    {
+        Live live("list", "- a\n  - b\n    - c\n  - d\n- e\n  - f");
+        const auto guides = live.format->guides();
+        const auto is = [&](int index, int level, int start, int end) {
+            const auto guide = guides[index].toMap();
+            return guide["level"].toInt() == level && guide["start"].toInt() == start && guide["end"].toInt() == end;
+        };
+        QCOMPARE(guides.size(), 3);
+        QVERIFY(is(0, 1, 4, 23));
+        QVERIFY(is(1, 2, 10, 17));
+        QVERIFY(is(2, 1, 28, 33));
+    }
     void previewHasReadableFormatsAndLiteralHostileContent()
     {
         MarkdownRenderer renderer;

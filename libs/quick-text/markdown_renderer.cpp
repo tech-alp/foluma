@@ -173,8 +173,12 @@ QString MarkdownRenderer::html() const
         }
     }
 #endif
+    if (rendered_.code && bareCode_) {
+        body.replace(QLatin1String("cellpadding=\"10\""), QLatin1String("cellpadding=\"0\""));
+    }
     const auto paragraphStyle = compact_
                                     ? QStringLiteral("p, ul, ol, blockquote { margin-top:0px; margin-bottom:0px; } "
+                                                     "blockquote { margin-left:25px; margin-right:0px; } "
                                                      "p { line-height:%1%; }")
                                           .arg(paragraphLineHeight_)
                                     : QStringLiteral("p { margin-top:0px; margin-bottom:12px; line-height:130%; }");

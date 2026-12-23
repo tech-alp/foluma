@@ -14,7 +14,8 @@ namespace foluma::quick
 {
 namespace
 {
-constexpr qreal itemIndent = 26;
+constexpr qreal itemIndent = 28;
+constexpr qreal itemGap = 4;
 // FOUR-PER-EM SPACE: lines may wrap at it, and nobody types it.
 constexpr QChar softBreak(0x2005);
 bool isPunctuation(QChar value)
@@ -732,10 +733,12 @@ QPoint LiveMarkdown::toggleFormat(int start, int end, const QString &format, con
 }
 void LiveMarkdown::indentItems()
 {
-    std::vector<qreal> margins(document()->blockCount(), 0);
+    std::vector<qreal> margins(document()->blockCount(), 0), gaps(document()->blockCount(), 0);
     for (const auto &part : parts_) {
         if (part.depth) {
-            margins[document()->findBlock(part.start).blockNumber()] = itemIndent * part.depth;
+            const auto line = document()->findBlock(part.start).blockNumber();
+            margins[line] = itemIndent * part.depth;
+            gaps[line] = line > 0 && !part.label.isEmpty() ? itemGap : 0;
         }
     }
     QTextCursor cursor(document());
@@ -743,7 +746,7 @@ void LiveMarkdown::indentItems()
     for (int i = 0; i < int(margins.size()); ++i) {
         const auto line = document()->findBlockByNumber(i);
         auto format = line.blockFormat();
-        if (format.leftMargin() == margins[i]) {
+        if (format.leftMargin() == margins[i] && format.topMargin() == gaps[i]) {
             continue;
         }
         if (!changed) {
@@ -752,6 +755,7 @@ void LiveMarkdown::indentItems()
             changed = true;
         }
         format.setLeftMargin(margins[i]);
+        format.setTopMargin(gaps[i]);
         cursor.setPosition(line.position());
         cursor.setBlockFormat(format);
     }
@@ -764,8 +768,31 @@ void LiveMarkdown::publish()
     QVariantList markers;
     for (const auto &part : parts_) {
         if (!part.label.isEmpty() && !part.holds(caret_)) {
-            markers.push_back(QVariantMap{{"position", part.end}, {"label", part.label}});
+            markers.push_back(QVariantMap{{"position", part.end}, {"label", part.label}, {"depth", part.depth}});
         }
+    }
+    // One entry per level that the lines are inside of; a deeper line keeps the outer ones going.
+    QVariantList guides;
+    std::vector<qsizetype> open;
+    for (const auto &part : parts_) {
+        if (!part.depth) {
+            continue;
+        }
+        const auto lineEnd = text_.indexOf('\n', part.start);
+        open.resize(std::min(open.size(), std::size_t(part.depth - 1)));
+        while (open.size() < std::size_t(part.depth - 1)) {
+            open.push_back(guides.size());
+            guides.push_back(QVariantMap{{"level", int(open.size())}, {"start", part.start}});
+        }
+        for (const auto index : open) {
+            auto guide = guides[index].toMap();
+            guide["end"] = int(lineEnd < 0 ? text_.size() : lineEnd);
+            guides[index] = guide;
+        }
+    }
+    if (guides != guides_) {
+        guides_ = guides;
+        emit guidesChanged();
     }
     if (markers != markers_) {
         markers_ = markers;
@@ -823,6 +850,8 @@ void LiveMarkdown::highlightBlock(const QString &line)
         }
         if (style & Code) {
             format.setFontFamilies({monospaceFamily_});
+            // A fixed-width face looks larger than the text around it.
+            format.setProperty(QTextFormat::FontPixelSize, qRound(font_.pixelSize() * 0.88));
             format.setBackground(codeBackground_);
         }
         if (style & Link) {

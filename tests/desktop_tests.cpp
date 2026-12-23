@@ -1367,6 +1367,52 @@ private slots:
             }
         }
     }
+    void headingsShrinkByLevelAndStayAboveTheText()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# One\n\n## Two\n\n### Three\n\nText\n", {1280, 800}));
+        QTRY_VERIFY(ui.item("blockEditor_b4"));
+        int last = 1000;
+        for (const auto *id : {"b1", "b2", "b3", "b4"}) {
+            const auto size = ui.item(QStringLiteral("blockEditor_") + id)->property("font").value<QFont>().pixelSize();
+            QVERIFY2(size < last, id);
+            last = size;
+        }
+    }
+    void checklistRowsAreAsCloseAsListRowsAndNothingRunsOffThePage()
+    {
+        DesktopUi ui;
+        QVERIFY(
+            ui.open("- [ ] one\n- [x] two\n\n- a\n  - b\n- c\n\n> quote\n\n---\n\n```json\n{}\n```\n", {1100, 900}));
+        QTRY_VERIFY(ui.shown("codeSurface_b6"));
+        const auto top = [&](const QString &name) { return ui.item(name)->mapToScene({}).y(); };
+        QVERIFY(top("blockEditor_b2") - top("blockEditor_b1") < 32);
+        QVERIFY(ui.shown("listGuide_b3"));
+        QVERIFY(ui.shown("quoteBar_b4"));
+        QVERIFY(ui.shown("rule_b5"));
+        QCOMPARE(ui.item("codeLanguage_b6")->property("text").toString(), "json");
+        auto *surface = ui.item("codeSurface_b6");
+        auto *page = ui.item("documentScroll");
+        QVERIFY(surface->mapToItem(page, QPointF(surface->width(), 0)).x() <= page->width() - 20);
+        QTest::mouseMove(ui.window, surface->mapToScene({40, 20}).toPoint());
+        QTRY_VERIFY(ui.click("copyCode_b6"));
+        QCOMPARE(QGuiApplication::clipboard()->text(), "{}");
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void statusButtonOfATaskHeadingChangesThePlan()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/release-plan.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY(ui.open(sample.readAll(), {1280, 900}));
+        auto *model = ui.host.model();
+        const auto id = model->index(0, 0).data(foluma::quick::PlanListModel::Id).toString();
+        for (const auto *status : {"doing", "done", "todo"}) {
+            QTRY_VERIFY(ui.click("taskStatus_" + id));
+            QCOMPARE(model->task(id).value("status").toString(), status);
+        }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void pluginViewsWriteNoColoursOfTheirOwn()
     {
         const QRegularExpression literal("\"#[0-9a-fA-F]{3,8}\"");

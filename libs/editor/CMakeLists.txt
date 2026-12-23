@@ -17,6 +17,7 @@ qt_add_qml_module(
     block_sweep.cpp
     QML_FILES
     DocumentView.qml
+    ListMarker.qml
     ViewBlock.qml
     ViewTheme.qml
     DocumentBlock.qml
