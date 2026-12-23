@@ -93,6 +93,12 @@ ListView {
     Connections {
         target: view.blocks
         function onRowsAboutToBeRemoved(parent: var, first: int, last: int): void {
+            for (let removed = first; removed <= last; ++removed) {
+                if (view.activeFocus && view.blocks.idAt(removed) === view.activeBlockId) {
+                    view.lostCaretRow = removed;
+                    Qt.callLater(view.restoreCaret);
+                }
+            }
             const row = view.blocks.indexOf(view.draftAfterId);
             if (row < first || row > last)
                 return;
@@ -100,6 +106,47 @@ ListView {
             view.draftAfterId = "";
             view.draftAfterId = view.blocks.idAt(first - 1);
         }
+    }
+    // An edit or undo took away the block with the caret, and nothing else gave the caret a new place: it goes
+    // to the nearest text.
+    property int lostCaretRow: -1
+    function restoreCaret(): void {
+        const from = lostCaretRow;
+        lostCaretRow = -1;
+        // The view lets go of removed rows only here.
+        forceLayout();
+        if (from < 0 || !activeFocus || hasRange || selectedImageId)
+            return;
+        // Written in again already, in a block or in a draft.
+        if (draftAfterId || itemAtIndex(blocks.indexOf(activeBlockId))?.editing)
+            return;
+        const above = textRow(Math.min(from, count), -1);
+        const row = above < 0 ? textRow(-1, 1) : above;
+        if (row >= 0)
+            moveCaret(row, above < 0 ? 1 : -1, 0, true);
+    }
+    // Undo can change the page above the caret and push it out of sight.
+    function followCaret(): void {
+        forceLayout();
+        const item = itemAtIndex(blocks.indexOf(activeBlockId));
+        if (item?.editing)
+            showCaret(item.shownItem.item.editor);
+    }
+    // Takes the keyboard from the text with the caret: a focus scope would hand it back to that text.
+    function takeFocus(): void {
+        const item = itemAtIndex(blocks.indexOf(activeBlockId));
+        if (item?.editing)
+            item.releaseEditorFocus();
+        forceActiveFocus();
+    }
+    // Keeps the caret of the focused editor in the part of the page that nothing covers.
+    function showCaret(editor: TextEdit): void {
+        const top = editor.mapToItem(view, 0, editor.cursorRectangle.y).y;
+        const hidden = top + editor.cursorRectangle.height - (height - bottomInset);
+        if (hidden > 0)
+            contentY += Math.min(hidden, top);
+        else if (top < 0)
+            contentY = Math.max(originY, contentY + top);
     }
     function restoreDraftFocus(id: string): void {
         const row = blocks.indexOf(id);
@@ -188,12 +235,28 @@ ListView {
         showRow(row);
         forceLayout();
         const target = itemAtIndex(row);
-        if (target)
+        if (target?.shownItem.item?.editor) {
             target.focusTextOffset(offset);
+            return;
+        }
+        // An image or an embedded view has no caret: it goes to the text above, or else below.
+        const above = textRow(row, -1);
+        const near = above < 0 ? textRow(row, 1) : above;
+        if (near >= 0)
+            moveCaret(near, above < 0 ? 1 : -1, 0, true);
+    }
+    // The only place to write stays, also when it is empty.
+    function isOnlyText(row: int): bool {
+        return textRow(row, -1) < 0 && textRow(row, 1) < 0;
     }
     function removeEmptyBlock(id: string): void {
         const row = blocks.indexOf(id);
-        if (blocks.remove([id], session.revision))
+        if (isOnlyText(row))
+            return;
+        // Markdown cannot start with an empty paragraph, so of two empty lines at the top the second one goes.
+        const next = row === 0 ? blocks.block(blocks.idAt(1)) : null;
+        const gone = next?.blockType === "paragraph" && !next.content ? next.blockId : id;
+        if (blocks.remove([gone], session.revision))
             focusTextAt(blocks.idAt(Math.max(0, row - 1)), row > 0 ? -1 : 0);
     }
     function eraseParagraphBoundary(id: string, direction: int, whole: bool): bool {
@@ -204,6 +267,10 @@ ListView {
         if (current.blockType !== "paragraph")
             return false;
         if (whole) {
+            const next = blocks.block(blocks.idAt(1));
+            // Empty lines alone are not a document: the text goes, its block stays.
+            if (isOnlyText(row) || (row === 0 && next.blockType === "paragraph" && !next.content))
+                return false;
             if (!blocks.remove([id], session.revision))
                 return false;
             const remainingRow = Math.min(row, count - 1);
@@ -219,7 +286,7 @@ ListView {
         const rightId = direction < 0 ? id : other;
         if (!blocks.replaceRange(leftId, left.content + right.content, [rightId], session.revision))
             return false;
-        focusTextAt(leftId, left.content.length);
+        focusTextAt(blocks.idAt(direction < 0 ? row - 1 : row), left.content.length);
         return true;
     }
     property string focusBlockId
@@ -544,12 +611,22 @@ ListView {
                 keep = "#".repeat(heading.level) + " " + keep;
             at = text.length;
         }
+        // Nothing is left of the document: its first block stays as an empty place to write.
+        if (!keep.trim() && rows.length === count && first.shownItem.item?.editor && !first.shownItem.item.table) {
+            if (count > 1 && !blocks.remove(rows.slice(1), session.revision))
+                return false;
+            clearRange();
+            focusTextAt(id, 0);
+            itemAtIndex(0).shownItem.item.editor.clear();
+            return true;
+        }
         // A rejected edit reports through the model.
         if (!blocks.replaceRange(id, keep, rows.filter(other => other !== id), session.revision))
             return false;
         clearRange();
+        // The block can have the id of another one now, when its text became the same.
         if (keep.trim().length)
-            focusTextAt(id, at);
+            focusTextAt(blocks.idAt(row), at);
         else if (row > 0)
             focusTextAt(blocks.idAt(row - 1), -1);
         else
@@ -596,6 +673,8 @@ ListView {
         const target = itemAtIndex(row);
         if (!target)
             return false;
+        // The text that the caret leaves is saved now, and that can move the page.
+        Qt.callLater(followCaret);
         if (!horizontal)
             return target.focusCaret(direction, x);
         target.focusTextOffset(direction < 0 ? -1 : 0);
@@ -840,6 +919,8 @@ ListView {
     acceptedButtons: Qt.NoButton
     boundsBehavior: Flickable.StopAtBounds
     model: blocks
+    // The view gives its current item the focus when rows change, and so takes the caret out of the text.
+    currentIndex: -1
     onRevisionChanged: {
         if (formattingRange)
             return;

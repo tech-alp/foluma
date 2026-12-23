@@ -232,8 +232,13 @@ BlockSweep {
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 onTextChanged: view.draftText = text
+                onCursorRectangleChanged: {
+                    if (activeFocus)
+                        view.showCaret(draftEditor);
+                }
                 onActiveFocusChanged: {
-                    if (!activeFocus && draft.active && !view.commandMenuActive)
+                    // The next draft can take the focus before this one goes away.
+                    if (!activeFocus && view.draftAfterId === block.blockId && !view.commandMenuActive)
                         view.closeDraft();
                 }
                 Keys.onShortcutOverride: event => {
@@ -344,9 +349,9 @@ BlockSweep {
                     onTapped: {
                         view.clearRange();
                         view.clearSelection();
+                        view.takeFocus();
                         view.selectedImageId = block.blockId;
                         view.activeBlockId = block.blockId;
-                        view.forceActiveFocus();
                     }
                 }
                 Rectangle {
@@ -693,6 +698,8 @@ BlockSweep {
                 if (table)
                     return false;
                 const row = block.index;
+                if (!edit.text && view.count === 1)
+                    return true;
                 if (edit.selectionStart !== edit.selectionEnd)
                     edit.remove(edit.selectionStart, edit.selectionEnd);
                 if (block.blockType === "markdown")
@@ -1096,6 +1103,10 @@ BlockSweep {
                         cursorPosition = start;
                 }
                 onCursorPositionChanged: leaveMarker()
+                onCursorRectangleChanged: {
+                    if (activeFocus && !press.active)
+                        view.showCaret(edit);
+                }
                 onSelectedTextChanged: area.publishSelection(edit)
                 Keys.onShortcutOverride: event => {
                     view.keyboardUsed = true;
@@ -1152,7 +1163,8 @@ BlockSweep {
                         return;
                     }
                     if (view.isArrow(event) && !inputMethodComposing) {
-                        event.accepted = area.arrow(event.key, navigationModifiers === Qt.ShiftModifier);
+                        // The only block, still empty, has nowhere to go; leaving it would remove it.
+                        event.accepted = (!text && view.isOnlyText(block.index)) || area.arrow(event.key, navigationModifiers === Qt.ShiftModifier);
                         return;
                     }
                     const undo = event.matches(StandardKey.Undo);
@@ -1162,9 +1174,11 @@ BlockSweep {
                         if (!saved() || (redo && canRedo))
                             return;
                         if (undo && view.session.canUndo) {
+                            Qt.callLater(view.followCaret);
                             view.session.undo();
                             event.accepted = true;
                         } else if (redo && view.session.canRedo) {
+                            Qt.callLater(view.followCaret);
                             view.session.redo();
                             event.accepted = true;
                         }
@@ -1279,7 +1293,7 @@ BlockSweep {
             Rectangle {
                 objectName: "blockSelectionCaret_" + block.blockId
                 readonly property var endpoint: view.keyboardSelection
-                readonly property rect mark: visible ? area.shown.positionToRectangle(endpoint.end) : Qt.rect(0, 0, 0, 0)
+                readonly property rect mark: visible && endpoint ? area.shown.positionToRectangle(endpoint.end) : Qt.rect(0, 0, 0, 0)
                 visible: area.shown.visible && view.activeFocus && view.hasRange && endpoint !== null && endpoint.row === block.index
                 x: edit.x + mark.x
                 y: edit.y + mark.y

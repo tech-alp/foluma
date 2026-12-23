@@ -162,6 +162,17 @@ TEST_CASE("extra blank lines are empty paragraphs")
     }
 }
 
+TEST_CASE("an edited block keeps its id with a new type or a text that another block has")
+{
+    Session s(planCodec(), "A\n\n\n\nB\n\nsame\n");
+    REQUIRE(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4"});
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b2", "- item")}, 0));
+    CHECK(s.state().blocks.at(1).type == "markdown");
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4"});
+    REQUIRE(s.execute({blockEdit(s, "block.text", "b2", "same")}, 1));
+    CHECK(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4"});
+}
+
 TEST_CASE("a blank line between list items ends the block")
 {
     Session s(planCodec(), "- a\n- b\n\n\n\n- c\n\n  more\n\n- [ ] d\n- [x] e\n");

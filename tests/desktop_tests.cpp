@@ -1136,6 +1136,61 @@ private slots:
         QVERIFY(std::abs(next->mapToScene(QPointF()).y() - nextY) <= 1);
     }
 
+    // After each key there is a caret in a text, and the page shows it.
+    void caretStaysThroughWritingAndDeleting()
+    {
+        constexpr auto back = Qt::Key_Backspace;
+        constexpr auto enter = Qt::Key_Return;
+        struct Step
+        {
+            Qt::Key key;
+            int times = 1;
+            Qt::KeyboardModifiers modifiers = Qt::NoModifier;
+        };
+        const QList<QPair<QByteArray, QList<Step>>> cases = {
+            // A list made in an empty line, left with Enter and taken back.
+            {"# T\n\nText.\n\nEnd.\n",
+             {{enter, 4}, {back, 2}, {Qt::Key_Minus}, {Qt::Key_Space}, {enter}, {Qt::Key_Z, 6, Qt::ControlModifier}}},
+            // Empty lines above the first text, then undo of what had the caret.
+            {"Text.\n\nEnd.\n",
+             {{back, 6}, {enter, 3}, {Qt::Key_A}, {enter, 2}, {back, 3}, {Qt::Key_Z, 8, Qt::ControlModifier}}},
+            // The only text goes away completely.
+            {"Text.\n", {{back, 8}, {Qt::Key_Down}, {enter}, {Qt::Key_A}, {back, 2}, {Qt::Key_Up}}},
+            // The block below an image goes away.
+            {"![p](none.png)\n\nText.\n", {{back, 7}, {enter, 2}, {back, 4}}},
+            // A long list goes past the lower edge.
+            {"Text.\n", {{enter}, {Qt::Key_Minus}, {Qt::Key_Space}, {enter}, {Qt::Key_X}, {enter, 2}, {enter, 30}}},
+            // The same text twice.
+            {"Text.\n\nab\n", {{enter, 2}, {Qt::Key_A}, {Qt::Key_B}, {enter, 2}, {back, 6}}},
+        };
+        int number = 0;
+        for (const auto &[source, steps] : cases) {
+            ++number;
+            DesktopUi ui;
+            QVERIFY(ui.open(source, {1100, 520}));
+            QTRY_VERIFY(ui.editor("Text."));
+            auto *text = ui.editor("Text.");
+            QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 5));
+            QTRY_VERIFY(text->hasActiveFocus());
+            text->setProperty("cursorPosition", 5);
+            auto *page = ui.item("documentScroll");
+            int at = 0;
+            for (const auto &step : steps) {
+                ++at;
+                for (int i = 0; i < step.times; ++i) {
+                    QTest::keyClick(ui.window, step.key, step.modifiers);
+                    QCoreApplication::processEvents();
+                    (void) ui.window->grabWindow();
+                    const auto *focus = ui.window->activeFocusItem();
+                    const auto place = QString("case %1, step %2, press %3").arg(number).arg(at).arg(i + 1);
+                    QVERIFY2(focus && focus->property("cursorVisible").toBool(), qPrintable(place));
+                    const auto caret = focus->mapRectToItem(page, focus->property("cursorRectangle").toRectF());
+                    QVERIFY2(caret.top() >= -1 && caret.bottom() <= page->height() + 1, qPrintable(place));
+                }
+            }
+            QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+        }
+    }
     void arrowKeysLeaveTheEmptyLine()
     {
         const QByteArray source("## One\n\nfirst\n\nsecond line\n");
