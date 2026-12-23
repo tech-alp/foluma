@@ -659,7 +659,9 @@ BlockSweep {
             }
             // Enter: splits the text, continues a list, or opens an empty line. False leaves the key to Qt.
             function newLine(): bool {
-                if (code || table)
+                if (code)
+                    return leaveCode();
+                if (table)
                     return false;
                 const row = block.index;
                 if (edit.selectionStart !== edit.selectionEnd)
@@ -687,6 +689,18 @@ BlockSweep {
                 }
                 view.draftPrefix = left ? box : "";
                 view.draftAfterId = block.blockId;
+                return true;
+            }
+            // Enter after the closing fence starts a line below the block; elsewhere it is a new line of code.
+            function leaveCode(): bool {
+                const at = edit.cursorPosition;
+                const closed = /^ {0,3}(`{3,}(?!`)|~{3,}(?!~))[^\n]*\n(?:[\s\S]*\n)? {0,3}\1[`~]*\s*$/;
+                if (edit.selectionStart !== edit.selectionEnd || edit.getText(at, edit.length).trim() || !closed.test(edit.getText(0, at)))
+                    return false;
+                if (edit.commit()) {
+                    view.draftPrefix = "";
+                    view.draftAfterId = block.blockId;
+                }
                 return true;
             }
             // The next line of a list or quote gets its own marker; Enter on an empty item ends the list.

@@ -1305,6 +1305,25 @@ private slots:
         QCOMPARE(model->source().toUtf8(), source);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void enterAfterACodeBlockWritesBelowIt()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Intro\n\n```json out\n{ }\n```\n\nNext\n", {1080, 700}));
+        auto *model = ui.host.model();
+        QTRY_VERIFY(ui.editor("json out"));
+        auto *code = ui.editor("json out");
+        code->forceActiveFocus();
+        // Inside the block Enter is a new line of code.
+        code->setProperty("cursorPosition", code->property("text").toString().indexOf("}") + 1);
+        ui.typeText("\n1");
+        QVERIFY(code->property("text").toString().contains("}\n1\n```"));
+        // After the closing fence it leaves the block, and the lines keep their order below it.
+        code->setProperty("cursorPosition", code->property("text").toString().size());
+        ui.typeText("\nfirst\nsecond\n");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_COMPARE(model->source(), QString("Intro\n\n```json out\n{ }\n1\n```\n\nfirst\n\nsecond\n\nNext\n"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void embeddedViewsUseTheSelectionColoursOfTheDocument_data()
     {
         QTest::addColumn<QString>("fixture");
