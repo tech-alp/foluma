@@ -13,6 +13,8 @@ RowLayout {
     required property color selectedForeground
     required property color foreground
     required property real actionSpacing
+    required property int radius
+    required property int radiusSmall
     spacing: actionSpacing
     required property bool stacked
     required property bool readOnly
@@ -32,7 +34,7 @@ RowLayout {
             color: root.menuSurface
             border.color: root.menuOutline
             border.width: 1
-            radius: root.actionSpacing * 3
+            radius: root.radius
         }
     }
 
@@ -69,7 +71,7 @@ RowLayout {
         }
         background: Rectangle {
             color: row.highlighted ? root.selectedSurface : "transparent"
-            radius: root.actionSpacing * 2
+            radius: root.radiusSmall
         }
     }
 
@@ -115,6 +117,7 @@ RowLayout {
         objectName: "kanbanAddTask"
         symbol: "plus"
         ink: root.foreground
+        radius: root.radiusSmall
         enabled: root.editable
         Accessible.name: qsTr("Add a task")
         ToolTip.text: Accessible.name
@@ -143,6 +146,7 @@ RowLayout {
         objectName: "kanbanBoardSettings"
         symbol: "sliders-horizontal"
         ink: root.foreground
+        radius: root.radiusSmall
         Accessible.name: qsTr("Board settings")
         ToolTip.text: Accessible.name
         ToolTip.visible: hovered
@@ -162,7 +166,7 @@ RowLayout {
                 color: root.menuSurface
                 border.color: root.menuOutline
                 border.width: 1
-                radius: root.actionSpacing * 3
+                radius: root.radius
             }
 
             contentItem: ColumnLayout {

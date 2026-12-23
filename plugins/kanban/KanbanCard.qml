@@ -66,7 +66,7 @@ SK.Frame {
     verticalPadding: dragLayer.stacked ? 6 : 8
     background: Rectangle {
         readonly property bool framed: !root.dragLayer.stacked || root.replica
-        radius: 10
+        radius: root.dragLayer.radius
         color: framed ? root.palette.base : Qt.alpha(root.palette.text, hoverState.hovered ? 0.05 : 0)
         border.width: framed ? 1 : 0
         border.color: hoverState.hovered && !root.replica ? root.dragLayer.accentColor : Qt.rgba(root.palette.text.r, root.palette.text.g, root.palette.text.b, root.done ? 0.12 : 0.28)
@@ -104,6 +104,7 @@ SK.Frame {
     contentItem: RowLayout {
         spacing: 0
         KanbanIconButton {
+            radius: root.dragLayer.radiusSmall
             objectName: "kanban-done-" + root.taskId
             Layout.alignment: Qt.AlignTop
             Layout.preferredWidth: 22
@@ -229,6 +230,7 @@ SK.Frame {
             }
         }
         KanbanIconButton {
+            radius: root.dragLayer.radiusSmall
             objectName: "kanban-delete-" + root.taskId
             // Keeps its place so the title does not reflow on hover.
             visible: root.editable || root.replica
@@ -267,7 +269,7 @@ SK.Frame {
             Layout.preferredHeight: 27
             opacity: root.keyboard ? 1 : 0
             background: Rectangle {
-                radius: 5
+                radius: root.dragLayer.radiusSmall
                 color: statusCombo.hovered ? root.palette.button : "transparent"
                 border.width: statusCombo.activeFocus ? 1 : 0
                 border.color: root.palette.highlight

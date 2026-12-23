@@ -26,6 +26,8 @@ PlanViewBlock {
                 onProgressChangedByUser: value => block.showProgress = value
                 headingFont: block.host.subheadingFont
                 actionSpacing: block.actionSpacing
+                radius: block.theme.radius
+                radiusSmall: block.theme.radiusSmall
                 columnSurface: block.theme.surfaceCanvas
                 font.family: block.theme.fontFamily
                 outline: block.theme.outlineSubtle

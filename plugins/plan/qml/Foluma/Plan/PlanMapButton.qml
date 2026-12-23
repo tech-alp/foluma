@@ -22,7 +22,7 @@ Controls.Button {
         wrapMode: Text.Wrap
     }
     background: Rectangle {
-        radius: 7
+        radius: root.mapTheme.radiusSmall
         color: root.down ? root.mapTheme.actionContainer : root.hovered ? root.mapTheme.surfaceRaised : root.mapTheme.surfaceContainer
         border.color: root.activeFocus ? root.mapTheme.actionPrimary : root.mapTheme.outlineSubtle
         border.width: root.activeFocus ? 2 : 1

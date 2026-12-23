@@ -5,7 +5,7 @@ Rectangle {
     required property KanbanDragLayer dragLayer
     required property string columnStatus
     objectName: "drop-placeholder-" + columnStatus
-    radius: 8
+    radius: root.dragLayer.radius
     color: "transparent"
     border.color: root.dragLayer.accentColor
     Accessible.ignored: true

@@ -11,6 +11,8 @@ Item {
         cancel(moveController.token)
     property color foreground: textPalette.text
     property color accentColor: textPalette.highlight
+    required property int radius
+    required property int radiusSmall
     property bool motionEnabled: true
     // The columns lie below each other, and their cards have no frame.
     property bool stacked: false
@@ -219,7 +221,7 @@ Item {
 
         RectangularShadow {
             anchors.fill: parent
-            radius: 8
+            radius: root.radius
             blur: 24
             offset.y: 8
             color: Qt.rgba(0, 0, 0, 0.4)
@@ -236,7 +238,7 @@ Item {
         }
         Rectangle {
             anchors.fill: parent
-            radius: 8
+            radius: root.radius
             color: "transparent"
             border.color: root.accentColor
         }

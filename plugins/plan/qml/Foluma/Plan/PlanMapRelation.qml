@@ -15,7 +15,7 @@ Controls.Button {
     Accessible.name: (preceding ? qsTr("Önce: ") : qsTr("Sonra: ")) + link.title
     background: Rectangle {
         color: "transparent"
-        radius: 8
+        radius: root.mapTheme.radiusSmall
         border.color: root.visualFocus ? root.mapTheme.actionPrimary : "transparent"
     }
     contentItem: RowLayout {
@@ -30,7 +30,7 @@ Controls.Button {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 9
+            radius: root.mapTheme.radiusSmall
             color: root.down ? root.mapTheme.actionContainer : root.link.status === "done" ? Qt.alpha(root.mapTheme.statusSuccessContainer, 0.5) : root.mapTheme.surfaceRaised
             border.color: root.link.status === "done" ? root.mapTheme.statusSuccessContainer : root.mapTheme.outlineSubtle
             RowLayout {
@@ -75,7 +75,7 @@ Controls.Button {
                         verticalAlignment: Text.AlignVCenter
                     }
                     background: Rectangle {
-                        radius: 5
+                        radius: root.mapTheme.radiusSmall
                         color: disconnect.hovered ? root.mapTheme.actionContainer : "transparent"
                         border.color: disconnect.visualFocus ? root.mapTheme.actionPrimary : "transparent"
                     }

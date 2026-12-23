@@ -679,6 +679,9 @@ Item {
             dark: doc.theme.dark
             fontFamily: page.bodyFont.family
             codeFamily: page.codeFont.family
+            radius: doc.theme.radiusMedium
+            radiusSmall: doc.theme.radiusSmall
+            radiusExtraSmall: doc.theme.radiusExtraSmall
             surfaceCanvas: doc.theme.surfaceContainerLow
             surfaceContainer: doc.theme.surfaceContainerHigh
             surfaceRaised: doc.theme.surfaceContainerHighest

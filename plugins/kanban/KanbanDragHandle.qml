@@ -13,7 +13,7 @@ T.Control {
     implicitWidth: 36
     implicitHeight: 36
     background: Rectangle {
-        radius: 6
+        radius: root.dragLayer.radiusSmall
         color: root.visualFocus ? root.hoverColor : "transparent"
         border.width: root.visualFocus ? 2 : 0
         border.color: root.dragLayer.accentColor

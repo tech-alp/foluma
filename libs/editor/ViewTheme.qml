@@ -8,6 +8,10 @@ QtObject {
     property string codeFamily: "Menlo"
     // Corner of a surface and of the cards on it.
     property int radius: 12
+    // Corner of a button, field or row on a card.
+    property int radiusSmall: 8
+    // Corner of a tag or check box.
+    property int radiusExtraSmall: 4
     property color surfaceCanvas: "#f7f9fc"
     property color surfaceContainer: "#ffffff"
     property color surfaceRaised: "#eef3fa"

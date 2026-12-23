@@ -6,6 +6,7 @@ Controls.AbstractButton {
     id: root
     required property string symbol
     property int iconSize: 18
+    required property int radius
     property color ink: palette.text
     implicitWidth: 28
     implicitHeight: 28
@@ -14,7 +15,7 @@ Controls.AbstractButton {
     display: Controls.AbstractButton.IconOnly
     opacity: enabled ? 1 : 0.4
     background: Rectangle {
-        radius: 6
+        radius: root.radius
         color: root.hovered || root.down ? Qt.alpha(root.palette.text, 0.07) : Qt.alpha(root.palette.text, 0)
         border.width: root.visualFocus ? 2 : 0
         border.color: root.palette.highlight

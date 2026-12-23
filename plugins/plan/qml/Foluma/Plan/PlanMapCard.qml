@@ -122,7 +122,7 @@ Controls.Button {
                     visible: root.node.blocked > 0
                     implicitWidth: warning.implicitWidth + 10
                     implicitHeight: 21
-                    radius: 6
+                    radius: root.mapTheme.radiusExtraSmall
                     color: root.mapTheme.statusWarningContainer
                     Text {
                         id: warning
@@ -140,7 +140,7 @@ Controls.Button {
                 visible: root.node.status === "doing"
                 implicitWidth: nowLabel.implicitWidth + 12
                 implicitHeight: 20
-                radius: 5
+                radius: root.mapTheme.radiusExtraSmall
                 color: root.mapTheme.actionContainer
                 Text {
                     id: nowLabel
@@ -184,7 +184,7 @@ Controls.Button {
         }
         background: Rectangle {
             color: more.hovered ? root.mapTheme.surfaceRaised : "transparent"
-            radius: 5
+            radius: root.mapTheme.radiusSmall
             border.color: more.visualFocus ? root.mapTheme.actionPrimary : "transparent"
         }
         onClicked: menu.open()

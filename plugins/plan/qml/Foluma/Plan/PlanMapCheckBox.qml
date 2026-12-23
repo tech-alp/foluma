@@ -13,7 +13,7 @@ Controls.CheckBox {
         y: (root.height - height) / 2
         implicitWidth: 21
         implicitHeight: 21
-        radius: 5
+        radius: root.mapTheme.radiusExtraSmall
         color: root.checked ? root.mapTheme.actionPrimary : root.mapTheme.surfaceContainer
         border.width: root.activeFocus ? 2 : 1
         border.color: root.checked || root.activeFocus ? root.mapTheme.actionPrimary : root.mapTheme.connector
@@ -40,6 +40,6 @@ Controls.CheckBox {
     background: Rectangle {
         color: root.mapTheme.surfaceContainer
         border.color: root.mapTheme.outlineSubtle
-        radius: 6
+        radius: root.mapTheme.radiusSmall
     }
 }

@@ -334,6 +334,16 @@ private slots:
             auto *ghost = ui.item("dragGhost");
             QTRY_VERIFY(ghost->isVisible());
             QCOMPARE(colour(ghost), resting);
+            // The outline and the shadow follow the corner of the card.
+            const auto corner = card->property("background").value<QObject *>()->property("radius").toReal();
+            int followers = 0;
+            for (const auto *part : ghost->childItems()) {
+                if (const auto radius = part->property("radius"); radius.isValid()) {
+                    QCOMPARE(radius.toReal(), corner);
+                    ++followers;
+                }
+            }
+            QCOMPARE(followers, 2);
             QTest::keyClick(ui.window, Qt::Key_Escape);
             QTest::mouseRelease(ui.window, Qt::LeftButton);
             QTRY_VERIFY(!ghost->isVisible());

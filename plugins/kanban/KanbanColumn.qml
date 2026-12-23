@@ -29,7 +29,7 @@ Control {
     required property real inset
     Rectangle {
         anchors.fill: parent
-        radius: 12
+        radius: root.dragLayer.radius
         color: "transparent"
         border.width: root.showBorder && !root.stacked ? 1 : 0
         border.color: root.outline
@@ -56,7 +56,7 @@ Control {
             visible: root.stacked
             Layout.fillWidth: true
             implicitHeight: 30
-            radius: 8
+            radius: root.dragLayer.radiusSmall
             color: root.palette.base
             SK.Label {
                 anchors.fill: parent
@@ -70,6 +70,7 @@ Control {
                 Accessible.role: Accessible.Heading
             }
             KanbanIconButton {
+                radius: root.dragLayer.radiusSmall
                 objectName: root.stacked ? "kanbanAdd-" + root.status : ""
                 anchors.right: parent.right
                 anchors.rightMargin: 4

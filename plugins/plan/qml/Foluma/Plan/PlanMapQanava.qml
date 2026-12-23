@@ -51,7 +51,7 @@ PlanQanavaGraph {
             width: members.reduce((v, n) => Math.max(v, n.x + 284), 0) - x + 14
             height: members.reduce((v, n) => Math.max(v, n.y + 126), 0) - y + 12
             z: -2
-            radius: 20
+            radius: root.mapTheme.radius
             readonly property color tint: [root.mapTheme.statusSuccess, root.mapTheme.actionPrimary, root.mapTheme.statusWarning, root.mapTheme.contentSecondary][index % 4]
             color: Qt.alpha(tint, 0.04)
             border.color: Qt.alpha(tint, 0.2)
@@ -190,7 +190,7 @@ PlanQanavaGraph {
         color: root.connectionError ? root.mapTheme.statusWarning : root.mapTheme.actionContent
         background: Rectangle {
             color: root.mapTheme.surfaceContainer
-            radius: 6
+            radius: root.mapTheme.radiusSmall
         }
         padding: 6
     }

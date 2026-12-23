@@ -74,7 +74,7 @@ Controls.Control {
                         }
                     }
                     background: Rectangle {
-                        radius: 8
+                        radius: root.mapTheme.radiusSmall
                         color: stage.checked ? root.mapTheme.actionContainer : stage.hovered ? root.mapTheme.surfaceRaised : "transparent"
                         border.color: stage.activeFocus ? root.mapTheme.actionPrimary : "transparent"
                     }

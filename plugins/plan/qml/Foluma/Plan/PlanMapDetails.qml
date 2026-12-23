@@ -24,7 +24,7 @@ Controls.ScrollView {
     background: Rectangle {
         color: root.mapTheme.surfaceContainer
         border.color: root.mapTheme.outlineSubtle
-        radius: 8
+        radius: root.mapTheme.radius
     }
     function toggleSubtask(id: string, done: bool): void {
         if (sourceModel.setSubtask(selectedId, id, done, sourceModel.revision)) {
@@ -218,7 +218,7 @@ Controls.ScrollView {
             Layout.fillWidth: true
             padding: 16
             background: Rectangle {
-                radius: 10
+                radius: root.mapTheme.radiusSmall
                 color: root.mapTheme.statusWarningContainer
                 border.color: root.mapTheme.outlineSubtle
             }
@@ -277,7 +277,7 @@ Controls.ScrollView {
                 verticalAlignment: Text.AlignVCenter
             }
             background: Rectangle {
-                radius: 8
+                radius: root.mapTheme.radiusSmall
                 color: complete.down ? Qt.darker(root.mapTheme.actionPrimary, 1.12) : root.mapTheme.actionPrimary
                 border.color: complete.activeFocus ? root.mapTheme.contentPrimary : root.mapTheme.actionPrimary
                 border.width: complete.activeFocus ? 2 : 1

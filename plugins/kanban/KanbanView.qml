@@ -16,6 +16,9 @@ Control {
         weight: Font.DemiBold
     })
     property real actionSpacing: 4
+    // Corner of a card, column or menu, and of the controls on it.
+    property int radius: 12
+    property int radiusSmall: 8
     property color columnSurface: palette.window
     property color outline: palette.mid
     property bool fitContents: false
@@ -109,6 +112,8 @@ Control {
             selectedSurface: root.palette.highlight
             selectedForeground: root.palette.highlightedText
             actionSpacing: root.actionSpacing
+            radius: root.radius
+            radiusSmall: root.radiusSmall
             editable: root.editable && !boardDrag.dragging
             readOnly: root.readOnly
             canEdit: root.sourceModel.editable
@@ -168,6 +173,8 @@ Control {
         editable: root.editable
         foreground: root.foreground
         accentColor: root.accent
+        radius: root.radius
+        radiusSmall: root.radiusSmall
         stacked: root.stacked
     }
 }

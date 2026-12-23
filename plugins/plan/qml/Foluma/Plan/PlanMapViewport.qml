@@ -120,7 +120,7 @@ Item {
         anchors.fill: parent
         color: root.mapTheme.surfaceCanvas
         border.color: root.mapTheme.outlineSubtle
-        radius: 8
+        radius: root.mapTheme.radius
     }
     Shape {
         anchors.fill: parent
@@ -265,7 +265,7 @@ Item {
         padding: 8
         readonly property real ratio: Math.min((width - padding * 2) / Math.max(1, root.displayGraph.width), (height - padding * 2) / Math.max(1, root.displayGraph.height))
         background: Rectangle {
-            radius: 8
+            radius: root.mapTheme.radius
             color: root.mapTheme.surfaceContainer
             border.color: root.mapTheme.outlineSubtle
         }
@@ -297,7 +297,7 @@ Item {
                         y: modelData.y
                         width: 284
                         height: 126
-                        radius: 8
+                        radius: root.mapTheme.radius
                         color: root.selectedId === modelData.id ? root.mapTheme.actionContainer : look.container
                         border.color: look.content
                         border.width: 4
@@ -386,7 +386,7 @@ Item {
         background: Rectangle {
             color: root.mapTheme.surfaceContainer
             border.color: renderer.visualFocus ? root.mapTheme.actionPrimary : root.mapTheme.outlineSubtle
-            radius: 7
+            radius: root.mapTheme.radiusSmall
         }
         contentItem: Text {
             text: renderer.displayText
@@ -422,7 +422,7 @@ Item {
         background: Rectangle {
             color: root.mapTheme.surfaceContainer
             border.color: stagePicker.visualFocus ? root.mapTheme.actionPrimary : root.mapTheme.outlineSubtle
-            radius: 7
+            radius: root.mapTheme.radiusSmall
         }
         contentItem: Text {
             text: stagePicker.displayText || qsTr("Aşama seç")
@@ -497,7 +497,7 @@ Item {
         padding: 10
         background: Rectangle {
             color: root.mapTheme.surfaceContainer
-            radius: 8
+            radius: root.mapTheme.radius
             border.color: root.mapTheme.outlineSubtle
         }
         contentItem: RowLayout {
