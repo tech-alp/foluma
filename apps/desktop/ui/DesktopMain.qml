@@ -124,9 +124,40 @@ SK.ApplicationWindow {
         plans: quickPlanSwitcher.visible ? window.controller.openPlans : []
         onPlanRequested: index => window.switchPlan(index)
     }
+    CommandPalette {
+        id: commandPalette
+        objectName: "commandPalette"
+        theme: materialStyle.tokens
+    }
+    function openCommandPalette(): void {
+        if (!document.commitActiveEdit())
+            return;
+        const list = document.commands();
+        const add = (group, label, symbol, shortcut, run) => list.push({
+                group,
+                label,
+                symbol,
+                shortcut,
+                run
+            });
+        add(qsTr("Document"), qsTr("Open file"), "folder_open", "Ctrl+O", () => openDialog.open());
+        if (controller.activePlan >= 0)
+            add(qsTr("Document"), qsTr("Switch plan"), "description", "Ctrl+P", () => quickPlanSwitcher.open());
+        add(qsTr("View"), showNavigation ? qsTr("Hide sidebar") : qsTr("Show sidebar"), "dock_to_right", "", () => showNavigation = !showNavigation);
+        add(qsTr("View"), showConversation ? qsTr("Hide conversation") : qsTr("Show conversation"), "chat", "", () => showConversation = !showConversation);
+        add(qsTr("View"), qsTr("Settings"), "settings", "", () => settingsPopup.open());
+        commandPalette.commands = list;
+        commandPalette.open();
+    }
+    readonly property bool popupOpen: quickPlanSwitcher.visible || commandPalette.visible || confirm.visible || settingsPopup.visible
+    Shortcut {
+        sequence: "Ctrl+Shift+P"
+        enabled: !window.popupOpen
+        onActivated: window.openCommandPalette()
+    }
     Shortcut {
         sequence: "Ctrl+P"
-        enabled: window.controller.activePlan >= 0 && !quickPlanSwitcher.visible && !confirm.visible && !settingsPopup.visible
+        enabled: window.controller.activePlan >= 0 && !window.popupOpen
         onActivated: {
             if (document.commitActiveEdit())
                 quickPlanSwitcher.open();

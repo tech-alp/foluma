@@ -2431,6 +2431,44 @@ private slots:
         QCOMPARE(ui.host.path(), ui.file.fileName());
     }
 
+    void commandPaletteChangesTheBlockWithTheCaret()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Bir iki karar\n\nSon satir\n", {1240, 800}));
+        const auto openPalette = [&] {
+            QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+            return QTest::qWaitFor([&] { return ui.shown("command_0"); });
+        };
+        const auto caret = [&] { return ui.window->activeFocusItem()->property("cursorPosition").toInt(); };
+        auto *text = ui.editor("Bir");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(text, 4));
+        QTRY_COMPARE(caret(), 4);
+        // Text that is still open belongs to the block that changes.
+        ui.typeText("on ");
+        QVERIFY(openPalette());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("commandPaletteSearch"));
+        QTRY_COMPARE(caret(), 7);
+        QCOMPARE(ui.host.model()->source(), "Bir on iki karar\n\nSon satir\n");
+
+        QVERIFY(openPalette());
+        ui.typeText("subhead");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.model()->source(), "### Bir on iki karar\n\nSon satir\n");
+        QTRY_VERIFY(!ui.shown("commandPaletteSearch"));
+        QTRY_VERIFY(ui.window->activeFocusItem()->property("text").toString().contains("Bir on iki"));
+        ui.typeText("ve ");
+        QVERIFY(openPalette());
+        ui.typeText("save");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.model()->source(), "### Bir on ve iki karar\n\nSon satir\n");
+        QTRY_VERIFY(!ui.host.pendingChanges());
+
+        QVERIFY(openPalette());
+        ui.typeText("undo");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(ui.host.model()->source(), "### Bir on iki karar\n\nSon satir\n");
+    }
     void openingAnotherPlanKeepsTheFirstAgentConnected()
     {
         DesktopUi ui;

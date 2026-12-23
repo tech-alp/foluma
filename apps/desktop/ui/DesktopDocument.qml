@@ -246,6 +246,44 @@ Item {
         if (name && name !== type.label && page.commitActiveEdit())
             turnInto(target, type.prefix, caret);
     }
+    // Commands for the palette, for the block that has the caret now. Open typing must be committed before.
+    function commands(): var {
+        const list = [];
+        const add = (group, label, symbol, shortcut, run) => list.push({
+                group,
+                label,
+                symbol,
+                shortcut,
+                run
+            });
+        const model = controller.model;
+        if (blocks.editable) {
+            const target = page.activeBlockId;
+            const caret = Window.activeFocusItem?.cursorPosition ?? -1;
+            const current = target && !page.hasRange ? textTypeName(target) : "";
+            if (current)
+                textTypes.forEach((type, index) => {
+                    if (type.label !== current)
+                        add(qsTr("Turn into"), type.label, type.symbol, index < typeKeys ? "Ctrl+" + index : "", () => turnInto(target, type.prefix, caret));
+                });
+            insertTarget = target;
+            for (const entry of blockEntries)
+                add(qsTr("Add"), entry.label, entry.symbol, "", () => addBlock(entry));
+        }
+        const group = qsTr("Document");
+        // The keys that StandardKey gives the shortcuts of the window.
+        const windows = Qt.platform.os === "windows";
+        if (model.canUndo && !model.hasDrafts)
+            add(group, qsTr("Undo"), "undo", "Ctrl+Z", () => model.undo());
+        if (model.canRedo && !model.hasDrafts)
+            add(group, qsTr("Redo"), "redo", windows ? "Ctrl+Y" : "Ctrl+Shift+Z", () => model.redo());
+        if (controller.path) {
+            add(group, qsTr("Save"), "save", "Ctrl+S", () => controller.save());
+            add(group, qsTr("Save As…"), "save_as", windows ? "" : "Ctrl+Shift+S", () => saveAsRequested());
+            add(group, qsTr("Reload"), "refresh", "Ctrl+R", () => reloadRequested());
+        }
+        return list;
+    }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
         if (!fromDraft && !page.commitActiveEdit())
             return;
