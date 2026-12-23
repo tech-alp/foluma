@@ -8,6 +8,8 @@ SK.ItemDelegate {
     required property DesktopTheme theme
     property string symbol
     property string keys
+    // Icon at the end of the row.
+    property string trailing
     property font labelFont: theme.uiFont
     implicitWidth: contentItem.implicitWidth + leftPadding + rightPadding
     implicitHeight: 30
@@ -39,6 +41,12 @@ SK.ItemDelegate {
             visible: !!text
             text: row.keys
             font: row.theme.smallFont
+            color: row.theme.surfaceVariantForeground
+        }
+        DesktopGlyph {
+            visible: !!row.trailing
+            symbol: row.trailing
+            size: 14
             color: row.theme.surfaceVariantForeground
         }
     }

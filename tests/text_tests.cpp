@@ -271,6 +271,12 @@ private slots:
         QCOMPARE(table.withCell(2, 1, "x"), "| Key   | V |\n|:------|--:|\n| `a\\|b` | 1 |\n| short | x |\n");
         QCOMPARE(table.withCell(9, 0, "x"), table.source());
         QCOMPARE(table.withRowAfter(0), "| Key   | V |\n|:------|--:|\n|  |  |\n| `a\\|b` | 1 |\n| short |\n");
+        // Only the rule of that column changes, and it keeps its width.
+        QCOMPARE(table.withAlignment(0, Qt::AlignRight), "| Key   | V |\n|------:|--:|\n| `a\\|b` | 1 |\n| short |\n");
+        QCOMPARE(table.withAlignment(1, Qt::AlignHCenter),
+                 "| Key   | V |\n|:------|:-:|\n| `a\\|b` | 1 |\n| short |\n");
+        QCOMPARE(table.withAlignment(2, Qt::AlignRight), table.source());
+        QCOMPARE(table.alignment(1), int(Qt::AlignRight));
         QVERIFY(table.withoutEmpty(1, 1).isEmpty());
         // What was added can be taken away, and the alignment of the other columns stays.
         table.setSource(table.withColumnAfter(0));
@@ -281,6 +287,7 @@ private slots:
         QCOMPARE(table.cellSource(1, 0), "`a|b`");
         table.setSource("Key | V\n--- | ---\na | 1");
         QCOMPARE(table.withCell(1, 0, "b"), "Key | V\n--- | ---\nb | 1");
+        QCOMPARE(table.withAlignment(1, Qt::AlignLeft), "Key | V\n--- | :--\na | 1");
     }
     void previewHasReadableFormatsAndLiteralHostileContent()
     {

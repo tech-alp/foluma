@@ -279,6 +279,11 @@ ListView {
     // Formats that all of the selected text has, in the same notation.
     property var selectionFormats: []
     signal annotateRequested(var anchor, point scenePoint)
+    // A click on the head of a column asks for its menu; `area` is the column inside the table. The table
+    // paints the column until its menuColumn is -1 again.
+    signal columnMenuRequested(DocumentTable table, rect area)
+    // The table with an open cell.
+    property DocumentTable openTable: null
     signal errorOccurred(string message)
 
     readonly property real blockWidth: Math.max(0, width - contentInset - trailingInset)

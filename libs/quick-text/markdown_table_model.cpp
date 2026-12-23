@@ -107,11 +107,7 @@ QVariant MarkdownTableModel::data(const QModelIndex &index, int role) const
         return QString::fromUtf8(table_.rows[index.row()][index.column()]);
     }
     if (role == AlignmentRole) {
-        const auto column = static_cast<std::size_t>(index.column());
-        const auto alignment = column < table_.alignments.size() ? table_.alignments[column] : 'l';
-        return static_cast<int>(alignment == 'r'   ? Qt::AlignRight
-                                : alignment == 'c' ? Qt::AlignHCenter
-                                                   : Qt::AlignLeft);
+        return alignment(index.column());
     }
     return {};
 }
@@ -157,6 +153,33 @@ QString MarkdownTableModel::withColumnAfter(int column) const
         texts.insert(column + 1, i == 1 ? QStringLiteral("---") : QString());
         lines[i] = lineOf(texts);
     }
+    return lines.join('\n');
+}
+int MarkdownTableModel::alignment(int column) const
+{
+    const auto at = static_cast<std::size_t>(column);
+    const auto written = column >= 0 && at < table_.alignments.size() ? table_.alignments[at] : 'l';
+    return static_cast<int>(written == 'r' ? Qt::AlignRight : written == 'c' ? Qt::AlignHCenter : Qt::AlignLeft);
+}
+QString MarkdownTableModel::withAlignment(int column, int alignment) const
+{
+    auto lines = source_.split('\n');
+    if (column < 0 || column >= columnCount() || lines.size() < 2) {
+        return source_;
+    }
+    const auto cells = cellsOf(lines[1]);
+    if (column >= int(cells.size())) {
+        return source_;
+    }
+    // As wide as it was, so a lined-up table stays lined up.
+    QString rule(std::max<qsizetype>(3, cells[column].size), '-');
+    if (alignment != Qt::AlignRight) {
+        rule.front() = ':';
+    }
+    if (alignment != Qt::AlignLeft) {
+        rule.back() = ':';
+    }
+    lines[1].replace(cells[column].start, cells[column].size, rule);
     return lines.join('\n');
 }
 QString MarkdownTableModel::withoutEmpty(int row, int column) const

@@ -262,6 +262,11 @@ Item {
                     if (type.label !== current)
                         add(qsTr("Turn into"), type.label, type.symbol, index < typeKeys ? "Ctrl+" + index : "", () => turnInto(target, type.prefix, caret));
                 });
+            const table = page.openTable;
+            const column = table?.editColumn ?? -1;
+            for (const option of table ? alignments : [])
+                if (table.alignment(column) !== option.value)
+                    add(qsTr("Column"), option.label, option.symbol, "", () => table.align(column, option.value));
             insertTarget = target;
             for (const entry of blockEntries)
                 add(qsTr("Add"), entry.label, entry.symbol, "", () => addBlock(entry));
@@ -280,6 +285,23 @@ Item {
         }
         return list;
     }
+    readonly property var alignments: [
+        {
+            label: qsTr("Align left"),
+            symbol: "text-align-left",
+            value: Text.AlignLeft
+        },
+        {
+            label: qsTr("Align center"),
+            symbol: "text-align-center",
+            value: Text.AlignHCenter
+        },
+        {
+            label: qsTr("Align right"),
+            symbol: "text-align-right",
+            value: Text.AlignRight
+        }
+    ]
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
         if (!fromDraft && !page.commitActiveEdit())
             return;
@@ -402,6 +424,56 @@ Item {
     component EditorTool: DesktopTool {
         theme: doc.theme
         focusPolicy: Qt.NoFocus
+    }
+    // Beside the column whose head was clicked. The caret stays in the cell.
+    SK.Popup {
+        id: columnMenu
+        parent: doc
+        width: 168
+        height: columnRows.implicitHeight + 8
+        leftPadding: 4
+        rightPadding: 4
+        topPadding: 4
+        bottomPadding: 4
+        focus: false
+        closePolicy: SK.Popup.CloseOnPressOutside
+        property Editor.DocumentTable table: null
+        property int column: -1
+        function show(target: Editor.DocumentTable, area: rect): void {
+            table = target;
+            column = target.menuColumn;
+            const at = target.mapToItem(doc, area.x, area.y);
+            const right = at.x + area.width + 4;
+            const last = right + width > target.mapToItem(doc, target.width, 0).x;
+            x = Math.max(8, Math.min(last ? at.x - width - 4 : right, doc.width - width - 8));
+            y = Math.max(8, Math.min(at.y + 3, doc.height - height - 8));
+            open();
+        }
+        onAboutToHide: if (table)
+            table.menuColumn = -1
+        background: RaisedSurface {}
+        contentItem: Column {
+            id: columnRows
+            Repeater {
+                model: doc.alignments
+                delegate: MenuRow {
+                    required property var modelData
+                    readonly property bool chosen: !!columnMenu.table && (columnMenu.table.source, columnMenu.table.alignment(columnMenu.column)) === modelData.value
+                    objectName: "alignColumn_" + modelData.value
+                    width: columnRows.width
+                    theme: doc.theme
+                    symbol: modelData.symbol
+                    text: modelData.label
+                    trailing: chosen ? "check" : ""
+                    Accessible.checkable: true
+                    Accessible.checked: chosen
+                    onClicked: {
+                        columnMenu.close();
+                        columnMenu.table.align(columnMenu.column, modelData.value);
+                    }
+                }
+            }
+        }
     }
     // Takes no focus, so the caret stays in the block that changes.
     SK.Popup {
@@ -692,6 +764,8 @@ Item {
             return counts;
         }
         SK.ScrollBar.vertical: SK.ScrollBar {}
+        onColumnMenuRequested: (table, area) => columnMenu.show(table, area)
+        onContentYChanged: columnMenu.close()
         onAnnotateRequested: (anchor, scenePoint) => {
             const where = doc.mapFromItem(null, scenePoint.x, scenePoint.y);
             annotation.showAt(anchor, where, where.y + 24);
@@ -1191,8 +1265,11 @@ Item {
     // This menu has no focus, so it cannot see Escape itself.
     Shortcut {
         sequence: "Escape"
-        enabled: typesMenu.visible
-        onActivated: typesMenu.close()
+        enabled: typesMenu.visible || columnMenu.visible
+        onActivated: {
+            typesMenu.close();
+            columnMenu.close();
+        }
     }
     Instantiator {
         model: doc.typeKeys

@@ -236,6 +236,41 @@ private slots:
         QCOMPARE(model->blocks()->rowCount(), 2);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void columnMenuAlignsAColumn()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("| Key | Value |\n| --- | --- |\n| alpha | 10 |\n", {1000, 800}));
+        auto *model = ui.host.model();
+        auto *table = ui.item("blockTable_b1");
+        QTRY_COMPARE(table->property("rows").toInt(), 2);
+        const auto clickHead = [&](qreal x) {
+            (void) ui.window->grabWindow();
+            QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, table->mapToScene({x, 14}).toPoint());
+        };
+        const auto rule = [&] { return model->source().section('\n', 1, 1); };
+        const auto item = [](int alignment) { return "alignColumn_" + QString::number(alignment); };
+        clickHead(table->width() - 20);
+        QTRY_VERIFY(ui.shown(item(Qt::AlignRight)));
+        QCOMPARE(table->property("menuColumn").toInt(), 1);
+        // The menu of the last column opens on its left, and the caret stays in the cell.
+        const auto menu = ui.item(item(Qt::AlignRight));
+        QVERIFY(menu->mapToScene({menu->width(), 0}).x() < table->mapToScene({table->width(), 0}).x());
+        QVERIFY(ui.item("tableCell_b1")->hasActiveFocus());
+        QTest::qWait(250);
+        QVERIFY(ui.click(item(Qt::AlignRight)));
+        QCOMPARE(rule(), "| --- | --: |");
+        QCOMPARE(table->property("menuColumn").toInt(), -1);
+        QVERIFY(ui.item("tableCell_b1")->hasActiveFocus());
+        QTRY_VERIFY(!ui.shown(item(Qt::AlignRight)));
+        clickHead(20);
+        QTRY_VERIFY(ui.shown(item(Qt::AlignHCenter)));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown(item(Qt::AlignHCenter)));
+        QCOMPARE(table->property("menuColumn").toInt(), -1);
+        QVERIFY(model->undo());
+        QCOMPARE(rule(), "| --- | --- |");
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void longTableCellsWrap()
     {
         DesktopUi ui;

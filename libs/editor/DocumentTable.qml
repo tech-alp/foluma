@@ -28,7 +28,27 @@ TableView {
     // Text of the open cell as the document has it.
     property string base
 
+    // The column whose menu is open.
+    property int menuColumn: -1
+    onWritingChanged: {
+        if (writing)
+            view.openTable = table;
+        else if (view.openTable === table)
+            view.openTable = null;
+    }
+
     signal annotationRequested(point scenePosition)
+
+    function columnStart(column: int): real {
+        return sizes.columns.slice(0, Math.max(0, column)).reduce((sum, size) => sum + size, 0);
+    }
+    function alignment(column: int): int {
+        return cells.alignment(column);
+    }
+    function align(column: int, alignment: int): void {
+        if (commit() && cells.alignment(column) !== alignment)
+            save(cells.withAlignment(column, alignment));
+    }
 
     function open(row: int, column: int, atEnd: bool): bool {
         if (!view.blocks.editable || !commit() || row < 0 || column < 0 || row >= cells.rowCount() || column >= cells.columnCount())
@@ -169,7 +189,12 @@ TableView {
             cursorShape: Qt.IBeamCursor
         }
         TapHandler {
-            onTapped: table.open(cell.row, cell.column, true)
+            onTapped: {
+                if (!table.open(cell.row, cell.column, true) || cell.row > 0)
+                    return;
+                table.menuColumn = cell.column;
+                table.view.columnMenuRequested(table, Qt.rect(table.columnStart(cell.column) - table.contentX, 0, cell.width, cell.height));
+            }
         }
         TapHandler {
             acceptedButtons: Qt.RightButton
@@ -179,9 +204,19 @@ TableView {
 
     Rectangle {
         parent: table.contentItem
+        z: -1
+        visible: table.menuColumn >= 0
+        x: table.columnStart(table.menuColumn)
+        width: table.sizes.columns[table.menuColumn] ?? 0
+        height: table.contentHeight
+        radius: 8
+        color: table.view.viewTheme.surfaceContainer
+    }
+    Rectangle {
+        parent: table.contentItem
         z: 2
         visible: table.writing
-        x: table.sizes.columns.slice(0, Math.max(0, table.editColumn)).reduce((sum, size) => sum + size, 0)
+        x: table.columnStart(table.editColumn)
         y: table.sizes.rows.slice(0, Math.max(0, table.editRow)).reduce((sum, size) => sum + size, 0)
         width: table.sizes.columns[table.editColumn] ?? 0
         height: Math.max(table.sizes.rows[table.editRow] ?? 0, input.implicitHeight + table.linePadding * 2)

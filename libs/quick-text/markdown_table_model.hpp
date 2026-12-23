@@ -29,6 +29,9 @@ public:
     Q_INVOKABLE QString withCell(int row, int column, const QString &text) const;
     Q_INVOKABLE QString withRowAfter(int row) const;
     Q_INVOKABLE QString withColumnAfter(int column) const;
+    // Qt::AlignLeft, Qt::AlignHCenter or Qt::AlignRight.
+    Q_INVOKABLE int alignment(int column) const;
+    Q_INVOKABLE QString withAlignment(int column, int alignment) const;
     // Without the row or the column when it holds no text; empty when it cannot go.
     Q_INVOKABLE QString withoutEmpty(int row, int column) const;
     // {columns, rows, height} for a table this wide, with its text wrapped in the cells.

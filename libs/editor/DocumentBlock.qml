@@ -852,7 +852,8 @@ BlockSweep {
             Rectangle {
                 objectName: (area.table ? "tableSurface_" : "codeSurface_") + block.blockId
                 visible: area.code || area.table
-                width: parent.width
+                x: area.table ? tablePreview.x : 0
+                width: area.table ? tablePreview.width : parent.width
                 height: area.table ? tablePreview.height : parent.height
                 radius: view.viewTheme.radius
                 color: area.table ? view.viewTheme.surfaceCanvas : view.codeBackground
@@ -1233,7 +1234,9 @@ BlockSweep {
             Loader {
                 id: tablePreview
                 active: area.table
-                width: area.width
+                // The text of the first column stands in line with the text of the page.
+                x: -14
+                width: area.width + 28
                 sourceComponent: DocumentTable {
                     objectName: "blockTable_" + block.blockId
                     view: block.view
@@ -1250,7 +1253,8 @@ BlockSweep {
                 objectName: "tableAddRow_" + block.blockId
                 view: block.view
                 visible: area.table && view.blocks.editable
-                opacity: block.hovered || hovered || addColumn.hovered || !!tablePreview.item?.writing ? 1 : 0
+                opacity: block.hovered || hovered || addColumn.hovered ? 1 : 0
+                x: tablePreview.x
                 y: tablePreview.height
                 width: tablePreview.width
                 height: 20
@@ -1265,7 +1269,7 @@ BlockSweep {
                 view: block.view
                 visible: addRow.visible
                 opacity: addRow.opacity
-                x: tablePreview.width
+                x: tablePreview.x + tablePreview.width
                 width: 20
                 height: tablePreview.height
                 leftInset: 4
