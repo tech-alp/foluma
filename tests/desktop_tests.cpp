@@ -2149,6 +2149,48 @@ private slots:
         QCOMPARE(list->property("text").toString(), QString("- threefour"));
     }
 
+    void tabOnANewItemKeepsTheListAList()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("- a\n- b\n", {960, 640}));
+        auto *list = ui.editor("- a");
+        list->forceActiveFocus();
+        list->setProperty("cursorPosition", 7);
+        QObject *format = nullptr;
+        for (auto *item = list->parentItem(); item && !format; item = item->parentItem()) {
+            for (auto *child : item->findChildren<QObject *>()) {
+                if (child->inherits("foluma::quick::LiveMarkdown")) {
+                    format = child;
+                    break;
+                }
+            }
+        }
+        QVERIFY(format);
+        const auto depths = [&] {
+            QList<int> out;
+            for (const auto &marker : format->property("markers").toList()) {
+                out << marker.toMap()["depth"].toInt();
+            }
+            return out;
+        };
+        // An empty "-" below a line of text would make that line a heading in Markdown.
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QCOMPARE(list->property("text").toString(), QString("- a\n- b\n  - "));
+        QCOMPARE(depths(), QList<int>({1, 1, 2}));
+        QCOMPARE(list->property("cursorPosition").toInt(), 12);
+        ui.typeText("c");
+        QCOMPARE(depths(), QList<int>({1, 1, 2}));
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QCOMPARE(depths(), QList<int>({1, 1, 2, 3}));
+        // It stays a list without the caret, too.
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QVERIFY(format->property("exact").toBool());
+        QCOMPARE(depths(), QList<int>({1, 1, 2, 3}));
+        QCOMPARE(ui.host.model()->source(), QString("- a\n- b\n  - c\n    - \n"));
+    }
+
     void typingHidesTheGutterAndSavingALineMovesNothing()
     {
         DesktopUi ui;

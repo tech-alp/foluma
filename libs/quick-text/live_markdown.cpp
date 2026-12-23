@@ -1,5 +1,6 @@
 #include "live_markdown.hpp"
 #include <QFontMetricsF>
+#include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextBoundaryFinder>
 #include <QTextCursor>
@@ -228,7 +229,16 @@ void LiveMarkdown::parse()
             }
         }
     }
-    const auto source = prefix + flat.toUtf8();
+    // An item that has no text yet cannot start below a line of text: "-" makes that line a heading there.
+    // Such an item is read with a stand-in for its text, which takes no position.
+    constexpr char standIn = '\x01';
+    auto read = flat;
+    if (list) {
+        static const QRegularExpression empty(R"(^([ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]{1,4})$)",
+                                              QRegularExpression::MultilineOption);
+        read.replace(empty, QStringLiteral("\\1") + QChar(standIn));
+    }
+    const auto source = prefix + read.toUtf8();
     // UTF-16 position of every byte, and the first byte of every line.
     std::vector<int> positions;
     std::vector<int> lines{0};
@@ -241,7 +251,7 @@ void LiveMarkdown::parse()
             continue;
         }
         positions.push_back(position);
-        position += byte >= 0xf0 ? 2 : 1;
+        position += byte >= 0xf0 ? 2 : list && byte == standIn ? 0 : 1;
         if (byte == '\n') {
             lines.push_back(int(i) + 1);
         }
@@ -402,8 +412,11 @@ void LiveMarkdown::parse()
             }
             ++itemLines;
             auto label = ordered ? QString::number(number) + '.' : QStringLiteral("•");
+            const bool empty = own && (textStart == text_.size() || text_[textStart] == '\n');
             if (own) {
-                inlines(inlines, child);
+                if (!empty) {
+                    inlines(inlines, child);
+                }
                 const auto box = QStringView(text_).mid(textStart, 4);
                 if (box == u"[ ] " || box == u"[x] " || box == u"[X] ") {
                     label = box[1] == ' ' ? QStringLiteral("☐") : QStringLiteral("☑");

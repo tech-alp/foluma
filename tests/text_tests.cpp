@@ -164,6 +164,9 @@ private slots:
         row("heading", "heading", "1. Setup `x`", "1. Setup x");
         row("bullets", "list", "- a **b**\n  - c\n- [x] d", "a b\nc\nd");
         row("numbers", "list", "9. a\n10. b", "a\nb");
+        row("empty nested item", "list", "- a\n  - b\n    - ", "a\nb\n");
+        row("empty nested number", "list", "- a\n  1. \n- b", "a\n\nb");
+        row("item below an empty one", "list", "- a\n  - \n    - b", "a\n\nb");
         // Shown by the rendered view instead; nothing the reader needs may disappear here.
         row("entity", "paragraph", "a &amp; b", "a &amp; b", false);
         row("last entity", "paragraph", "a &amp;", "a &amp;", false);
