@@ -12,7 +12,7 @@ colors:
   surfaceForeground: "#ededed"
   bodyForeground: "#c2c2c2"
   surfaceVariantForeground: "#9b9b9b"
-  secondaryContainer: "#292929"
+  secondaryContainer: "#383838"
   secondaryContainerForeground: "{colors.surfaceForeground}"
   outline: "#757575"
   outlineVariant: "#ffffff17"

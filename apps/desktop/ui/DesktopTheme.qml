@@ -28,8 +28,8 @@ Material3Theme {
     surfaceVariant: surfaceContainerHighest
     surfaceForeground: dark ? "#ededed" : "#1a1a1a"
     surfaceVariantForeground: dark ? "#9b9b9b" : "#6b6b6b"
-    // The selected item of a list.
-    secondaryContainer: dark ? "#292929" : "#e4e4e4"
+    // The selected item of a list. Mixed from the card colour, so it stands out on a card and on the page.
+    secondaryContainer: Qt.tint(popup, Qt.alpha(surfaceForeground, dark ? 0.09 : 0.12))
     secondaryContainerForeground: surfaceForeground
     inverseSurface: dark ? "#ededed" : "#1a1a1a"
     inverseSurfaceForeground: dark ? "#181818" : "#ffffff"
