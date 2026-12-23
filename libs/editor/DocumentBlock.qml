@@ -23,7 +23,7 @@ BlockSweep {
     readonly property Item shownItem: body
     readonly property bool editing: !!body.item && !!body.item.editor && body.item.editor.activeFocus
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
-    readonly property bool showGutter: view.blocks.editable && (hovered || gutterFocused || view.dragBlockId === blockId)
+    readonly property bool showGutter: view.blocks.editable && ((hovered && !view.keyboardUsed) || gutterFocused || view.dragBlockId === blockId)
     readonly property real firstLineCenter: body.y + (body.item ? body.item.firstLineCenter : 12)
     readonly property int notes: view.noteCounts[blockId] || 0
 
@@ -150,7 +150,7 @@ BlockSweep {
         x: block.view.contentInset
     }
     width: view.blockWidth
-    height: Math.max(body.height, 28) + 8 + (draft.active ? draft.height : 0)
+    height: Math.max(body.height, 28) + 8 + (draft.active ? view.spacing + draft.height : 0)
     opacity: view.dragBlockId && index >= view.dragRow && index < view.dragRow + view.dragCount ? 0.4 : 1
 
     // Covers the gutter too, so the pointer can travel from the text to the icons.
@@ -184,11 +184,16 @@ BlockSweep {
         id: draft
         active: view.draftAfterId === block.blockId
         x: body.x
-        y: Math.max(body.height, 28) + 8
+        // Where the text of a new block below this one would be, so saving it moves nothing.
+        y: Math.max(body.height, 28) + 8 + view.spacing + body.y
         width: body.width
         sourceComponent: FocusScope {
             readonly property alias editor: draftEditor
             height: Math.max(draftEditor.implicitHeight, 28) + 8
+            Rich.MarkdownRenderer {
+                id: lines
+                paragraphLineHeight: view.paragraphLineHeight
+            }
             EmptyHint {
                 objectName: "paragraphDraftPlaceholder"
                 view: block.view
@@ -211,6 +216,7 @@ BlockSweep {
                         view.closeDraft();
                 }
                 Keys.onShortcutOverride: event => {
+                    view.keyboardUsed = true;
                     if (event.matches(StandardKey.Paste) && view.hasImageToPaste())
                         event.accepted = true;
                 }
@@ -251,6 +257,7 @@ BlockSweep {
                 }
                 Component.onCompleted: {
                     text = view.draftText;
+                    lines.applyParagraphSpacing(textDocument);
                     forceActiveFocus(Qt.OtherFocusReason);
                     Qt.callLater(() => view.showBlock(block.blockId));
                 }
@@ -699,14 +706,14 @@ BlockSweep {
                 return true;
             }
             // Tab puts the list item with the caret, and what is nested in it, one level below the item above;
-            // Shift+Tab takes it one level up.
-            function indentItem(deeper: bool): void {
+            // Shift+Tab takes it one level up. False when there is no such level.
+            function indentItem(deeper: bool): bool {
                 const lines = edit.text.split("\n");
                 const read = line => line.match(/^( *)((?:[-*+]|\d{1,9}[.)]) +)/);
                 const row = edit.text.substring(0, edit.cursorPosition).split("\n").length - 1;
                 const item = read(lines[row]);
                 if (!item)
-                    return;
+                    return false;
                 const indent = item[1].length;
                 let above = null;
                 for (let i = row - 1; i >= 0 && !above; --i) {
@@ -715,7 +722,7 @@ BlockSweep {
                         above = other;
                 }
                 if (!above || (deeper && above[1].length < indent))
-                    return;
+                    return false;
                 const move = deeper ? above[2].length : indent - above[1].length;
                 let end = row + 1;
                 while (end < lines.length && (!lines[end].trim() || lines[end].search(/\S/) > indent))
@@ -729,6 +736,7 @@ BlockSweep {
                 edit.remove(start, start + lines.slice(row, end).join("\n").length);
                 edit.insert(start, moved.join("\n"));
                 edit.cursorPosition = start + moved[0].length - fromEnd;
+                return true;
             }
             function sweepPositionAt(scenePoint: point): int {
                 if (rich)
@@ -966,6 +974,7 @@ BlockSweep {
                 onCursorPositionChanged: leaveMarker()
                 onSelectedTextChanged: area.publishSelection(edit)
                 Keys.onShortcutOverride: event => {
+                    view.keyboardUsed = true;
                     if (view.blocks.editable && ((event.matches(StandardKey.Paste) && view.hasImageToPaste()) || event.matches(StandardKey.Undo) || event.matches(StandardKey.Redo)))
                         event.accepted = true;
                 }
@@ -985,10 +994,12 @@ BlockSweep {
                     const navigationModifiers = event.modifiers & ~Qt.KeypadModifier;
                     if (navigationModifiers === Qt.NoModifier && !inputMethodComposing && (event.key === Qt.Key_Backspace || event.key === Qt.Key_Delete)) {
                         const direction = event.key === Qt.Key_Backspace ? -1 : 1;
-                        // Backspace at the start of a list item joins it to the item above.
+                        // Backspace at the start of a list item takes it one level up, and at the first level joins
+                        // it to the item above.
                         const start = area.lineStart(cursorPosition);
                         if (direction < 0 && selectionStart === selectionEnd && cursorPosition > start && cursorPosition === area.itemStart(start)) {
-                            remove(Math.max(0, start - 1), cursorPosition);
+                            if (!area.live || !area.indentItem(false))
+                                remove(Math.max(0, start - 1), cursorPosition);
                             event.accepted = true;
                             return;
                         }

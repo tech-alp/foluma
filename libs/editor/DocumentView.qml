@@ -55,6 +55,17 @@ ListView {
     property var noteCounts: ({})
 
     property string activeBlockId
+    // Set by a key press and cleared by the next pointer move: a resting pointer shows no block tools while typing.
+    property bool keyboardUsed: false
+    HoverHandler {
+        property point last
+        onPointChanged: {
+            if (point.scenePosition === last)
+                return;
+            last = point.scenePosition;
+            view.keyboardUsed = false;
+        }
+    }
     property string draftAfterId
     property string draftText
     property string draftPrefix

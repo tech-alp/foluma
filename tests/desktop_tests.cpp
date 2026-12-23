@@ -1672,6 +1672,48 @@ private slots:
         QCOMPARE(list->property("text").toString(), QString("- three\n  - four"));
         QTest::keyClick(ui.window, Qt::Key_Backtab, Qt::ShiftModifier);
         QCOMPARE(list->property("text").toString(), QString("- three\n- four"));
+        // Backspace at the start of an item takes one level at a time, and then the item itself.
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        list->setProperty("cursorPosition", 12);
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(list->property("text").toString(), QString("- three\n- four"));
+        QCOMPARE(list->property("cursorPosition").toInt(), 10);
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(list->property("text").toString(), QString("- threefour"));
+    }
+
+    void typingHidesTheGutterAndSavingALineMovesNothing()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nLast.\n", {960, 640}));
+        auto *model = ui.host.model();
+        auto *first = ui.editor("First.");
+        const auto gutter = [&] {
+            return ui.item("block_" + model->blocks()->idAt(0))->property("showGutter").toBool();
+        };
+        ui.item("documentScroll")->setProperty("bodyFont", QFont("Menlo", 22));
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 6);
+        QTest::mouseMove(ui.window, ui.at(first, 1));
+        QTest::mouseMove(ui.window, ui.at(first, 2));
+        QTRY_VERIFY(gutter());
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QVERIFY(!gutter());
+        ui.typeText("New");
+        QTest::qWait(50);
+        const auto top = [](QQuickItem *item) {
+            return item->mapToScene(item->property("cursorRectangle").toRectF().topLeft()).y();
+        };
+        const auto draftTop = top(ui.item("paragraphDraftEditor"));
+        const auto lastTop = top(ui.editor("Last."));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(ui.editor("New"));
+        QTest::qWait(50);
+        QCOMPARE(top(ui.editor("New")), draftTop);
+        QCOMPARE(top(ui.editor("Last.")), lastTop);
+        QVERIFY(!gutter());
+        QTest::mouseMove(ui.window, ui.at(first, 3));
+        QTRY_VERIFY(gutter());
     }
 
     void formatsApplyToAllSelectedBlocksInOneStep()
