@@ -93,9 +93,9 @@ SK.Popup {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
                 radius: 10
-                color: card.theme.surfaceContainer
-                border.width: field.activeFocus ? 2 : 1
-                border.color: field.activeFocus ? card.theme.primary : card.theme.outline
+                color: card.theme.surfaceContainerHigh
+                border.width: field.activeFocus ? 1 : 0
+                border.color: card.theme.primary
                 Flickable {
                     id: editor
                     objectName: "annotationEditor"
@@ -139,16 +139,17 @@ SK.Popup {
                     font.family: card.theme.smallFont.family
                     font.pixelSize: 12
                 }
-                SK.Button {
+                DesktopButton {
                     objectName: "cancelAnnotation"
+                    theme: card.theme
                     text: qsTr("Cancel")
-                    SK.StyleVariation.variations: ["ghost"]
                     onClicked: card.close()
                 }
-                SK.Button {
+                DesktopButton {
                     objectName: "queueAnnotation"
+                    theme: card.theme
+                    key: true
                     text: qsTr("Add note")
-                    SK.StyleVariation.variations: ["filled"]
                     enabled: !!field.text.trim()
                     onClicked: card.enqueue()
                 }

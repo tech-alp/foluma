@@ -18,10 +18,9 @@ SK.Popup {
     closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
     dim: true
     padding: 0
-    background: Rectangle {
-        color: popup.theme.surfaceContainerHigh
-        radius: popup.theme.radiusExtraLarge
-        border.color: popup.theme.outlineVariant
+    background: RaisedCard {
+        theme: popup.theme
+        radius: 14
     }
 
     readonly property var matches: {
@@ -68,7 +67,7 @@ SK.Popup {
             Layout.fillWidth: true
             Layout.leftMargin: popup.theme.spacingLarge
             Layout.rightMargin: popup.theme.spacingLarge
-            Layout.preferredHeight: 64
+            Layout.preferredHeight: 52
             spacing: popup.theme.spacingMedium
 
             DesktopGlyph {
@@ -161,7 +160,7 @@ SK.Popup {
                 Accessible.selected: highlighted
                 background: Rectangle {
                     color: row.highlighted ? popup.theme.secondaryContainer : row.hovered ? popup.theme.surfaceVariant : "transparent"
-                    radius: height / 2
+                    radius: 8
                     border.width: row.visualFocus ? 1 : 0
                     border.color: popup.theme.primary
                 }

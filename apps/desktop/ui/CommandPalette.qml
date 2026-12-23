@@ -49,10 +49,9 @@ SK.Popup {
     dim: true
     padding: 0
     closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
-    background: Rectangle {
-        color: popup.theme.surfaceContainerHigh
-        radius: popup.theme.radiusExtraLarge
-        border.color: popup.theme.outlineVariant
+    background: RaisedCard {
+        theme: popup.theme
+        radius: 14
     }
     onAboutToShow: {
         chosen = null;
@@ -70,7 +69,7 @@ SK.Popup {
             Layout.fillWidth: true
             Layout.leftMargin: popup.theme.spacingLarge
             Layout.rightMargin: popup.theme.spacingLarge
-            Layout.preferredHeight: 64
+            Layout.preferredHeight: 52
             spacing: popup.theme.spacingMedium
             DesktopGlyph {
                 symbol: "magnifying-glass"
@@ -164,7 +163,7 @@ SK.Popup {
                     Accessible.description: keys.nativeText
                     background: Rectangle {
                         color: row.highlighted ? popup.theme.secondaryContainer : row.hovered ? popup.theme.surfaceVariant : "transparent"
-                        radius: popup.theme.radiusMedium
+                        radius: 8
                     }
                     contentItem: DesktopNavigationRow {
                         theme: popup.theme

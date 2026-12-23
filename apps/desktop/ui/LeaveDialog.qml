@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Style
 
 // Asks before the window closes or a file is read again, and says what each button does with the work.
 SK.Popup {
@@ -53,12 +52,8 @@ SK.Popup {
     // Enter saves; it never throws work away.
     onOpened: (discard.visible ? cancel : proceed).forceActiveFocus(Qt.PopupFocusReason)
 
-    component Choice: SK.Button {
-        id: choice
-        SK.StyleVariation.variations: ["ghost"]
-        contentItem: Material3ButtonContent {
-            control: choice
-        }
+    component Choice: DesktopButton {
+        theme: dialog.theme
         Keys.onReturnPressed: click()
         Keys.onEnterPressed: click()
     }
@@ -101,18 +96,11 @@ SK.Popup {
                 Layout.topMargin: 12
                 spacing: 8
                 Choice {
-                    id: dontSave
                     objectName: "leaveDontSave"
                     Layout.leftMargin: -leftPadding
                     visible: dialog.closing && dialog.unsaved.length > 0
+                    danger: true
                     text: qsTr("Don’t save")
-                    contentItem: Text {
-                        text: dontSave.text
-                        font: dontSave.font
-                        color: dialog.theme.error
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
                     onClicked: dialog.choose(false)
                 }
                 Item {
@@ -129,7 +117,7 @@ SK.Popup {
                     objectName: "leaveProceed"
                     readonly property bool saves: dialog.closing && dialog.unsaved.length > 0
                     visible: !discard.visible
-                    SK.StyleVariation.variations: ["filled"]
+                    key: true
                     text: !dialog.closing ? qsTr("Reload") : !saves ? qsTr("Close") : dialog.unsaved.length === 1 ? qsTr("Save") : qsTr("Save all")
                     onClicked: dialog.choose(saves)
                 }
@@ -138,19 +126,8 @@ SK.Popup {
                     objectName: "leaveDiscard"
                     visible: !dialog.closing && dialog.unsaved.length > 0
                     text: qsTr("Discard and reload")
-                    background: Rectangle {
-                        radius: height / 2
-                        color: discard.hovered || discard.down ? Qt.alpha(dialog.theme.error, 0.88) : dialog.theme.error
-                        border.width: discard.visualFocus ? 2 : 0
-                        border.color: dialog.theme.surfaceForeground
-                    }
-                    contentItem: Text {
-                        text: discard.text
-                        font: discard.font
-                        color: dialog.theme.errorForeground
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
+                    key: true
+                    danger: true
                     onClicked: dialog.choose(false)
                 }
             }
