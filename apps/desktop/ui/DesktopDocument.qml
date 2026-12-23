@@ -420,9 +420,20 @@ Item {
     }
     // Tools never take focus, so the block editor keeps its cursor and selection.
     component EditorTool: DesktopTool {
+        id: editorTool
         property bool active: false
         focusPolicy: Qt.NoFocus
-        SK.StyleVariation.variations: ["square", "iconExtraSmall", active ? "iconTonal" : "iconStandard"]
+        SK.StyleVariation.variations: ["square", "iconExtraSmall", "iconStandard"]
+        // Drawn here: StyleKit shows a changed variation list only after the next theme change (Qt 6.12).
+        Rectangle {
+            z: -1
+            anchors.centerIn: parent
+            width: editorTool.background.width
+            height: editorTool.background.height
+            radius: doc.theme.radiusSmall
+            color: doc.theme.secondaryContainer
+            visible: editorTool.active
+        }
     }
     // Takes no focus, so the caret stays in the block that changes.
     SK.Popup {
