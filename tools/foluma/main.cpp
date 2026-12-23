@@ -7,6 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <cstdio>
+#include <foluma/flow.hpp>
 #include <foluma/plan.hpp>
 
 int foluma::cli::writeJson(const QJsonObject &object)
@@ -64,7 +65,9 @@ int main(int argc, char **argv)
     }
     if (args == QStringList{"capabilities"}) {
         QJsonArray plugins;
-        for (const auto &plugin : foluma::builtInPlugins().plugins()) {
+        auto registry = foluma::builtInPlugins();
+        registry.add(std::make_shared<foluma::FlowPlugin>());
+        for (const auto &plugin : registry.plugins()) {
             QJsonArray blocks;
             for (const auto &block : plugin->viewBlocks()) {
                 blocks.append(QJsonObject{{"type", QString::fromStdString(block.type)},

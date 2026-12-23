@@ -318,7 +318,7 @@ bool ReviewController::validAnchor(const QVariantMap &anchor)
     const auto start = anchor.value("start").toInt(&validStart);
     const auto end = anchor.value("end").toInt(&validEnd);
     if (anchor.value("revision").toString() != QString::number(model_->revision()) ||
-        (!taskId.isEmpty() && model_->indexOfTask(taskId) < 0) ||
+        (!taskId.isEmpty() && model_->blocks()->sectionNumber(taskId) == 0) ||
         (anchor.contains("blockId") && model_->blocks()->indexOf(anchor.value("blockId").toString()) < 0) ||
         (!anchor.value("endBlockId").toString().isEmpty() &&
          model_->blocks()->indexOf(anchor.value("endBlockId").toString()) < 0) ||
@@ -330,6 +330,12 @@ bool ReviewController::validAnchor(const QVariantMap &anchor)
         return failConversation(tr("Select a shorter quote (up to 64 KiB)."));
     }
     return true;
+}
+QString ReviewController::planTask(const QVariantMap &anchor) const
+{
+    // The step of a flow is a section too, but the plan queue knows tasks only.
+    const auto id = anchor.value("taskId").toString();
+    return model_ && model_->indexOfTask(id) >= 0 ? id : QString{};
 }
 bool ReviewController::addNote(const QVariantMap &anchor)
 {
@@ -363,7 +369,7 @@ bool ReviewController::deliver(Message &message)
     if (!queue_ || !validComment(message.comment) || (!message.anchor.isEmpty() && !validAnchor(message.anchor))) {
         return false;
     }
-    const auto taskId = message.anchor.value("taskId").toString();
+    const auto taskId = planTask(message.anchor);
     if (bridge_) {
         return deliverAgent({&message});
     }
@@ -393,7 +399,7 @@ bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
         if (!validComment(message->comment) || (!message->anchor.isEmpty() && !validAnchor(message->anchor))) {
             return false;
         }
-        const auto task = message->anchor.value("taskId").toString();
+        const auto task = planTask(message->anchor);
         if (!task.isEmpty() && taskId.isEmpty()) {
             taskId = task;
             primary = message;

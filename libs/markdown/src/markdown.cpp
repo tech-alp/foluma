@@ -271,16 +271,19 @@ bool validUtf8(const std::string &s)
     }
     return true;
 }
-std::vector<MarkdownCode> fencedCode(std::string_view source)
+std::vector<CodeFence> fencedCode(const std::string &source)
 {
-    std::vector<MarkdownCode> result;
+    std::vector<CodeFence> result;
+    const Lines lines(source);
     const auto root = parseMarkdownAst(source);
     for (auto node = root ? cmark_node_first_child(root.get()) : nullptr; node; node = cmark_node_next(node)) {
         int length = 0, offset = 0;
         char character = 0;
         if (cmark_node_get_type(node) == CMARK_NODE_CODE_BLOCK &&
             cmark_node_get_fenced(node, &length, &offset, &character)) {
-            result.push_back({cmark_node_get_literal(node), cmark_node_get_fence_info(node)});
+            result.push_back({{cmark_node_get_literal(node), cmark_node_get_fence_info(node)},
+                              lines.offset(cmark_node_get_start_line(node)),
+                              lines.lineEnd(cmark_node_get_end_line(node))});
         }
     }
     return result;

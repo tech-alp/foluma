@@ -17,6 +17,7 @@ if(FOLUMA_ENABLE_QML_PREVIEW)
         CONTENT
             "--resource\n$<JOIN:$<TARGET_PROPERTY:foluma_desktop_ui,_qt_generated_qrc_files>,\n--resource\n>
 --resource\n$<JOIN:$<TARGET_PROPERTY:foluma_editor_quick,_qt_generated_qrc_files>,\n--resource\n>
+--resource\n$<JOIN:$<TARGET_PROPERTY:foluma_flow_quick,_qt_generated_qrc_files>,\n--resource\n>
 --resource\n$<JOIN:$<TARGET_PROPERTY:foluma_kanban_quick,_qt_generated_qrc_files>,\n--resource\n>
 --resource\n$<JOIN:$<TARGET_PROPERTY:foluma_plan_quick,_qt_generated_qrc_files>,\n--resource\n>\n$<TARGET_FILE:foluma_desktop>\n"
         CONDITION "$<CONFIG:Debug>")

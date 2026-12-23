@@ -15,14 +15,24 @@
 #include <QSaveFile>
 #include <QUuid>
 #include <algorithm>
+#include <foluma/flow.hpp>
 #include <markdown_renderer.hpp>
 
 namespace foluma::desktop
 {
+namespace
+{
+std::shared_ptr<const Codec> documentCodec()
+{
+    auto plugins = builtInPlugins();
+    plugins.add(std::make_shared<FlowPlugin>());
+    return std::make_shared<MarkdownCodec>(std::move(plugins));
+}
+} // namespace
 ViewerController::ViewerController(QObject *parent) : QObject(parent)
 {
     plans_.push_back(makePlan(std::make_unique<quick::PlanListModel>(
-        std::make_shared<Session>(planCodec(), "# Foluma\n\nBir plan dosyası açın.\n"))));
+        std::make_shared<Session>(documentCodec(), "# Foluma\n\nBir plan dosyası açın.\n"))));
 }
 std::unique_ptr<ViewerController::OpenPlan> ViewerController::makePlan(std::unique_ptr<quick::PlanListModel> model)
 {
@@ -365,7 +375,7 @@ bool ViewerController::openPath(const QString &path)
         const auto absolute = QFileInfo(path).absoluteFilePath();
         auto loaded = LocalStore::load(absolute);
         auto plan = makePlan(std::make_unique<quick::PlanListModel>(
-            std::make_shared<Session>(planCodec(), loaded.source.toStdString())));
+            std::make_shared<Session>(documentCodec(), loaded.source.toStdString())));
         plan->path = absolute;
         plan->token = std::move(loaded.token);
         if (plans_.size() == 1 && current().path.isEmpty() && !pendingChanges() && !hasConversation()) {
@@ -404,8 +414,8 @@ bool ViewerController::reload(bool discard)
     }
     try {
         auto loaded = LocalStore::load(current().path);
-        auto next =
-            std::make_unique<quick::PlanListModel>(std::make_shared<Session>(planCodec(), loaded.source.toStdString()));
+        auto next = std::make_unique<quick::PlanListModel>(
+            std::make_shared<Session>(documentCodec(), loaded.source.toStdString()));
         auto oldModel = std::move(current().model);
         auto oldReviews = std::move(current().additionalReviews);
         current().additionalReviews.clear();

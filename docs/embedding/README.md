@@ -79,7 +79,7 @@ Session ve modeller tek iş parçacığı içindir. `subscribe()` gözlemcilerin
 
 ## Belge görünümü ve görünüm eklentileri
 
-`PlanDocumentView`, belgeyi bloklar halinde gösterir. Gömülü görünümleri host listeler; her görünüm `PlanViewBlock` türünden bir nesnedir (`type`, `title`, `view`).
+`PlanDocumentView`, belgeyi bloklar halinde gösterir. Gömülü görünümleri host listeler; her görünüm `ViewBlock` türünden bir nesnedir (`documentType`, `type`, `title`, `view`). Plan görünümleri `PlanViewBlock` kullanır.
 
 ```qml
 import Foluma.Plan
@@ -95,7 +95,7 @@ PlanDocumentView {
 }
 ```
 
-`type`, plan biçiminin tanıdığı bir tür olmalıdır (`PlanPlugin::viewBlocks`). Listelenmeyen görünümün bloğu metin olarak kalır; belge yine açılır ve düzenlenir.
+`type`, belge biçiminin tanıdığı bir tür olmalıdır (`Plugin::viewBlocks`). Listelenmeyen görünümün bloğu metin olarak kalır; belge yine açılır ve düzenlenir.
 
 ## Sunum ve tema sınırı
 

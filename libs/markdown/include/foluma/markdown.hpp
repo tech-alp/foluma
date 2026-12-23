@@ -89,6 +89,11 @@ private:
     Registry registry_;
 };
 bool validUtf8(const std::string &);
-// The top-level fenced code blocks of a text; `language` is the whole info string.
-std::vector<MarkdownCode> fencedCode(std::string_view);
+// A top-level fenced code block at [begin, end) of its text; `code.language` is the whole info string.
+struct CodeFence
+{
+    MarkdownCode code;
+    std::size_t begin = 0, end = 0;
+};
+std::vector<CodeFence> fencedCode(const std::string &);
 } // namespace foluma

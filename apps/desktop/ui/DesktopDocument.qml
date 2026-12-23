@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import Foluma.Text as Rich
 import Foluma.Editor as Editor
+import Foluma.Flow as Flow
 import Foluma.Kanban as Kanban
 import Foluma.Plan as Plan
 import Qavsi.Material3.Theme
@@ -128,17 +129,17 @@ Item {
             symbol: "code",
             markdown: "```text\n" + qsTr("Code") + "\n```"
         });
-        const plan = controller.model.planBlockId;
-        if (plan && !(blocks.block(insertTarget).taskId || "")) {
+        const session = page.session;
+        if (session.blockId && !(blocks.block(insertTarget).taskId || "")) {
             for (const view of page.views) {
-                if (!controller.model.source.includes("{{" + view.type + " "))
+                if (view.documentType === session.documentType && !controller.model.source.includes("{{" + view.type + " "))
                     entries.push({
                         label: view.title,
                         symbol: view.type === "kanban" ? "view_kanban" : "account_tree",
-                        markdown: '{{' + view.type + ' source="' + plan + '"}}\n{{/' + view.type + '}}'
+                        markdown: '{{' + view.type + ' source="' + session.blockId + '"}}\n{{/' + view.type + '}}'
                     });
             }
-        } else if (!controller.model.editable && !controller.model.diagnostic) {
+        } else if (session.documentType === "markdown" && !controller.model.diagnostic) {
             entries.push({
                 label: qsTr("New plan"),
                 symbol: "account_tree",
@@ -153,7 +154,9 @@ Item {
         else
             insertBlock(entry.plan ? controller.newPlanMarkdown() : entry.markdown);
     }
-    // Block types that text can turn into. Plan sections use level 2, so plan headings start one level lower.
+    // Task and step sections use level 2, so other headings start one level lower in their documents.
+    readonly property bool hasSections: !!page.session.blockId
+    // Block types that text can turn into.
     readonly property var textTypes: [
         {
             label: qsTr("Body text"),
@@ -168,12 +171,12 @@ Item {
         {
             label: qsTr("Heading"),
             symbol: "format_h2",
-            prefix: isPlan ? "### " : "## "
+            prefix: hasSections ? "### " : "## "
         },
         {
             label: qsTr("Subheading"),
             symbol: "format_h3",
-            prefix: isPlan ? "#### " : "### "
+            prefix: hasSections ? "#### " : "### "
         },
         {
             label: qsTr("To-do list"),
@@ -719,6 +722,24 @@ Item {
                     // The error text sits on it, so it stays a surface.
                     statusWarningContainer: doc.theme.surfaceContainerHighest
                     connector: doc.theme.outline
+                }
+            },
+            Flow.FlowBlock {
+                host: page
+                reducedMotion: doc.reducedMotion
+                onLinkRequested: target => doc.controller.requestLink(target)
+                colors: Flow.FlowPalette {
+                    canvas: doc.theme.surfaceContainerLow
+                    card: doc.theme.surfaceContainerHighest
+                    outline: doc.theme.outlineVariant
+                    text: doc.theme.surfaceForeground
+                    mutedText: doc.theme.surfaceVariantForeground
+                    connector: doc.theme.outline
+                    active: doc.theme.primary
+                    activeText: doc.theme.primaryForeground
+                    activeCard: doc.theme.primaryContainer
+                    activeCardText: doc.theme.primaryContainerForeground
+                    hover: doc.theme.surfaceContainerHigh
                 }
             }
         ]

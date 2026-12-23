@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstdlib>
 #include <flow_schema.hpp>
 #include <foluma/flow.hpp>
 #include <map>
@@ -9,14 +11,13 @@ namespace foluma
 {
 namespace
 {
-void readSamples(FlowStep &step)
+// Splits the section into the step's text and its samples.
+void readSection(FlowStep &step, const std::string &section)
 {
-    for (auto &code : fencedCode(step.description)) {
+    std::size_t from = 0;
+    for (auto &[code, begin, end] : fencedCode(section)) {
         const auto split = code.language.find_last_of(" \t");
-        if (split == std::string::npos) {
-            continue;
-        }
-        const auto mark = code.language.substr(split + 1);
+        const auto mark = split == std::string::npos ? std::string{} : code.language.substr(split + 1);
         if (mark != "in" && mark != "out") {
             continue;
         }
@@ -26,7 +27,12 @@ void readSamples(FlowStep &step)
         }
         code.language.erase(code.language.find_last_not_of(" \t", split) + 1);
         sample = std::move(code);
+        step.text += section.substr(from, begin - from);
+        from = end;
     }
+    step.text += section.substr(from);
+    step.text.erase(0, step.text.find_first_not_of("\r\n"));
+    step.text.erase(step.text.find_last_not_of(" \t\r\n") + 1);
 }
 } // namespace
 State FlowPlugin::decode(const Input &input) const
@@ -72,15 +78,43 @@ State FlowPlugin::decode(const Input &input) const
         auto step = std::move(it->second);
         steps.erase(it);
         step.title = section.title;
-        step.description = section.description;
         step.position = section.position;
-        readSamples(step);
+        readSection(step, section.description);
         model->steps.push_back(std::move(step));
     }
     if (!steps.empty()) {
         throw std::runtime_error("Missing step section: " + steps.begin()->first);
     }
     return {input.source, json["documentId"], json["blockId"], type(), model, {}};
+}
+std::vector<SectionPosition> layoutFlow(const FlowModel &model)
+{
+    constexpr int columns = 3, stepX = flowStepWidth + 56, stepY = flowStepHeight + 90;
+    std::vector<SectionPosition> result(model.steps.size()), taken;
+    for (std::size_t i = 0; i < model.steps.size(); ++i) {
+        if (model.steps[i].position) {
+            taken.push_back(result[i] = *model.steps[i].position);
+        }
+    }
+    int slot = 0;
+    for (std::size_t i = 0; i < model.steps.size(); ++i) {
+        if (model.steps[i].position) {
+            continue;
+        }
+        const auto free = [&] {
+            const int row = slot / columns, column = slot % columns;
+            result[i] = {24 + (row % 2 ? columns - 1 - column : column) * stepX, 36 + row * stepY};
+            return std::ranges::none_of(taken, [&](const SectionPosition &other) {
+                return std::abs(other.x - result[i].x) < flowStepWidth + 24 &&
+                       std::abs(other.y - result[i].y) < flowStepHeight + 24;
+            });
+        };
+        while (!free()) {
+            ++slot;
+        }
+        ++slot;
+    }
+    return result;
 }
 Rewrite FlowPlugin::rewrite(const State &, const std::vector<Edit> &) const
 {

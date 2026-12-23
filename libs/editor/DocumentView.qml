@@ -234,8 +234,7 @@ ListView {
 
     // Views a plugin puts in the document, as block type -> Component.
     property var embeddedViews: ({})
-    // Task blocks belong to a plugin: it numbers them and moves a whole task section.
-    property var taskNumber: taskId => 0
+    // Task blocks belong to a plugin, which moves a whole task section.
     // nearId is the task at the drop point, empty when there is none; down is the drag direction.
     property var moveTask: (taskId, nearId, down) => false
 

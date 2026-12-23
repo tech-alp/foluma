@@ -8,7 +8,7 @@ Foluma opens ordinary Markdown. A Foluma plan adds task metadata and optional vi
 1. Locate the `foluma` executable. Use a known absolute path if it is not on PATH.
    If you cannot find the CLI, stop and say you cannot verify the plan.
 2. Run `foluma capabilities --json`. Use only the view types listed in
-   `plugins[].blocks[]` and follow their examples.
+   `plugins[].blocks[]` of the `foluma.plan` plugin and follow their examples.
 3. Write or update the plan. Read [Plan format](references/plan-format.md) for the
    schema and see the [worked website relaunch example](references/website-relaunch-example.md)
    for a complete plan. When editing, preserve existing document, block and task IDs

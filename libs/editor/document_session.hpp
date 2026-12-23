@@ -21,6 +21,9 @@ class DocumentSession final : public QObject
     Q_PROPERTY(qulonglong revision READ revision NOTIFY changed)
     Q_PROPERTY(QString source READ source NOTIFY changed)
     Q_PROPERTY(QString diagnostic READ diagnostic NOTIFY changed)
+    // "markdown", or the type of the Foluma block; its id is empty when no plugin owns that type.
+    Q_PROPERTY(QString documentType READ documentType NOTIFY changed)
+    Q_PROPERTY(QString blockId READ blockId NOTIFY changed)
     Q_PROPERTY(foluma::quick::DocumentBlocks *blocks READ blocks CONSTANT)
 public:
     explicit DocumentSession(std::shared_ptr<Session>, QObject *parent = nullptr);
@@ -32,6 +35,8 @@ public:
     qulonglong revision() const { return session_->revision(); }
     QString source() const { return QString::fromUtf8(session_->state().source); }
     QString diagnostic() const { return QString::fromStdString(session_->diagnostic()); }
+    QString documentType() const { return QString::fromStdString(session_->state().type); }
+    QString blockId() const { return QString::fromStdString(session_->state().blockId); }
     DocumentBlocks *blocks() { return &blocks_; }
     // A direct command must retain the Session if a signal deletes this object.
     std::shared_ptr<Session> session() const { return session_; }

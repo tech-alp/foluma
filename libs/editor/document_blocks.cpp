@@ -84,6 +84,19 @@ QHash<int, QByteArray> DocumentBlocks::roleNames() const
             {Text, "markdown"},   {Content, "content"},       {TaskId, "taskId"},
             {Checked, "checked"}, {ImageWidth, "imageWidth"}, {ImageAlign, "imageAlign"}};
 }
+int DocumentBlocks::sectionNumber(const QString &taskId) const
+{
+    int number = 0;
+    for (const auto &row : rows_) {
+        if (row.block.type == "task") {
+            ++number;
+            if (row.block.taskId == taskId.toStdString()) {
+                return number;
+            }
+        }
+    }
+    return 0;
+}
 bool DocumentBlocks::editable() const
 {
     return owner_.session()->editable();

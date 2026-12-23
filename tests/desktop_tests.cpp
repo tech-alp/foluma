@@ -1236,6 +1236,112 @@ private slots:
         QCOMPARE(model->source().toUtf8(), source);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void flowMapShowsAndPlaysTheSteps()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        const auto source = sample.readAll();
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1080, 1000}));
+        QTRY_VERIFY(ui.shown("flowStep_save"));
+        const auto title = [&] { return ui.item("flowTitle")->property("text").toString(); };
+        const auto side = [&](const char *name) { return ui.item(name)->property("title").toString(); };
+        const auto code = [&](const char *name) {
+            const auto samples = ui.item(name)->property("samples").toList();
+            return samples.isEmpty() ? QString{} : samples[0].toMap().value("code").toString();
+        };
+        QCOMPARE(title(), "Notu yaz");
+        QCOMPARE(side("flowTakes"), "Takes");
+        QVERIFY(code("flowTakes").contains("açık işler panoda"));
+
+        // The data starts at the first step also when nothing was picked before.
+        QVERIFY(ui.click("flowPlay"));
+        if (!ui.item("documentFlow")->property("reducedMotion").toBool()) {
+            QTRY_VERIFY(ui.shown("flowData"));
+            const auto box = [&](const char *name) {
+                auto *item = ui.item(name);
+                return item->mapRectToScene(item->boundingRect());
+            };
+            QVERIFY(box("flowData").center().x() > box("flowStep_write").center().x());
+            QVERIFY(box("flowData").center().x() < box("flowStep_send").center().x());
+        }
+        QVERIFY(ui.click("flowPlay"));
+
+        // A step takes what the step before it gives.
+        QVERIFY(ui.click("flowStep_draft"));
+        QCOMPARE(title(), "Öneri hazırla");
+        QCOMPARE(ui.item("flowCount")->property("text").toString(), "Step 3 of 6, sample data");
+        QCOMPARE(side("flowTakes"), "Takes, from Notu ajana ver");
+        QCOMPARE(side("flowGives"), "Gives, to Öneriyi göster");
+        QVERIFY(code("flowTakes").startsWith("```json\n"));
+        QVERIFY(code("flowGives").contains("\"edits\""));
+        QVERIFY(ui.item("flowStep_write")->property("passed").toBool());
+        QVERIFY(!ui.item("flowStep_show")->property("passed").toBool());
+
+        // Playback follows the first arrow, not the one back, and stops at the last step.
+        QVERIFY(ui.click("flowNext"));
+        QVERIFY(ui.click("flowNext"));
+        QCOMPARE(title(), "Karar ver");
+        QVERIFY(ui.click("flowPlay"));
+        auto *view = ui.item("documentFlow");
+        QVERIFY(view->property("playing").toBool());
+        if (!view->property("reducedMotion").toBool()) {
+            QTRY_VERIFY(ui.shown("flowData"));
+        }
+        QTRY_COMPARE(title(), "Belgeye yaz");
+        QVERIFY(!view->property("playing").toBool());
+        QVERIFY(!ui.item("flowNext")->isEnabled());
+
+        // Playback starts again from the first step, and an edit elsewhere keeps the step shown.
+        QVERIFY(ui.click("flowPlay"));
+        QCOMPARE(title(), "Notu yaz");
+        QVERIFY(ui.click("flowPlay"));
+        QVERIFY(!view->property("playing").toBool());
+        QVERIFY(ui.click("flowStep_send"));
+        auto *model = ui.host.model();
+        QVERIFY(model->blocks()->setContent(model->blocks()->idAt(1), "New text", model->revision()));
+        QCOMPARE(title(), "Notu ajana ver");
+        QVERIFY(model->undo());
+        QCOMPARE(model->source().toUtf8(), source);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void flowStepSectionsHaveNumbersAndTakeNotes()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        auto source = sample.readAll();
+        // Without the map the sections are near the top.
+        source.replace("{{flow source=\"main\"}}\n{{/flow}}\n\n", "");
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1080, 1000}));
+        QTRY_VERIFY(ui.item("taskNumber_send"));
+        QCOMPARE(ui.item("taskNumber_send")->property("text").toString(), "02");
+        // The insert menu offers the map again, and never a plan.
+        const auto entries = ui.item("desktopDocument")->property("blockEntries").toList();
+        QVERIFY(std::ranges::any_of(entries, [](const QVariant &entry) {
+            return entry.toMap().value("markdown").toString() == "{{flow source=\"main\"}}\n{{/flow}}";
+        }));
+        QVERIFY(std::ranges::none_of(entries, [](const QVariant &entry) {
+            const auto map = entry.toMap();
+            return map.contains("plan") || map.value("markdown").toString().contains("kanban");
+        }));
+
+        auto *model = ui.host.model();
+        const QString quote = "Belgede bir yer";
+        QString block;
+        for (int row = 0; row < model->blocks()->rowCount(); ++row) {
+            const auto id = model->blocks()->idAt(row);
+            if (model->blocks()->block(id).value("content").toString().startsWith(quote)) {
+                block = id;
+            }
+        }
+        QVariantMap anchor{{"blockId", block}, {"taskId", "write"},   {"revision", QString::number(model->revision())},
+                           {"start", 0},       {"end", quote.size()}, {"quote", quote}};
+        QVERIFY(ui.host.review()->queueNote(anchor, "Say where"));
+        anchor["taskId"] = "missing";
+        QVERIFY(!ui.host.review()->queueNote(anchor, "Say where"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void documentMenuSitsBesideTheConversationToggle()
     {
         DesktopUi ui;

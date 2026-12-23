@@ -41,6 +41,8 @@ qt_add_qml_module(
     TARGET
     foluma_editor_quick
     TARGET
+    foluma_flow_quick
+    TARGET
     foluma_kanban_quick
     TARGET
     foluma_plan_quick
@@ -60,6 +62,8 @@ target_link_libraries(
         foluma_plan_quick
         foluma_kanban_quick
         foluma_kanban_quickplugin
+        foluma_flow_quick
+        foluma_flow_quickplugin
         foluma_local_store
         Qt6::QuickControls2
     PRIVATE foluma_agent_bridge)

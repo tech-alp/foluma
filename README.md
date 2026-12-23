@@ -36,7 +36,7 @@ QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’i
 - `libs/local-store`: Qt tabanlı yerel dosya açma ve kaydetme.
 - `libs/editor`: Plandan bağımsız belge oturumu ve blok düzenleyici (`Foluma.Editor`).
 - `plugins/plan`: Plan biçimi, modeli ve belge görünümü; görev verisinin tek sahibi.
-- `plugins/flow`: Akış haritası biçimi ve modeli. Bugün yalnız `foluma check` kullanır; uygulama akışı düz Markdown olarak açar.
+- `plugins/flow`: Akış haritası biçimi, modeli ve belge içi görünümü (`Foluma.Flow`). Plan eklentisini bilmez.
 - `plugins/kanban`: Plan modelini kullanan Kanban görünümü (`Foluma.Kanban`).
 - `plugins/plan-tabs`: Gömen uygulamalar için sekmeli `PlanView` (`Foluma.PlanTabs`).
 - `libs/core`, `libs/markdown`: Qt’siz belge işlemleri.

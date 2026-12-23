@@ -10,7 +10,8 @@ struct FlowLink
 };
 struct FlowStep
 {
-    std::string id, title, description, by, gives;
+    // `text` is the section without its samples.
+    std::string id, title, text, by, gives;
     std::vector<FlowLink> next;
     // Sample data from the code blocks marked `in` and `out`; `language` is without the mark.
     std::optional<MarkdownCode> in, out;
@@ -23,6 +24,10 @@ struct FlowModel final : Model
     std::string title;
     std::vector<FlowStep> steps;
 };
+constexpr int flowStepWidth = 196, flowStepHeight = 84;
+// Where every step goes on the map. Steps without a position fill free places in rows of three that
+// turn at each end, so the first link of a step usually leads to its neighbour.
+std::vector<SectionPosition> layoutFlow(const FlowModel &);
 class FlowPlugin final : public Plugin
 {
 public:

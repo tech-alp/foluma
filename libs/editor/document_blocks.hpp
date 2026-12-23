@@ -40,6 +40,8 @@ public:
     Q_INVOKABLE int indexOf(const QString &id) const;
     Q_INVOKABLE QString idAt(int row) const;
     Q_INVOKABLE QVariantMap block(const QString &id) const;
+    // Place of a marked section among the sections of the document, from 1; 0 when there is none.
+    Q_INVOKABLE int sectionNumber(const QString &taskId) const;
     // Content is the text shown in the editor: a heading without its # prefix, a checklist item without its marker.
     Q_INVOKABLE bool setContent(const QString &id, const QString &content, qulonglong expected);
     // The same for several blocks, block id to content, as one undo step.

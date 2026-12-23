@@ -17,6 +17,7 @@ qt_add_qml_module(
     block_sweep.cpp
     QML_FILES
     DocumentView.qml
+    ViewBlock.qml
     DocumentBlock.qml
     DocumentTable.qml)
 target_include_directories(foluma_editor_quick PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

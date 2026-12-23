@@ -834,7 +834,7 @@ BlockSweep {
                 visible: block.blockType === "task"
                 y: edit.y + (edit.positionToRectangle(0).height - height) / 2
                 objectName: "taskNumber_" + block.taskId
-                text: block.blockType === "task" ? String((view.revision, view.taskNumber(block.taskId))).padStart(2, "0") : ""
+                text: block.blockType === "task" ? String((view.revision, view.blocks.sectionNumber(block.taskId))).padStart(2, "0") : ""
                 font: view.markerFont
                 color: view.activeBlockId === block.blockId ? view.accent : view.muted
             }

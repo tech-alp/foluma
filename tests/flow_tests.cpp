@@ -105,3 +105,30 @@ TEST_CASE("plan task markers do not take a position")
 {
     CHECK_THROWS(planCodec()->parse(replaced(fixture(), "foluma-task:a", "foluma-task:a x=1 y=2")));
 }
+TEST_CASE("the step text leaves its samples out and keeps other code")
+{
+    const auto steps = flow(flowCodec()->parse(noteFlow())).steps;
+    CHECK(steps[0].text == "Belgede bir yer seçip ne değişsin istediğini yazarsın.");
+    const auto source = replaced(noteFlow(), "```text in\n", "```cpp\nint a;\n```\n\n```text in\n");
+    const auto step = flow(flowCodec()->parse(source)).steps[0];
+    CHECK(step.text.ends_with("```cpp\nint a;\n```"));
+    CHECK(step.in);
+}
+TEST_CASE("steps without a position fill free places on the map")
+{
+    FlowModel model;
+    model.steps.resize(5);
+    model.steps[2].position = SectionPosition{280, 40};
+    const auto places = layoutFlow(model);
+    CHECK((places[2].x == 280 && places[2].y == 40));
+    for (std::size_t a = 0; a < places.size(); ++a) {
+        for (std::size_t b = a + 1; b < places.size(); ++b) {
+            INFO(a << " and " << b);
+            CHECK((std::abs(places[a].x - places[b].x) >= flowStepWidth ||
+                   std::abs(places[a].y - places[b].y) >= flowStepHeight));
+        }
+    }
+    // The rows turn: the fourth place is under the third.
+    model.steps[2].position.reset();
+    CHECK((layoutFlow(model)[3].x == layoutFlow(model)[2].x && layoutFlow(model)[3].y > layoutFlow(model)[2].y));
+}

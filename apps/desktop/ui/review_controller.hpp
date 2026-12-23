@@ -107,6 +107,7 @@ private:
     bool receiveAgentReply(const QJsonObject &, QString &);
     void invalidateAgentRequests();
     bool validAnchor(const QVariantMap &anchor);
+    QString planTask(const QVariantMap &anchor) const;
     bool validComment(const QString &comment);
     bool deliver(Message &message);
     bool deliverAgent(const std::vector<Message *> &messages);
