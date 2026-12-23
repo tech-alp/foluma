@@ -131,6 +131,7 @@ if(TARGET foluma_desktop)
         foluma_desktop_qml_tests
         desktop-qml/main.cpp
         desktop-qml/tst_EditorToolbar.qml
+        desktop-qml/tst_ConversationSuggestion.qml
         desktop-qml/tst_DesktopTool.qml
         desktop-qml/tst_CommandPalette.qml
         desktop-qml/tst_LeaveDialog.qml)

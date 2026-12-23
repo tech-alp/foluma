@@ -1,11 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Qt.labs.StyleKit as SK
-import "changedlines.js" as ChangedLines
+import "changedwords.js" as ChangedWords
 
-// An edit the agent suggests. Only an open one shows its lines; a closed one is a single row.
-Rectangle {
+// An edit the agent suggests. Only an open one shows its words; a closed one is a single row.
+ColumnLayout {
     id: card
     required property ViewerController controller
     required property DesktopTheme theme
@@ -18,112 +17,109 @@ Rectangle {
     // An agent answer lists the edits of several blocks; a single edit carries its own texts.
     readonly property bool batch: !!proposal.changes
     readonly property var edits: open ? (proposal.changes ?? [proposal]) : []
-    implicitHeight: content.implicitHeight + 24
-    radius: theme.radiusMedium
-    color: theme.surfaceContainerHigh
+    signal reveal
+    spacing: 0
 
-    component Lines: RowLayout {
-        id: lines
-        property alias text: words.text
-        required property string sign
-        required property string meaning
-        required property color ink
-        visible: !!text
-        spacing: 8
-        Text {
-            Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: 10
-            text: lines.sign
-            font: card.theme.chatFont
-            color: lines.ink
-            Accessible.ignored: true
-        }
-        Text {
-            id: words
-            Layout.fillWidth: true
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            font: card.theme.chatFont
-            color: lines.ink
-            Accessible.name: lines.meaning.arg(text)
-        }
+    function withoutBlankEdges(text: string): string {
+        return text.replace(/^(\s*\n)+|\s+$/g, "");
+    }
+    function colored(kind: string, text: string): string {
+        const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
+        if (kind === "same")
+            return safe;
+        const [ink, fill] = kind === "added" ? [theme.primaryContainerForeground, theme.primaryContainer] : [theme.errorContainerForeground, theme.errorContainer];
+        const words = `<span style="background-color:${fill};color:${ink}">${safe}</span>`;
+        return kind === "removed" ? `<s>${words}</s>` : words;
     }
 
-    ColumnLayout {
-        id: content
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: 12
-        spacing: card.theme.spacingSmall
-        RowLayout {
+    Text {
+        objectName: "suggestionExample"
+        // Without an agent the app answers with a fixed example; say so.
+        visible: card.open && !card.controller.review.agentEndpoint
+        Layout.bottomMargin: 4
+        text: qsTr("Example edit, no agent connected")
+        font: card.theme.smallFont
+        color: card.theme.surfaceVariantForeground
+    }
+    RowLayout {
+        visible: !card.open
+        spacing: 8
+        DesktopGlyph {
+            symbol: ({
+                    accepted: "check",
+                    rejected: "x"
+                })[card.message.status] ?? "info"
+            size: 16
+            color: card.theme.surfaceVariantForeground
+        }
+        Text {
+            objectName: "suggestionState_" + card.message.row
             Layout.fillWidth: true
-            spacing: card.theme.spacingSmall
-            DesktopGlyph {
-                visible: !card.open
-                symbol: ({
-                        accepted: "check-circle-fill",
-                        rejected: "x-circle"
-                    })[card.message.status] ?? "info"
-                size: 18
-                color: card.message.status === "accepted" ? card.theme.primary : card.theme.surfaceVariantForeground
+            text: ({
+                    pending: qsTr("Suggested edit"),
+                    accepted: qsTr("Edit accepted"),
+                    rejected: qsTr("Edit rejected")
+                })[card.message.status] ?? qsTr("Edit out of date, the plan changed")
+            wrapMode: Text.Wrap
+            font: card.theme.uiFont
+            color: card.theme.surfaceVariantForeground
+        }
+    }
+    Repeater {
+        model: card.edits
+        delegate: ColumnLayout {
+            id: edit
+            required property var modelData
+            required property int index
+            readonly property string before: card.withoutBlankEdges(modelData.before ?? "")
+            readonly property string after: card.withoutBlankEdges(modelData.after ?? "")
+            Layout.fillWidth: true
+            Layout.topMargin: index ? 12 : 0
+            spacing: 4
+            DesktopTool {
+                Layout.leftMargin: -8
+                Layout.maximumWidth: card.width + 8
+                theme: card.theme
+                size: 26
+                radius: 6
+                trailing: "arrow-up-left"
+                ink: card.theme.surfaceForeground
+                text: card.controller.model.task(edit.modelData.taskId ?? "").title ?? qsTr("Suggested edit")
+                hint: qsTr("Show in the document")
+                Accessible.name: qsTr("Show %1 in the document").arg(text)
+                onClicked: card.reveal()
             }
             Text {
-                objectName: "suggestionState_" + card.message.row
+                objectName: "changedWords_" + edit.index
+                readonly property var parts: ChangedWords.between(edit.before, edit.after)
+                readonly property string added: parts.filter(part => part.kind === "added").map(part => part.text).join(" ")
+                readonly property string removed: parts.filter(part => part.kind === "removed").map(part => part.text).join(" ")
                 Layout.fillWidth: true
-                text: ({
-                        // Without an agent the app answers with a fixed example; say so.
-                        pending: card.controller.review.agentEndpoint ? qsTr("Suggested edit") : qsTr("Example edit, no agent connected"),
-                        accepted: qsTr("Edit accepted"),
-                        rejected: qsTr("Edit rejected")
-                    })[card.message.status] ?? qsTr("Edit out of date, the plan changed")
+                text: "<p style=\"margin:0; line-height:130%\">" + parts.map(part => card.colored(part.kind, part.text)).join("") + "</p>"
+                textFormat: Text.RichText
                 wrapMode: Text.Wrap
-                font: card.open ? card.theme.chatStrongFont : card.theme.chatFont
-                color: card.theme.surfaceForeground
+                font: card.theme.chatFont
+                color: card.theme.bodyForeground
+                Accessible.name: [removed ? qsTr("Removed: %1").arg(removed) : "", added ? qsTr("Added: %1").arg(added) : ""].filter(part => part).join(". ")
             }
         }
-        Repeater {
-            model: card.edits
-            delegate: ColumnLayout {
-                id: edit
-                required property var modelData
-                required property int index
-                readonly property var changed: ChangedLines.between(modelData.before ?? "", modelData.after ?? "")
-                Layout.fillWidth: true
-                spacing: card.theme.spacingUnit
-                Lines {
-                    objectName: "removedLines_" + edit.index
-                    Layout.fillWidth: true
-                    sign: "−"
-                    meaning: qsTr("Removed: %1")
-                    ink: card.theme.error
-                    text: edit.changed.removed
-                }
-                Lines {
-                    objectName: "addedLines_" + edit.index
-                    Layout.fillWidth: true
-                    sign: "+"
-                    meaning: qsTr("Added: %1")
-                    ink: card.theme.primary
-                    text: edit.changed.added
-                }
-            }
+    }
+    RowLayout {
+        visible: card.open
+        Layout.topMargin: 14
+        spacing: 6
+        DesktopButton {
+            theme: card.theme
+            objectName: card.batch ? "acceptProposal_" + card.message.row : "acceptProposal"
+            key: true
+            text: qsTr("Accept")
+            onClicked: card.controller.review.accept(card.message.id, card.message.anchor.taskId || "")
         }
-        RowLayout {
-            visible: card.open
-            spacing: card.theme.spacingUnit
-            SK.Button {
-                objectName: card.batch ? "acceptProposal_" + card.message.row : "acceptProposal"
-                SK.StyleVariation.variations: ["buttonExtraSmall", "filled"]
-                text: qsTr("Accept")
-                onClicked: card.controller.review.accept(card.message.id, card.message.anchor.taskId || "")
-            }
-            SK.Button {
-                objectName: card.batch ? "rejectProposal_" + card.message.row : "rejectProposal"
-                SK.StyleVariation.variations: ["buttonExtraSmall", "ghost"]
-                text: qsTr("Reject")
-                onClicked: card.controller.review.reject(card.message.id)
-            }
+        DesktopButton {
+            theme: card.theme
+            objectName: card.batch ? "rejectProposal_" + card.message.row : "rejectProposal"
+            text: qsTr("Reject")
+            onClicked: card.controller.review.reject(card.message.id)
         }
     }
 }

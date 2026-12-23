@@ -9,6 +9,9 @@ Item {
     width: 640
     height: 420
     SK.StyleKit.style: materialStyle
+    DesktopTheme {
+        id: desktopTheme
+    }
     Material3Style {
         id: materialStyle
     }
@@ -17,7 +20,7 @@ Item {
         EditorToolbar {
             x: 100
             y: 330
-            theme: materialStyle.tokens
+            theme: desktopTheme
             reducedMotion: true
             blockEntries: [
                 {
@@ -70,7 +73,7 @@ Item {
             const left = undo.mapToItem(toolbar, 0, 0).x;
             const right = done.mapToItem(toolbar, done.width, 0).x;
             fuzzyCompare(middle - left, right - middle, 1);
-            compare(toolbar.height, main.height + 16);
+            compare(toolbar.height, main.height + 8);
         }
         function test_tools_data() {
             return ["undo", "redo", "headings", "checklist", "lists", "done"].map(tag => ({

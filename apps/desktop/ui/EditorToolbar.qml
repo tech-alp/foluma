@@ -2,8 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Style
-import "icons.js" as Icons
 
 // Floats over the document. A pen while reading; undo, block types and + while editing.
 Item {
@@ -31,15 +29,17 @@ Item {
     signal menuAboutToOpen
 
     implicitWidth: bar.implicitWidth
-    implicitHeight: mainButton.implicitHeight + 16
+    implicitHeight: 40
     onEditingChanged: if (!editing)
         blockMenu.close()
 
-    SK.ToolBar {
+    RaisedCard {
         id: bar
         objectName: "editorToolbarSurface"
         anchors.fill: parent
-        SK.StyleVariation.variations: ["floatingToolBar"]
+        implicitWidth: tools.implicitWidth + 8
+        theme: root.theme
+        radius: 14
         opacity: root.editing ? 1 : 0
         visible: opacity > 0
         enabled: root.editing
@@ -49,11 +49,16 @@ Item {
                 duration: 150
             }
         }
-        contentItem: RowLayout {
-            spacing: 0
+        // Presses between the tools stay here instead of moving the caret below.
+        MouseArea {
+            anchors.fill: parent
+        }
+        RowLayout {
+            id: tools
+            anchors.centerIn: parent
+            spacing: 2
             Tool {
                 objectName: "toolbarUndo"
-                Layout.leftMargin: 8
                 symbol: "arrow-u-up-left"
                 hint: qsTr("Undo")
                 shortcut: "Ctrl+Z"
@@ -71,17 +76,17 @@ Item {
             MenuTool {
                 id: headingTool
                 objectName: "toolbarHeading"
-                letter: "H"
+                symbol: "text-h"
                 hint: qsTr("Text and headings")
                 shortcutText: root.headingKeys
                 onClicked: root.headingsRequested(headingTool)
             }
             // The main button lies over this gap; both sides have the same width.
             Item {
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                implicitWidth: mainButton.implicitWidth
-                implicitHeight: mainButton.implicitHeight
+                Layout.leftMargin: 4
+                Layout.rightMargin: 4
+                implicitWidth: 32
+                implicitHeight: 32
             }
             Tool {
                 objectName: "toolbarChecklist"
@@ -98,7 +103,6 @@ Item {
             }
             Tool {
                 objectName: "toolbarDone"
-                Layout.rightMargin: 8
                 symbol: "check"
                 hint: qsTr("Done")
                 shortcutText: qsTr("Esc")
@@ -106,18 +110,18 @@ Item {
             }
         }
     }
-    SK.Button {
+    DesktopButton {
         id: mainButton
         objectName: "toolbarMain"
         anchors.centerIn: parent
+        theme: root.theme
+        key: true
         focusPolicy: Qt.NoFocus
-        display: SK.Button.IconOnly
-        icon.name: Icons.source(!root.editing ? "pencil-simple" : root.menuOpen ? "x" : "plus-bold")
+        implicitHeight: root.editing ? 32 : 40
+        radius: root.editing ? 10 : 14
+        symbol: !root.editing ? "pencil-simple" : root.menuOpen ? "x" : "plus-bold"
+        iconSize: root.editing ? 16 : 18
         Accessible.name: !root.editing ? qsTr("Edit") : root.menuOpen ? qsTr("Close block menu") : qsTr("Add block")
-        SK.StyleVariation.variations: ["fab"]
-        contentItem: Material3ButtonContent {
-            control: mainButton
-        }
         onClicked: {
             if (!root.editing) {
                 root.editRequested();
@@ -133,28 +137,31 @@ Item {
         id: blockMenu
         objectName: "toolbarBlockMenu"
         x: (root.width - width) / 2
-        y: -height - 12
-        padding: 0
+        y: -height - 8
+        width: 200
+        height: entries.implicitHeight + 8
+        leftPadding: 4
+        rightPadding: 4
+        topPadding: 4
+        bottomPadding: 4
         focus: true
         // A press on the main button closes the menu through its own click.
         closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutsideParent
-        background: null
+        background: RaisedCard {
+            theme: root.theme
+        }
         contentItem: Column {
-            spacing: root.theme.fabMenuItemSpacing
+            id: entries
             Repeater {
                 model: root.blockEntries
-                delegate: SK.Button {
-                    id: entry
+                delegate: MenuRow {
                     required property var modelData
                     required property int index
                     objectName: "toolbarBlock_" + index
-                    anchors.horizontalCenter: parent?.horizontalCenter
+                    width: parent?.width ?? 0
+                    theme: root.theme
                     text: modelData.label
-                    icon.name: Icons.source(modelData.symbol)
-                    SK.StyleVariation.variations: ["fabMenuAction"]
-                    contentItem: Material3ButtonContent {
-                        control: entry
-                    }
+                    symbol: modelData.symbol
                     onClicked: {
                         const chosen = modelData;
                         blockMenu.close();
@@ -167,37 +174,29 @@ Item {
 
     // Tools never take focus, so the block editor keeps its caret and selection.
     component Tool: DesktopTool {
+        theme: root.theme
         focusPolicy: Qt.NoFocus
-        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
+        size: 32
+        radius: 10
         onPressed: blockMenu.close()
     }
     // A tool that opens a menu says so with an arrow.
     component MenuTool: Tool {
         id: menuTool
-        property string letter
-        SK.StyleVariation.variations: ["iconSmallWide", "iconStandard"]
+        implicitWidth: 46
         contentItem: Item {
             RowLayout {
                 anchors.centerIn: parent
-                spacing: 0
+                spacing: 3
                 DesktopGlyph {
-                    visible: !menuTool.letter
                     symbol: menuTool.symbol
-                    size: 24
-                    color: root.theme.surfaceVariantForeground
-                }
-                Text {
-                    visible: !!menuTool.letter
-                    text: menuTool.letter
-                    font.family: root.theme.chatStrongFont.family
-                    font.pixelSize: 18
-                    font.weight: Font.DemiBold
-                    color: root.theme.surfaceVariantForeground
+                    size: menuTool.iconSize
+                    color: menuTool.ink
                 }
                 DesktopGlyph {
-                    symbol: "caret-down"
-                    size: 16
-                    color: root.theme.surfaceVariantForeground
+                    symbol: "caret-down-bold"
+                    size: 10
+                    color: menuTool.ink
                 }
             }
         }

@@ -16,28 +16,27 @@ ColumnLayout {
     spacing: message.theme.spacingSmall
     Rectangle {
         id: bubble
-        readonly property int inset: message.fromAgent ? 0 : 14
+        readonly property int inset: message.fromAgent ? 0 : 13
         readonly property int limit: message.fromAgent ? message.width : message.width * 0.85
         visible: !!message.modelData.comment || quote.visible
         Layout.alignment: message.fromAgent ? Qt.AlignLeft : Qt.AlignRight
         Layout.preferredWidth: Math.min(limit, Math.ceil(Math.max(words.implicitWidth, quote.visible ? quote.implicitWidth : 0, place.visible ? place.implicitWidth : 0)) + inset * 2)
         Layout.preferredHeight: content.implicitHeight + (message.fromAgent ? 0 : 20)
-        radius: message.theme.radiusLarge
-        bottomRightRadius: 4
-        color: message.fromAgent ? "transparent" : message.theme.secondaryContainer
+        radius: 16
+        color: message.fromAgent ? message.theme.transparent : message.theme.surfaceContainerHigh
         ColumnLayout {
             id: content
             x: bubble.inset
             y: message.fromAgent ? 0 : 10
             width: bubble.width - bubble.inset * 2
-            spacing: 6
+            spacing: 2
             Text {
                 id: place
                 objectName: "messageState_" + message.row
                 visible: message.linked
                 text: message.linked ? qsTr("Selected block") : ""
                 font: message.theme.smallFont
-                color: words.color
+                color: message.theme.primary
             }
             ConversationQuote {
                 id: quote
@@ -45,7 +44,6 @@ ColumnLayout {
                 Layout.fillWidth: true
                 visible: !!text
                 theme: message.theme
-                ink: words.color
                 text: message.modelData.anchor.quote || ""
                 onClicked: message.reveal()
             }
@@ -58,7 +56,7 @@ ColumnLayout {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 font: message.theme.chatFont
-                color: message.fromAgent ? message.theme.surfaceForeground : message.theme.secondaryContainerForeground
+                color: message.theme.surfaceForeground
                 Accessible.name: (message.fromAgent ? qsTr("Agent: %1") : qsTr("You: %1")).arg(text)
             }
         }
@@ -79,5 +77,6 @@ ColumnLayout {
         controller: message.controller
         theme: message.theme
         message: message.modelData
+        onReveal: message.reveal()
     }
 }

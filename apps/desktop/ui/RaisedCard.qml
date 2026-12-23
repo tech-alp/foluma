@@ -7,13 +7,13 @@ Rectangle {
     required property DesktopTheme theme
     color: theme.popup
     border.color: theme.outlineVariant
-    radius: theme.radiusMedium
+    radius: 10
     RectangularShadow {
         z: -1
         anchors.fill: parent
         radius: card.radius
         blur: 24
         offset.y: 8
-        color: Qt.rgba(0, 0, 0, 0.3)
+        color: Qt.rgba(0, 0, 0, card.theme.dark ? 0.4 : 0.14)
     }
 }

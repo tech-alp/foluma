@@ -9,12 +9,16 @@ Item {
     width: 400
     height: 300
     SK.StyleKit.style: materialStyle
+    DesktopTheme {
+        id: desktopTheme
+    }
     Material3Style {
         id: materialStyle
     }
     Component {
         id: component
         DesktopTool {
+            theme: desktopTheme
             x: 150
             width: 48
             height: 48

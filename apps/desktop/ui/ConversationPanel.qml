@@ -3,8 +3,6 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Style
-import "icons.js" as Icons
 
 Rectangle {
     id: panel
@@ -36,12 +34,11 @@ Rectangle {
     readonly property bool connected: review.agentReady || review.agentBusy
     readonly property var quote: review.anchor
     readonly property bool stale: !!quote.quote && quote.revision !== String(controller.model.revision)
-    readonly property int margin: width > 500 ? theme.spacingLarge : theme.spacingMedium
+    readonly property int margin: 16
     property bool connectionCopied: false
     signal closeRequested
     signal revealQuote(var anchor)
-    color: panel.theme.surfaceContainerLow
-    radius: panel.theme.radiusMedium
+    color: panel.theme.transparent
 
     function addNote(anchor: var): void {
         if (review.addNote(anchor))
@@ -81,142 +78,132 @@ Rectangle {
 
     // Sit in the window's draggable title band.
     readonly property list<Item> titleControls: [sessionButton, closeConversation]
+    readonly property string connectionState: connectionCopied ? qsTr("Setup copied, paste it into your agent") : review.agentReady ? qsTr("Ready") : review.agentBusy ? qsTr("Waiting for agent") : qsTr("Not connected")
     SK.Menu {
         id: sessionMenu
+        background: RaisedCard {
+            theme: panel.theme
+        }
         width: 240
         Instantiator {
             model: panel.controller.agentSessions
-            delegate: SK.MenuItem {
+            delegate: DesktopMenuItem {
                 id: session
                 required property int index
                 required property string modelData
                 readonly property bool active: panel.controller.activeAgentSession === index
                 objectName: "agentSession_" + index
+                theme: panel.theme
                 text: modelData
-                icon.name: active ? Icons.source("check") : Icons.source("chat-circle")
-                icon.color: active ? panel.theme.primary : panel.theme.surfaceVariantForeground
+                symbol: active ? "check" : "chat-circle"
                 Accessible.checkable: true
                 Accessible.checked: active
-                contentItem: Material3MenuItemContent {
-                    control: session
-                }
                 onTriggered: panel.controller.selectAgentSession(index)
             }
             onObjectAdded: (index, item) => sessionMenu.insertItem(index, item as SK.MenuItem)
             onObjectRemoved: (index, item) => sessionMenu.removeItem(item as SK.MenuItem)
         }
         SK.MenuSeparator {}
-        SK.MenuItem {
-            id: copySetup
+        DesktopMenuItem {
             objectName: "copyAgentSetup"
             text: qsTr("Copy agent setup")
-            icon.name: Icons.source("copy")
-            icon.color: panel.theme.surfaceVariantForeground
-            contentItem: Material3MenuItemContent {
-                control: copySetup
-            }
+            theme: panel.theme
+            symbol: "copy"
             onTriggered: panel.copySetup()
         }
-        SK.MenuItem {
-            id: addSession
+        DesktopMenuItem {
             objectName: "addAgentSession"
             text: qsTr("New agent session")
-            icon.name: Icons.source("plus")
-            icon.color: panel.theme.surfaceVariantForeground
-            contentItem: Material3MenuItemContent {
-                control: addSession
-            }
+            theme: panel.theme
+            symbol: "plus"
             onTriggered: panel.controller.addAgentSession()
         }
     }
     ColumnLayout {
         anchors.fill: parent
-        anchors.leftMargin: panel.margin
-        anchors.rightMargin: panel.margin
-        anchors.bottomMargin: panel.margin
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 48
-            spacing: panel.theme.spacingSmall
+            Layout.preferredHeight: 44
+            Layout.leftMargin: 10
+            Layout.rightMargin: 8
+            spacing: 8
             SK.Button {
                 id: sessionButton
                 objectName: "agentSessions"
-                Layout.leftMargin: -8
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
+                Layout.preferredHeight: 30
                 enabled: !!panel.controller.path
                 text: panel.controller.agentSessions[panel.controller.activeAgentSession]
                 Accessible.name: qsTr("Agent session: %1").arg(text)
-                SK.StyleVariation.variations: ["buttonSmall", "ghost"]
-                leftPadding: 8
+                Accessible.description: panel.connectionState
+                leftPadding: 6
                 rightPadding: 8
+                topPadding: 0
+                bottomPadding: 0
+                background: Rectangle {
+                    radius: 8
+                    color: sessionButton.hovered || sessionButton.down ? panel.theme.hover : panel.theme.transparent
+                    border.width: sessionButton.visualFocus ? 2 : 0
+                    border.color: panel.theme.primary
+                }
                 contentItem: RowLayout {
-                    spacing: panel.theme.spacingSmall
-                    DesktopGlyph {
-                        symbol: "chat-circle"
-                        size: 20
-                        color: panel.theme.primary
+                    spacing: 8
+                    AgentMark {
+                        theme: panel.theme
                     }
                     Text {
                         text: sessionButton.text
-                        font: panel.theme.chatStrongFont
+                        textFormat: Text.PlainText
+                        font: panel.theme.uiStrongFont
                         color: panel.theme.surfaceForeground
+                    }
+                    Text {
+                        objectName: "agentConnectionStatus"
+                        Layout.fillWidth: true
+                        text: panel.connectionState
+                        font: panel.theme.uiFont
+                        color: panel.review.agentReady ? panel.theme.primary : panel.theme.surfaceVariantForeground
+                        elide: Text.ElideRight
+                        ToolTip.visible: sessionButton.hovered && !!panel.review.agentEndpoint
+                        ToolTip.text: panel.review.agentEndpoint
                     }
                     DesktopGlyph {
                         symbol: "caret-down"
-                        size: 18
+                        size: 12
                         color: panel.theme.surfaceVariantForeground
                     }
                 }
-                onClicked: sessionMenu.popup(sessionButton, 0, height + connection.height)
+                onClicked: sessionMenu.popup(sessionButton, 0, height + 4)
             }
             Item {
                 Layout.fillWidth: true
             }
-            SK.Button {
+            DesktopTool {
                 id: closeConversation
                 objectName: "closeConversation"
-                icon.name: Icons.source("x")
-                SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-                contentItem: Material3ButtonContent {
-                    control: closeConversation
-                }
-                display: SK.Button.IconOnly
-
-                Accessible.name: qsTr("Close conversation")
+                theme: panel.theme
+                symbol: "sidebar-right"
+                hint: qsTr("Hide conversation")
                 onClicked: panel.closeRequested()
-            }
-        }
-        Text {
-            id: connection
-            objectName: "agentConnectionStatus"
-            Layout.fillWidth: true
-            Layout.topMargin: -8
-            // Starts below the session name.
-            Layout.leftMargin: 28
-            text: panel.connectionCopied ? qsTr("Setup copied, paste it into your agent") : panel.review.agentReady ? qsTr("Ready") : panel.review.agentBusy ? qsTr("Waiting for agent") : qsTr("Not connected")
-            font: panel.theme.smallFont
-            color: panel.review.agentReady ? panel.theme.primary : panel.theme.surfaceVariantForeground
-            elide: Text.ElideRight
-            ToolTip.visible: endpointHover.hovered && !!panel.review.agentEndpoint
-            ToolTip.text: panel.review.agentEndpoint
-            HoverHandler {
-                id: endpointHover
             }
         }
         ListView {
             id: history
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.topMargin: panel.theme.spacingMedium
-            Layout.bottomMargin: panel.theme.spacingMedium
+            Layout.leftMargin: panel.margin
+            Layout.topMargin: 12
+            Layout.bottomMargin: 12
             clip: true
-            spacing: panel.theme.spacingLarge
+            spacing: 20
             boundsBehavior: Flickable.StopAtBounds
             SK.ScrollBar.vertical: SK.ScrollBar {}
             model: panel.sent
             delegate: ConversationMessage {
                 id: row
-                width: history.width - 8
+                width: history.width - panel.margin
                 controller: panel.controller
                 theme: panel.theme
                 linked: panel.matches(modelData.anchor)
@@ -230,8 +217,8 @@ Rectangle {
                 DesktopGlyph {
                     anchors.horizontalCenter: parent.horizontalCenter
                     symbol: "chats-circle"
-                    size: 38
-                    color: panel.theme.primary
+                    size: 28
+                    color: panel.theme.surfaceVariantForeground
                 }
                 Text {
                     width: parent.width
@@ -249,21 +236,21 @@ Rectangle {
                     lineHeight: 1.25
                     wrapMode: Text.Wrap
                 }
-                SK.Button {
-                    id: connectAgent
+                DesktopButton {
+                    theme: panel.theme
+                    key: true
                     objectName: "copyAgentConnection"
                     anchors.horizontalCenter: parent.horizontalCenter
                     visible: !panel.connected
                     text: panel.connectionCopied ? qsTr("Copied") : qsTr("Copy agent setup")
-                    contentItem: Material3ButtonContent {
-                        control: connectAgent
-                    }
                     onClicked: panel.copySetup()
                 }
             }
         }
         Text {
             Layout.fillWidth: true
+            Layout.leftMargin: panel.margin
+            Layout.rightMargin: panel.margin
             Layout.bottomMargin: 10
             visible: !!text
             text: panel.stale ? qsTr("The document changed. Remove this quote to continue.") : panel.review.conversationError
@@ -274,11 +261,13 @@ Rectangle {
         }
         Rectangle {
             Layout.fillWidth: true
-            Layout.bottomMargin: panel.theme.spacingSmall
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.bottomMargin: 8
             visible: panel.queued.length > 0
             implicitHeight: queue.implicitHeight + panel.theme.spacingSmall * 2
             color: panel.theme.surfaceContainerHigh
-            radius: panel.theme.radiusMedium
+            radius: 16
             ColumnLayout {
                 id: queue
                 anchors.fill: parent
@@ -293,10 +282,11 @@ Rectangle {
                         font: panel.theme.chatStrongFont
                         color: panel.theme.surfaceForeground
                     }
-                    SK.Button {
+                    DesktopButton {
                         objectName: "sendQueuedNotes"
+                        theme: panel.theme
+                        key: true
                         text: panel.queued.length === 1 ? qsTr("Send") : qsTr("Send all")
-                        SK.StyleVariation.variations: ["buttonExtraSmall", "filled"]
                         onClicked: if (panel.review.sendQueuedNotes())
                             panel.showLatest()
                     }
@@ -338,9 +328,12 @@ Rectangle {
         }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: draft.implicitHeight + panel.theme.spacingSmall * 2
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            Layout.bottomMargin: 8
+            implicitHeight: draft.implicitHeight + 16
             color: panel.theme.surfaceContainerHigh
-            radius: panel.theme.radiusLarge
+            radius: 16
             border.width: composer.activeFocus ? 1 : 0
             border.color: panel.theme.primary
             ColumnLayout {
@@ -352,34 +345,33 @@ Rectangle {
                     Layout.fillWidth: true
                     visible: !!panel.quote.quote
                     spacing: panel.theme.spacingSmall
-                    Rectangle {
-                        implicitWidth: 3
-                        Layout.fillHeight: true
-                        color: panel.theme.primary
-                        radius: 1
+                    DesktopGlyph {
+                        Layout.alignment: Qt.AlignTop
+                        Layout.leftMargin: 6
+                        Layout.topMargin: 3
+                        symbol: "arrow-bend-down-right"
+                        size: 14
+                        color: panel.theme.surfaceVariantForeground
                     }
                     Text {
                         objectName: "draftQuote"
                         Layout.fillWidth: true
                         text: panel.quote.quote || ""
                         textFormat: Text.PlainText
-                        font: panel.theme.chatFont
-                        color: panel.theme.surfaceForeground
+                        font: panel.theme.uiFont
+                        color: panel.theme.surfaceVariantForeground
                         maximumLineCount: 3
                         elide: Text.ElideRight
                         wrapMode: Text.Wrap
                     }
-                    SK.Button {
-                        id: removeQuote
+                    DesktopTool {
                         objectName: "removeQuote"
-                        icon.name: Icons.source("x")
-                        SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-                        contentItem: Material3ButtonContent {
-                            control: removeQuote
-                        }
-                        display: SK.Button.IconOnly
-
-                        Accessible.name: qsTr("Remove quote")
+                        Layout.alignment: Qt.AlignTop
+                        theme: panel.theme
+                        size: 24
+                        iconSize: 14
+                        symbol: "x"
+                        hint: qsTr("Remove quote")
                         onClicked: {
                             panel.review.removeQuote();
                             composer.forceActiveFocus();
@@ -405,9 +397,9 @@ Rectangle {
                             background: null
                             color: panel.theme.surfaceForeground
                             placeholderTextColor: panel.theme.surfaceVariantForeground
-                            topPadding: 10
-                            bottomPadding: 10
-                            leftPadding: panel.theme.spacingSmall
+                            topPadding: 4
+                            bottomPadding: 4
+                            leftPadding: 6
                             rightPadding: panel.theme.spacingSmall
                             font: panel.theme.chatFont
                             text: panel.review.conversationDraft
@@ -417,16 +409,13 @@ Rectangle {
                                 panel.review.conversationDraft = text
                         }
                     }
-                    SK.Button {
-                        id: sendToAgent
+                    DesktopButton {
                         objectName: "sendToAgent"
                         Layout.alignment: Qt.AlignBottom
-                        icon.name: Icons.source("arrow-up-bold")
-                        display: SK.Button.IconOnly
-                        SK.StyleVariation.variations: ["iconSmall", "iconFilled"]
-                        contentItem: Material3ButtonContent {
-                            control: sendToAgent
-                        }
+                        theme: panel.theme
+                        key: true
+                        implicitHeight: 28
+                        symbol: "arrow-up-bold"
                         Accessible.name: qsTr("Send")
                         enabled: !panel.stale && !!composer.text.trim()
                         onClicked: panel.send()

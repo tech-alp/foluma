@@ -19,6 +19,11 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopHeader.qml
         DesktopTheme.qml
         DesktopTool.qml
+        DesktopButton.qml
+        DesktopMenuItem.qml
+        MenuRow.qml
+        AgentMark.qml
+        TaskStatusButton.qml
         TaskHeadingTools.qml
         EditorToolbar.qml
         DesktopGlyph.qml
@@ -27,7 +32,7 @@ if(FOLUMA_BUILD_DESKTOP)
         ConversationNote.qml
         ConversationQuote.qml
         ConversationSuggestion.qml
-        changedlines.js
+        changedwords.js
         icons.js
         AnnotationPopup.qml
         DesktopToasts.qml)
@@ -62,6 +67,7 @@ qt_add_qml_module(
     ${desktop_qml_files}
     RESOURCES
     fonts/InterVariable.ttf
+    icons/agent.svg
     icons/arrow-bend-down-right.svg
     icons/arrow-clockwise.svg
     icons/arrow-u-up-left.svg
@@ -109,6 +115,7 @@ qt_add_qml_module(
     icons/text-align-right.svg
     icons/text-b-bold.svg
     icons/text-h-one.svg
+    icons/text-h.svg
     icons/text-h-three.svg
     icons/text-h-two.svg
     icons/text-italic.svg

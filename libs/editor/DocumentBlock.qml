@@ -26,6 +26,8 @@ BlockSweep {
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
     readonly property bool showGutter: view.blocks.editable && ((hovered && !view.keyboardUsed) || gutterFocused || view.dragBlockId === blockId)
     readonly property real firstLineCenter: body.y + (body.item ? body.item.firstLineCenter : 12)
+    // Set in below the heading of its section.
+    readonly property int inset: taskId && blockType !== "task" ? view.sectionInset : 0
     readonly property int notes: view.noteCounts[blockId] || 0
 
     // Names the type of a line that has no text yet. Quieter than text: smaller, lighter, centred on the caret.
@@ -173,7 +175,7 @@ BlockSweep {
         objectName: "blockRange_" + block.blockId
         visible: (block.blockType === "image" || block.blockType === "table") && view.inRange(block.index)
         z: 2
-        x: view.gutterWidth - 6
+        x: body.x - 6
         width: block.width - x
         height: block.height
         radius: 6
@@ -182,7 +184,7 @@ BlockSweep {
     }
     Loader {
         id: body
-        x: view.gutterWidth
+        x: view.gutterWidth + block.inset
         y: 4
         width: Math.max(0, block.width - x - (block.notes ? 72 : 0))
         // Text selected in a view of a plugin ends the selection of the document, as in any other block.
@@ -285,6 +287,7 @@ BlockSweep {
     }
     Loader {
         id: gutterLoader
+        x: block.inset
         active: !!view.gutter
         sourceComponent: view.gutter
         y: Math.max(0, block.firstLineCenter - height / 2)
@@ -433,7 +436,7 @@ BlockSweep {
             readonly property bool quote: block.blockType === "markdown" && /^ {0,3}>/.test(block.markdown)
             readonly property bool rule: block.blockType === "markdown" && /^ {0,3}([-*_])[ \t]*(?:\1[ \t]*){2,}$/.test(block.markdown.trim())
             readonly property bool task: block.blockType === "task"
-            readonly property bool done: block.checked || !!headingTools.item?.done
+            readonly property bool done: block.checked || (!!block.taskId && view.isDone(block.taskId))
             // Space around code on its surface.
             readonly property int inset: code ? 12 : 0
             function openCell(last: bool): bool {
@@ -838,7 +841,7 @@ BlockSweep {
                 textDocument: edit.textDocument
                 kind: view.textKind(block.blockType) || block.blockType
                 font: edit.font
-                struck: area.done
+                struck: block.checked
                 linkColor: view.accent
                 markupColor: view.muted
                 codeBackground: view.codeBackground
@@ -927,7 +930,7 @@ BlockSweep {
                 y: edit.y + edit.cursorRectangle.y + (edit.cursorRectangle.height - height) / 2
             }
             Text {
-                visible: block.blockType === "task"
+                visible: area.task && !headingMark.item?.visible
                 y: edit.y + (edit.positionToRectangle(0).height - height) / 2
                 objectName: "taskNumber_" + block.taskId
                 text: block.blockType === "task" ? String((view.revision, view.blocks.sectionNumber(block.taskId))).padStart(2, "0") : ""
@@ -945,6 +948,14 @@ BlockSweep {
                 onLoaded: item.block = block
             }
             Loader {
+                id: headingMark
+                active: area.task && !!view.headingMark
+                sourceComponent: view.headingMark
+                x: -4
+                y: edit.y + (edit.positionToRectangle(0).height - height) / 2
+                onLoaded: item.block = block
+            }
+            Loader {
                 id: headingTools
                 active: area.task && !!view.headingTools
                 sourceComponent: view.headingTools
@@ -955,7 +966,7 @@ BlockSweep {
             TextEdit {
                 id: edit
                 objectName: "blockEditor_" + block.blockId
-                x: area.task ? 36 : checkBox.active ? 28 : area.code ? 16 : area.quote ? 25 : 0
+                x: area.task ? view.sectionInset : checkBox.active ? 28 : area.code ? 16 : area.quote ? 25 : 0
                 y: area.code ? area.inset : !singleLine ? 0 : block.level === 1 ? 10 : block.level === 2 ? 18 : 12
                 width: area.width - x - (area.code ? 16 : headingTools.width ? headingTools.width + 12 : 0)
                 textFormat: TextEdit.PlainText

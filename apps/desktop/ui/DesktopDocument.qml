@@ -10,7 +10,6 @@ import Foluma.Kanban as Kanban
 import Foluma.Plan as Plan
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import "icons.js" as Icons
 
 // Window chrome for the document: toolbar, notes and Qavsi visuals. The Plan plugin's
 // DocumentView renders and edits the blocks.
@@ -74,11 +73,6 @@ Item {
     // Space the window keeps free for the traffic lights and sidebar toggle when the sidebar is hidden.
     property int leadingInset: 0
     readonly property int bodySize: (width >= 570 ? 16 : 15) + textOffset
-    Rectangle {
-        anchors.fill: parent
-        color: doc.theme.surfaceContainer
-        radius: doc.theme.radiusMedium
-    }
     signal openRequested
     signal toggleConversation
     signal saveAsRequested
@@ -329,27 +323,41 @@ Item {
         id: titleRow
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 9 + doc.leadingInset
-        anchors.rightMargin: 9
-        height: 48
-        spacing: 8
-        Item {
+        anchors.leftMargin: 18 + doc.leadingInset
+        anchors.rightMargin: 8
+        height: 44
+        spacing: 4
+        Text {
+            objectName: "documentFile"
             Layout.fillWidth: true
+            text: doc.controller.path.split("/").pop()
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            font: doc.theme.uiFont
+            color: doc.theme.surfaceVariantForeground
         }
         SK.Menu {
             id: docMenu
-            SK.MenuItem {
+            width: 208
+            background: RaisedSurface {}
+            DesktopMenuItem {
+                theme: doc.theme
                 objectName: "undoDocumentAction"
+                symbol: "arrow-u-up-left"
                 text: qsTr("Undo")
                 enabled: doc.controller.model.canUndo && !doc.controller.model.hasDrafts
                 onTriggered: doc.controller.model.undo()
             }
-            SK.MenuItem {
+            DesktopMenuItem {
+                theme: doc.theme
+                symbol: "arrow-u-up-right"
                 text: qsTr("Redo")
                 enabled: doc.controller.model.canRedo && !doc.controller.model.hasDrafts
                 onTriggered: doc.controller.model.redo()
             }
-            SK.MenuItem {
+            DesktopMenuItem {
+                theme: doc.theme
+                symbol: "floppy-disk"
                 text: qsTr("Save")
                 enabled: !!doc.controller.path
                 onTriggered: {
@@ -357,12 +365,16 @@ Item {
                         doc.controller.save();
                 }
             }
-            SK.MenuItem {
+            DesktopMenuItem {
+                theme: doc.theme
+                symbol: "floppy-disk"
                 text: qsTr("Save As…")
                 enabled: !!doc.controller.path
                 onTriggered: doc.saveAsRequested()
             }
-            SK.MenuItem {
+            DesktopMenuItem {
+                theme: doc.theme
+                symbol: "arrow-clockwise"
                 text: qsTr("Reload")
                 enabled: !!doc.controller.path
                 onTriggered: doc.reloadRequested()
@@ -372,45 +384,35 @@ Item {
             id: docMenuButton
             objectName: "openDocumentMenu"
             symbol: "dots-three-bold"
+            iconSize: 20
             hint: qsTr("Document actions")
-            onClicked: docMenu.popup(docMenuButton, width - docMenu.implicitWidth, height)
+            onClicked: docMenu.popup(docMenuButton, width - docMenu.width, height + 4)
         }
         EditorTool {
             id: chatToggle
             objectName: "toggleConversation"
-            symbol: "chat-circle"
-            active: doc.conversationOpen
-            hint: doc.conversationOpen ? qsTr("Hide conversation") : qsTr("Show conversation")
+            // The open conversation has its own button to close it.
+            visible: !doc.conversationOpen
+            symbol: "sidebar-right"
+            hint: qsTr("Show conversation")
             onClicked: doc.toggleConversation()
         }
     }
     // Tools never take focus, so the block editor keeps its cursor and selection.
     component EditorTool: DesktopTool {
-        id: editorTool
-        property bool active: false
+        theme: doc.theme
         focusPolicy: Qt.NoFocus
-        SK.StyleVariation.variations: ["square", "iconExtraSmall", "iconStandard"]
-        // Drawn here: StyleKit shows a changed variation list only after the next theme change (Qt 6.12).
-        Rectangle {
-            z: -1
-            anchors.centerIn: parent
-            width: editorTool.background.width
-            height: editorTool.background.height
-            radius: doc.theme.radiusSmall
-            color: doc.theme.secondaryContainer
-            visible: editorTool.active
-        }
     }
     // Takes no focus, so the caret stays in the block that changes.
     SK.Popup {
         id: typesMenu
         parent: doc
-        width: 260
-        height: types.implicitHeight + 16
-        leftPadding: 8
-        rightPadding: 8
-        topPadding: 8
-        bottomPadding: 8
+        width: 220
+        height: types.implicitHeight + 8
+        leftPadding: 4
+        rightPadding: 4
+        topPadding: 4
+        bottomPadding: 4
         focus: false
         closePolicy: SK.Popup.CloseOnPressOutside
         // Headings change the block with the caret; lists add a block below the active one.
@@ -432,7 +434,7 @@ Item {
                     required property int index
                     objectName: "textType_" + index
                     width: types.width
-                    height: 40
+                    height: 34
                     keys: typesMenu.lists ? "" : doc.typeKeyName(index)
                     highlighted: modelData.label === typesMenu.current
                     onClicked: {
@@ -446,69 +448,29 @@ Item {
             }
         }
     }
-    // A block type or insert command: symbol, name and shortcut.
-    component TypeRow: SK.ItemDelegate {
-        id: command
+    // A block type or insert command.
+    component TypeRow: MenuRow {
         required property var modelData
-        property string keys
+        // Headings look like what they turn into.
+        readonly property int level: ["text-h-three", "text-h-two", "text-h-one"].indexOf(modelData.symbol) + 1
+        theme: doc.theme
         text: modelData.label
-        focusPolicy: Qt.NoFocus
-        leftPadding: 12
-        rightPadding: 12
-        background: Rectangle {
-            radius: 8
-            color: command.highlighted ? doc.theme.secondaryContainer : command.hovered ? doc.theme.hover : "transparent"
-        }
-        contentItem: RowLayout {
-            spacing: 12
-            DesktopGlyph {
-                symbol: command.modelData.symbol
-                size: 20
-                color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
-            }
-            Text {
-                // Headings look like what they turn into.
-                readonly property int level: ["text-h-three", "text-h-two", "text-h-one"].indexOf(command.modelData.symbol) + 1
-                Layout.fillWidth: true
-                text: command.text
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                font.family: doc.theme.uiFont.family
-                font.pixelSize: [15, 16, 19, 22][level]
-                font.weight: level ? Font.DemiBold : Font.Normal
-                color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceForeground
-            }
-            Text {
-                visible: !!text
-                text: command.keys
-                font: doc.theme.smallFont
-                color: command.highlighted ? doc.theme.secondaryContainerForeground : doc.theme.surfaceVariantForeground
-            }
-        }
+        symbol: modelData.symbol
+        labelFont: doc.theme.face([13, 14, 16, 18][level], level ? 600 : 450)
     }
-    component RaisedSurface: Rectangle {
-        color: selectionBar.color
-        radius: doc.theme.radiusMedium
-        border.color: doc.theme.outlineVariant
-        RectangularShadow {
-            z: -1
-            anchors.fill: parent
-            radius: parent.radius
-            blur: 24
-            offset.y: 8
-            color: Qt.rgba(0, 0, 0, 0.3)
-        }
+    component RaisedSurface: RaisedCard {
+        theme: doc.theme
     }
     SK.Popup {
         id: insertMenu
         parent: doc
         width: Math.min(280, doc.width)
-        height: Math.min(440, doc.height, 48 + topPadding + bottomPadding + actions.length * rowHeight + new Set(actions.map(item => item.group)).size * headingHeight)
-        leftPadding: 8
-        rightPadding: 8
-        topPadding: 8
-        bottomPadding: 8
-        readonly property int rowHeight: 40
+        height: Math.min(440, doc.height, 38 + topPadding + bottomPadding + actions.length * rowHeight + new Set(actions.map(item => item.group)).size * headingHeight)
+        leftPadding: 4
+        rightPadding: 4
+        topPadding: 4
+        bottomPadding: 4
+        readonly property int rowHeight: 32
         readonly property int headingHeight: 28
         background: RaisedSurface {}
         focus: true
@@ -571,10 +533,10 @@ Item {
                 id: commandSearch
                 objectName: "blockCommandSearch"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 40
-                Layout.bottomMargin: 8
-                leftPadding: 12
-                rightPadding: 12
+                Layout.preferredHeight: 34
+                Layout.bottomMargin: 4
+                leftPadding: 10
+                rightPadding: 10
                 background: Rectangle {
                     radius: 8
                     color: doc.theme.surfaceContainerHigh
@@ -609,7 +571,7 @@ Item {
                 section.delegate: Text {
                     required property string section
                     height: insertMenu.headingHeight
-                    leftPadding: 12
+                    leftPadding: 8
                     verticalAlignment: Text.AlignVCenter
                     font: doc.theme.smallFont
                     color: doc.theme.surfaceVariantForeground
@@ -741,8 +703,8 @@ Item {
                 objectName: "imageToolbar"
                 width: tools.implicitWidth + 8
                 height: tools.implicitHeight + 8
-                radius: doc.theme.radiusMedium
-                color: doc.theme.surfaceContainerHigh
+                radius: 12
+                color: doc.theme.popup
                 border.color: doc.theme.outlineVariant
                 function layout(width: int, align: string): void {
                     doc.blocks.setImageLayout(block.blockId, width, align, doc.controller.model.revision);
@@ -774,7 +736,7 @@ Item {
                             objectName: "imageAlign_" + modelData.align
                             symbol: modelData.symbol
                             hint: modelData.hint
-                            highlighted: !!imageBar.block && imageBar.block.imageAlign === modelData.align
+                            active: !!imageBar.block && imageBar.block.imageAlign === modelData.align
                             onClicked: imageBar.layout(imageBar.block.imageWidth, modelData.align)
                         }
                     }
@@ -796,6 +758,13 @@ Item {
         }
         headingTools: Component {
             TaskHeadingTools {
+                model: doc.controller.model
+                theme: doc.theme
+            }
+        }
+        isDone: taskId => (doc.controller.model.revision, doc.controller.model.task(taskId).status === "done")
+        headingMark: Component {
+            TaskStatusButton {
                 model: doc.controller.model
                 theme: doc.theme
             }
@@ -824,25 +793,15 @@ Item {
                 readonly property string blockId: block ? block.blockId : ""
                 x: 4
                 spacing: 2
-                SK.Button {
+                DesktopTool {
                     id: addButton
-                    padding: 0
+                    theme: doc.theme
                     objectName: "addBlock_" + gutterRow.blockId
-                    width: 24
-                    height: 24
-                    icon.name: Icons.source("plus")
-                    display: SK.Button.IconOnly
-                    SK.StyleVariation.variations: ["iconSmall", "iconStandard"]
-                    // Same glyph as the grip, so both icons share one centre line.
-                    contentItem: Item {
-                        DesktopGlyph {
-                            anchors.centerIn: parent
-                            symbol: "plus"
-                            size: 18
-                            color: doc.theme.surfaceVariantForeground
-                        }
-                    }
-                    Accessible.name: qsTr("Add block below")
+                    size: 24
+                    radius: 6
+                    symbol: "plus"
+                    ink: doc.theme.surfaceVariantForeground
+                    hint: qsTr("Add block below")
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.NoButton
@@ -910,6 +869,7 @@ Item {
             // An empty document has no block with a + beside it and no line to type / in.
             DesktopTool {
                 objectName: "appendBlock"
+                theme: doc.theme
                 visible: doc.blocks.editable && page.count === 0
                 symbol: "plus"
                 text: qsTr("Add block")
@@ -944,11 +904,12 @@ Item {
                     }
                 }
             }
-            DesktopTool {
+            DesktopButton {
                 id: openFile
+                theme: doc.theme
+                key: true
                 visible: !doc.controller.path
                 symbol: "folder-open"
-                SK.StyleVariation.variations: ["buttonSmall", "filled"]
                 text: qsTr("Open Markdown file…")
                 onClicked: doc.openRequested()
             }
@@ -969,8 +930,9 @@ Item {
         acceptedButtons: Qt.LeftButton
     }
     // Tools for the selected text, shown once the pointer is released: above the text, or below it at the top.
-    Rectangle {
+    RaisedSurface {
         id: selectionBar
+        z: 1
         objectName: "selectionBar"
         readonly property var anchor: page.selection
         readonly property real textTop: page.y + (anchor.y || 0) - page.contentY
@@ -1003,17 +965,6 @@ Item {
         visible: !annotation.visible && !pointer.active && !!anchor.quote && textTop > page.y - 24 && textTop < page.y + page.height
         width: (linking ? linkRow : selectionTools).implicitWidth + 12
         height: selectionTools.implicitHeight + 8
-        radius: doc.theme.radiusMedium
-        color: doc.theme.popup
-        border.color: doc.theme.outlineVariant
-        RectangularShadow {
-            z: -1
-            anchors.fill: parent
-            radius: parent.radius
-            blur: 24
-            offset.y: 8
-            color: Qt.rgba(0, 0, 0, 0.3)
-        }
         // Presses between the tools stay here instead of moving the caret below.
         MouseArea {
             anchors.fill: parent
@@ -1093,11 +1044,8 @@ Item {
             SelectionDivider {
                 visible: selectionBar.formats
             }
-            DesktopTool {
-                id: noteTool
+            EditorTool {
                 objectName: "addNote"
-                focusPolicy: Qt.NoFocus
-                SK.StyleVariation.variations: ["square", "buttonSmall", "ghost"]
                 symbol: "chat-circle-text"
                 text: qsTr("Add note")
                 shortcut: "Ctrl+Alt+M"
@@ -1119,7 +1067,7 @@ Item {
                 id: linkField
                 objectName: "selectionLinkUrl"
                 Layout.preferredWidth: 280
-                Layout.preferredHeight: 40
+                Layout.preferredHeight: 28
                 placeholderText: qsTr("Paste a link")
                 Accessible.name: qsTr("Link address")
                 onAccepted: selectionBar.endLink(text)
@@ -1184,12 +1132,32 @@ Item {
     }
     // Space above the lower edge that the toolbar covers, for messages that must stay above it.
     readonly property real toolbarSpace: page.bottomInset
+    // Text fades out below the toolbar instead of running under it.
+    Rectangle {
+        visible: toolbar.visible
+        anchors.left: page.left
+        anchors.right: page.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 12
+        height: 96
+        radius: 11
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: Qt.alpha(doc.theme.surface, 0)
+            }
+            GradientStop {
+                position: 0.62
+                color: doc.theme.surface
+            }
+        }
+    }
     EditorToolbar {
         id: toolbar
         objectName: "editorToolbar"
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
+        anchors.bottomMargin: 16
         visible: doc.blocks.editable
         theme: doc.theme
         reducedMotion: doc.reducedMotion

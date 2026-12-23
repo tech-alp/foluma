@@ -13,9 +13,9 @@ SK.ApplicationWindow {
     property QtObject windowKitAgent: null
     property bool windowKitActive: false
     readonly property bool showCustomWindowControls: windowKitActive && Qt.platform.os !== "osx"
-    // Content starts below the custom window controls; the title band covers this gap plus one 48 px row.
+    // Content starts below the custom window controls; the title band covers this gap plus one 44 px row.
     readonly property int chromeTop: showCustomWindowControls ? 40 : 8
-    readonly property int navWidth: Math.max(198, Math.min(250, Math.round(width * 0.175)))
+    readonly property int navWidth: width < 1300 ? 224 : 248
     readonly property string fileName: controller.path.split("/").pop() || qsTr("No file open")
     readonly property bool hasConversation: controller.hasConversation
     property bool showNavigation: true
@@ -254,14 +254,14 @@ SK.ApplicationWindow {
         id: titleBand
         anchors.left: parent.left
         anchors.right: parent.right
-        height: window.chromeTop + 48
+        height: window.chromeTop + 44
         Item {
             // main.cpp centres the macOS traffic lights here; the API is not invokable from QML.
             objectName: "trafficLights"
             x: 10
             y: window.chromeTop
             width: 58
-            height: 48
+            height: 44
         }
         // Fallback when QWindowKit is off: Qt's expanded client area still needs a move handle.
         DragHandler {
@@ -294,6 +294,7 @@ SK.ApplicationWindow {
                 color: window.theme.error
             }
             DesktopTool {
+                theme: window.theme
                 symbol: "x"
                 hint: qsTr("Dismiss error")
                 onClicked: window.controller.clearError()
@@ -305,12 +306,13 @@ SK.ApplicationWindow {
             Layout.leftMargin: 8
             Layout.rightMargin: 8
             Layout.bottomMargin: 8
-            spacing: 8
+            spacing: 0
             DesktopNavigation {
                 id: navigation
                 theme: window.theme
                 visible: window.showNavigation
                 Layout.preferredWidth: window.navWidth - 8
+                Layout.rightMargin: 8
                 Layout.topMargin: desktopHeader.height
                 Layout.fillHeight: true
                 controller: window.controller
@@ -321,45 +323,64 @@ SK.ApplicationWindow {
                 onOpenRequested: openDialog.open()
                 onSettingsRequested: settingsPopup.open()
             }
-            DesktopDocument {
-                id: document
-                objectName: "desktopDocument"
-                theme: window.theme
+            // Document and conversation lie on one page.
+            Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                controller: window.controller
-                textOffset: window.textOffset
-                textFace: window.textFace
-                textWidth: window.textWidth
-                reducedMotion: materialStyle.effectiveReducedMotion
-                leadingInset: window.showNavigation ? 0 : desktopHeader.width - 8
-                onOpenRequested: openDialog.open()
-                onSaveAsRequested: saveDialog.open()
-                onReloadRequested: window.requestAction("reload", "")
-                conversationOpen: window.showConversation
-                onToggleConversation: window.showConversation = !window.showConversation
-                onNoteQueued: {
-                    window.showConversation = true;
-                    conversation.showLatest();
+                color: window.theme.surface
+                radius: 12
+                border.width: 1
+                border.color: window.theme.outlineVariant
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    spacing: 0
+                    DesktopDocument {
+                        id: document
+                        objectName: "desktopDocument"
+                        theme: window.theme
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        controller: window.controller
+                        textOffset: window.textOffset
+                        textFace: window.textFace
+                        textWidth: window.textWidth
+                        reducedMotion: materialStyle.effectiveReducedMotion
+                        leadingInset: window.showNavigation ? 0 : desktopHeader.width
+                        onOpenRequested: openDialog.open()
+                        onSaveAsRequested: saveDialog.open()
+                        onReloadRequested: window.requestAction("reload", "")
+                        conversationOpen: window.showConversation
+                        onToggleConversation: window.showConversation = !window.showConversation
+                        onNoteQueued: {
+                            window.showConversation = true;
+                            conversation.showLatest();
+                        }
+                        onNoteRequested: anchor => {
+                            window.showConversation = true;
+                            conversation.addNote(anchor);
+                        }
+                    }
+                    Rectangle {
+                        visible: window.showConversation
+                        Layout.fillHeight: true
+                        implicitWidth: 1
+                        color: window.theme.outlineVariant
+                    }
+                    ConversationPanel {
+                        id: conversation
+                        objectName: "conversationPanel"
+                        activeBlock: document.activeBlock
+                        revealedAnchor: document.revealedAnchor
+                        theme: window.theme
+                        visible: window.showConversation
+                        Layout.preferredWidth: window.width < 1300 ? 312 : 352
+                        Layout.fillHeight: true
+                        controller: window.controller
+                        onCloseRequested: window.showConversation = false
+                        onRevealQuote: anchor => document.revealQuote(anchor)
+                    }
                 }
-                onNoteRequested: anchor => {
-                    window.showConversation = true;
-                    conversation.addNote(anchor);
-                }
-            }
-            ConversationPanel {
-                id: conversation
-                objectName: "conversationPanel"
-                activeBlock: document.activeBlock
-                revealedAnchor: document.revealedAnchor
-                theme: window.theme
-                visible: window.showConversation
-                Layout.preferredWidth: Math.min(375, Math.round(window.width * 0.296))
-                Layout.minimumWidth: 318
-                Layout.fillHeight: true
-                controller: window.controller
-                onCloseRequested: window.showConversation = false
-                onRevealQuote: anchor => document.revealQuote(anchor)
             }
         }
     }
@@ -376,7 +397,8 @@ SK.ApplicationWindow {
         nativeMacControls: Qt.platform.os === "osx"
         y: window.chromeTop
         anchors.left: parent.left
-        width: window.showNavigation ? window.navWidth : 148
+        width: window.showNavigation ? window.navWidth - 8 : 140
+        theme: window.theme
         z: 2
         onToggleNavigation: window.showNavigation = !window.showNavigation
     }
@@ -389,18 +411,21 @@ SK.ApplicationWindow {
         z: 2
         DesktopTool {
             objectName: "windowMinimize"
+            theme: window.theme
             symbol: "minus"
             hint: qsTr("Minimize window")
             onClicked: window.showMinimized()
         }
         DesktopTool {
             objectName: "windowMaximize"
+            theme: window.theme
             symbol: window.visibility === Window.Maximized ? "cards" : "square"
             hint: window.visibility === Window.Maximized ? qsTr("Restore window") : qsTr("Maximize window")
             onClicked: window.visibility === Window.Maximized ? window.showNormal() : window.showMaximized()
         }
         DesktopTool {
             objectName: "windowClose"
+            theme: window.theme
             symbol: "x"
             hint: qsTr("Close window")
             onClicked: window.close()

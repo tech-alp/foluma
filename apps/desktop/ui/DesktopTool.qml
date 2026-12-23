@@ -3,21 +3,66 @@ import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
-import "icons.js" as Icons
 
+// A quiet button: an icon, with or without text, that shows its surface under the pointer.
 SK.Button {
     id: tool
+    required property DesktopTheme theme
     property string symbol
+    // Icon after the text.
+    property string trailing
     property string hint
     // Only named in the tooltip; the owner declares the working Shortcut.
     property string shortcut
     property string shortcutText
-    icon.name: Icons.source(symbol)
-    display: text.length ? SK.Button.TextBesideIcon : SK.Button.IconOnly
+    property bool active: false
+    property int size: 28
+    property int iconSize: 18
+    property int radius: 8
+    property color ink: theme.bodyForeground
+    implicitWidth: text ? contentItem.implicitWidth + leftPadding + rightPadding : size
+    implicitHeight: size
+    leftPadding: text ? 8 : 0
+    rightPadding: leftPadding
+    topPadding: 0
+    bottomPadding: 0
+    opacity: enabled ? 1 : 0.4
     Accessible.name: hint || text
-    SK.StyleVariation.variations: ["buttonSmall", "ghost"]
-    contentItem: Material3ButtonContent {
-        control: tool
+    background: Rectangle {
+        radius: tool.radius
+        color: tool.active ? tool.theme.secondaryContainer : tool.hovered || tool.down ? tool.theme.hover : tool.theme.transparent
+        border.width: tool.visualFocus ? 2 : 0
+        border.color: tool.theme.primary
+    }
+    contentItem: Item {
+        implicitWidth: row.implicitWidth
+        implicitHeight: row.implicitHeight
+        RowLayout {
+            id: row
+            anchors.centerIn: parent
+            spacing: 6
+            DesktopGlyph {
+                visible: !!tool.symbol
+                symbol: tool.symbol
+                size: tool.iconSize
+                color: tool.ink
+            }
+            Text {
+                visible: !!text
+                text: tool.text
+                textFormat: Text.PlainText
+                Layout.maximumWidth: tool.width - tool.leftPadding - tool.rightPadding - (tool.trailing ? 20 : 0) - (tool.symbol ? tool.iconSize + 6 : 0)
+                elide: Text.ElideRight
+                font: tool.theme.uiStrongFont
+                color: tool.ink
+            }
+            DesktopGlyph {
+                visible: !!tool.trailing
+                symbol: tool.trailing
+                size: 14
+                color: tool.theme.surfaceVariantForeground
+            }
+        }
     }
     // A press ends the tooltip until the pointer comes back, so it never lies over a menu the tool opens.
     onHoveredChanged: tip.active = hovered && !!(hint || shortcut || shortcutText)
@@ -31,6 +76,7 @@ SK.Button {
             parent: tool
             visible: true
             text: tool.hint || tool.text
+            font: tool.theme.smallFont
             // Above the tool, or below it at the top of the window.
             y: tool.mapToItem(null, 0, 0).y < implicitHeight + 12 ? tool.height + 4 : -implicitHeight - 4
             contentItem: RowLayout {
@@ -38,16 +84,15 @@ SK.Button {
                 Text {
                     text: toolTip.text
                     font: toolTip.font
-                    color: toolTip.tokens.inverseSurfaceForeground
+                    color: tool.theme.inverseSurfaceForeground
                 }
                 Text {
                     objectName: "toolTipKeys"
                     visible: !!text
                     text: tool.shortcutText || (tool.shortcut ? keys.nativeText : "")
-                    font.family: toolTip.font.family
-                    font.pixelSize: toolTip.font.pixelSize
-                    font.weight: Font.DemiBold
-                    color: toolTip.tokens.inverseSurfaceForeground
+                    font: toolTip.font
+                    opacity: 0.7
+                    color: tool.theme.inverseSurfaceForeground
                 }
             }
             // Never active; it only turns the sequence into the text of this platform.

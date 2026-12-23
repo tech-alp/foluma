@@ -1524,7 +1524,11 @@ private slots:
         // The toolbar floats in the middle of the page, near its lower edge.
         const auto pageBox = box("desktopDocument");
         QVERIFY(qAbs(box("editorToolbar").center().x() - pageBox.center().x()) < 1);
-        QCOMPARE(pageBox.bottom() - box("editorToolbar").bottom(), 24.0);
+        QCOMPARE(pageBox.bottom() - box("editorToolbar").bottom(), 16.0);
+        // One button at a time opens or closes the conversation.
+        QVERIFY(!ui.shown("toggleConversation"));
+        QVERIFY(ui.click("closeConversation"));
+        QTRY_VERIFY(ui.shown("toggleConversation"));
         QVERIFY(box("openDocumentMenu").right() <= box("toggleConversation").left());
         QVERIFY(ui.click("openDocumentMenu"));
         QTRY_VERIFY(ui.shown("undoDocumentAction"));
@@ -1534,7 +1538,9 @@ private slots:
         const auto image = ui.window->grabWindow();
         const auto colour = [&](QPointF at) { return image.pixelColor((at * image.devicePixelRatio()).toPoint()); };
         const auto entry = box("undoDocumentAction");
-        QVERIFY(colour(entry.topRight() + QPointF(-8, 8)) != colour(entry.topLeft() + QPointF(-12, 8)));
+        const auto inside = colour(entry.topRight() + QPointF(-8, 8));
+        QVERIFY(colour(entry.topLeft() + QPointF(-4, 8)) != inside ||
+                colour(entry.topLeft() + QPointF(-5, 8)) != inside);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void commandDigitsChangeTheBlockTypeAndKeepTheCaret()
@@ -1716,22 +1722,16 @@ private slots:
         // Tools in the selection bar have one corner radius, at rest and pressed.
         QMetaObject::invokeMethod(ui.editor("Ikinci"), "select", Q_ARG(int, 0), Q_ARG(int, 6));
         QTRY_VERIFY(ui.shown("selectionBold"));
-        for (const auto *name : {"selectionBold", "selectionStrikethrough", "addNote", "toggleConversation"}) {
+        for (const auto *name : {"selectionBold", "selectionStrikethrough", "addNote", "closeConversation"}) {
             auto *tool = ui.item(name);
-            // The style draws the surface inside the button's background.
-            QQuickItem *surface = nullptr;
-            for (auto *part : tool->findChildren<QQuickItem *>()) {
-                if (part->property("stateOpacity").isValid() && part->property("plateHeight").isValid()) {
-                    surface = part;
-                }
-            }
+            auto *surface = tool->property("background").value<QQuickItem *>();
             QVERIFY2(surface, name);
-            QTRY_COMPARE(surface->property("radius").toReal(), 8.0);
+            QCOMPARE(surface->property("radius").toReal(), 8.0);
             const auto at = tool->mapToScene(tool->boundingRect().center()).toPoint();
             QTest::mousePress(ui.window, Qt::LeftButton, Qt::NoModifier, at);
             QVERIFY(tool->property("pressed").toBool());
             QCOMPARE(surface->property("radius").toReal(), 8.0);
-            QTRY_VERIFY(surface->property("rippleVisible").toBool());
+            QVERIFY(surface->property("color").value<QColor>().alpha() > 0);
             // Released outside, so the tool does nothing.
             QTest::mouseMove(ui.window, QPoint(2, 2));
             QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, QPoint(2, 2));
@@ -2046,7 +2046,7 @@ private slots:
         // The active tool also looks active, at once and not only after a theme change.
         const auto fill = [&](const char *tool) {
             auto *item = ui.item(tool);
-            return ui.window->grabWindow().pixelColor(item->mapToScene({8, item->height() / 2}).toPoint());
+            return ui.window->grabWindow().pixelColor(item->mapToScene({4, item->height() / 2}).toPoint());
         };
         QTRY_VERIFY(fill("selectionBold") != fill("selectionCode"));
         QVERIFY(view->property("hasRange").toBool());
@@ -3477,7 +3477,7 @@ private slots:
         DesktopUi ui;
         QVERIFY2(ui.open(QByteArray::fromStdString(fixture()), viewport), qPrintable(ui.warnings.join("\n")));
         (void) ui.window->grabWindow();
-        const QStringList names{"toggleNavigation", "toggleConversation"};
+        const QStringList names{"toggleNavigation", "openDocumentMenu", "closeConversation"};
         for (const auto name : {"undo", "redo", "save", "saveAs", "reloadDocument"}) {
             QVERIFY(!ui.item(QString::fromLatin1(name)));
         }
@@ -3494,7 +3494,7 @@ private slots:
         QVERIFY(title && title->isVisible() && !title->property("text").toString().isEmpty());
         auto outlineItem = ui.item("navigate_a");
         QVERIFY(outlineItem && outlineItem->isVisible());
-        QVERIFY(outlineItem->height() >= 32);
+        QVERIFY(outlineItem->height() >= 30);
         const auto snapshot = ui.window->grabWindow();
         const auto sample = outlineItem->mapToScene(QPointF(outlineItem->width() - 4, outlineItem->height() / 2));
         const auto captureDir = qEnvironmentVariable("FOLUMA_CAPTURE_DIR");
@@ -3502,17 +3502,16 @@ private slots:
             QVERIFY(snapshot.save(captureDir + "/outline-" + QString::number(viewport.width()) + ".png"));
         }
         QVERIFY(snapshot.pixelColor((sample * snapshot.devicePixelRatio()).toPoint()).lightness() < 90);
-        auto firstSection = ui.item("taskNumber_a");
-        QVERIFY(firstSection && firstSection->isVisible());
-        QCOMPARE(firstSection->property("text").toString(), "01");
+        // The status button stands in front of the heading; a number shows only without a status.
+        QVERIFY(ui.shown("taskStatus_a") && !ui.shown("taskNumber_a"));
         const auto plan = ui.item("desktopDocument");
         const auto conversation = ui.item("conversationPanel");
         QVERIFY(plan && conversation);
         const auto planBounds = plan->mapRectToScene(plan->boundingRect());
         const auto conversationBounds = conversation->mapRectToScene(conversation->boundingRect());
-        QVERIFY(planBounds.right() < conversationBounds.left());
+        QVERIFY(planBounds.right() <= conversationBounds.left());
         QCOMPARE(planBounds.top(), conversationBounds.top());
-        QVERIFY(planBounds.top() <= windowBounds.top() + 8);
+        QVERIFY(planBounds.top() <= windowBounds.top() + 9);
         QVERIFY(planBounds.top() < toggleBounds.center().y());
         QRectF previous;
         for (const auto &name : names) {
@@ -3756,18 +3755,18 @@ private slots:
             QCOMPARE(proposal.value("taskId").toString(), task);
             QCOMPARE(proposal.value("quote").toString(), quote);
             QCOMPARE(proposal.value("status").toString(), "pending");
-            // Only the changed line is on the card, not the whole description.
-            QTRY_VERIFY(ui.shown("addedLines_0"));
-            QVERIFY(ui.item("addedLines_0")->property("text").toString().startsWith("Örnek kabul ölçütü"));
-            QVERIFY(!ui.shown("removedLines_0"));
+            // Only the new words are marked.
+            QTRY_VERIFY(ui.shown("changedWords_0"));
+            QVERIFY(ui.item("changedWords_0")->property("added").toString().trimmed().startsWith("Örnek kabul ölçütü"));
+            QVERIFY(ui.item("changedWords_0")->property("removed").toString().isEmpty());
             QVERIFY(ui.click(decision == "accepted" ? "acceptProposal" : "rejectProposal"));
             QTRY_COMPARE(ui.item("suggestionState_0")->property("text").toString(), "Edit " + decision);
-            QVERIFY(!ui.shown("addedLines_0"));
+            QVERIFY(!ui.shown("changedWords_0"));
             if (decision == "accepted") {
                 QCOMPARE(ui.host.model()->revision(), 1);
                 QCOMPARE(ui.host.model()->task(task).value("description"), proposal.value("after"));
                 QVERIFY(ui.click("openDocumentMenu"));
-                QTRY_VERIFY(ui.item("undoDocumentAction"));
+                QTRY_VERIFY(ui.shown("undoDocumentAction"));
                 QVERIFY(ui.click("undoDocumentAction"));
                 QTRY_COMPARE(ui.host.model()->source(), source);
             }

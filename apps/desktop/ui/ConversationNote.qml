@@ -2,8 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Style
-import "icons.js" as Icons
 
 // A note that waits to be sent.
 ColumnLayout {
@@ -46,34 +44,30 @@ ColumnLayout {
                 color: note.theme.surfaceForeground
             }
         }
-        SK.Button {
-            id: edit
+        DesktopTool {
             objectName: "editQueuedNote_" + note.message.row
+            Layout.alignment: Qt.AlignTop
+            theme: note.theme
+            size: 24
+            iconSize: 14
             visible: !note.editing
-            icon.name: Icons.source("pencil-simple")
-            display: SK.Button.IconOnly
-            SK.StyleVariation.variations: ["iconExtraSmall", "iconStandard"]
-            contentItem: Material3ButtonContent {
-                control: edit
-            }
-            Accessible.name: qsTr("Edit note")
+            symbol: "pencil-simple"
+            hint: qsTr("Edit note")
             onClicked: {
                 editor.text = note.message.comment;
                 note.editing = true;
                 editor.forceActiveFocus();
             }
         }
-        SK.Button {
-            id: remove
+        DesktopTool {
             objectName: "removeQueuedNote_" + note.message.row
+            Layout.alignment: Qt.AlignTop
+            theme: note.theme
+            size: 24
+            iconSize: 14
             visible: !note.editing
-            icon.name: Icons.source("x")
-            display: SK.Button.IconOnly
-            SK.StyleVariation.variations: ["iconExtraSmall", "iconStandard"]
-            contentItem: Material3ButtonContent {
-                control: remove
-            }
-            Accessible.name: qsTr("Remove note")
+            symbol: "x"
+            hint: qsTr("Remove note")
             onClicked: note.review.removeQueuedNote(note.message.row)
         }
     }
@@ -96,18 +90,19 @@ ColumnLayout {
     RowLayout {
         visible: note.editing
         spacing: note.theme.spacingUnit
-        SK.Button {
+        DesktopButton {
+            theme: note.theme
+            key: true
             objectName: "saveQueuedNote_" + note.message.row
             enabled: !!editor.text.trim()
             text: qsTr("Save")
-            SK.StyleVariation.variations: ["buttonExtraSmall", "filled"]
             onClicked: if (note.review.editQueuedNote(note.message.row, editor.text))
                 note.editing = false
         }
-        SK.Button {
+        DesktopButton {
+            theme: note.theme
             objectName: "cancelQueuedEdit_" + note.message.row
             text: qsTr("Cancel")
-            SK.StyleVariation.variations: ["buttonExtraSmall", "ghost"]
             onClicked: note.editing = false
         }
     }

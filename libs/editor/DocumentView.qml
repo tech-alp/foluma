@@ -38,8 +38,14 @@ ListView {
     property Component gutter
     // Checklist box for "check" blocks; it gets `property DocumentBlock block` like the gutter.
     property Component checkBox
+    // Control in front of a "task" heading; it gets `property DocumentBlock block` like the gutter. The
+    // number of the section shows while it is not visible.
+    property Component headingMark
+    // Whether a section is finished; its text is muted. (taskId) => bool
+    property var isDone: taskId => false
+    // Text of a section stands below its heading, not below the mark.
+    readonly property int sectionInset: 32
     // Controls at the end of a "task" heading; they get `property DocumentBlock block` like the gutter.
-    // `done` strikes the heading through.
     property Component headingTools
     // Toolbar over a selected image; it gets `property DocumentBlock block` like the gutter.
     property Component imageTools
