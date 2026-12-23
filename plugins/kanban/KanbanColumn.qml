@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
 import QtQml.Models
+import Foluma.Editor
 
 Control {
     id: root
@@ -11,6 +12,7 @@ Control {
     required property string status
     required property AbstractItemModel tasks
     required property KanbanDragLayer dragLayer
+    required property ViewTheme theme
 
     onTaskListChanged: if (taskList)
         dragLayer.columns[status] = taskList
@@ -131,11 +133,11 @@ Control {
             Layout.verticalStretchFactor: root.fitContents ? -1 : 1000
             sourceComponent: root.fitContents ? embeddedList : scrollingList
         }
-        SK.Button {
+        ViewButton {
             Layout.alignment: Qt.AlignHCenter
             visible: !root.stacked
-            flat: true
-            SK.StyleVariation.variations: ["buttonSmall", "ghost"]
+            theme: root.theme
+            role: ViewButton.Quiet
             enabled: root.dragLayer.editable && !root.dragLayer.dragging
             objectName: root.stacked ? "" : "kanbanAdd-" + root.status
             text: qsTr("＋ Add task")

@@ -195,10 +195,21 @@ Kullanıcı azaltılmış hareketi seçtiğinde geçişler ve bildirim animasyon
 Bir denetimin rengini, köşesini ve durumlarını Qavsi Material3 tarifi verir; Foluma tarifi seçer ve gerekirse ölçüyü ayarlar.
 
 - **Karar düğmesi** (`DesktopButton`): Yüzeyin ana eylemi `key` alır. Vazgeçme eylemi gri kalır. İşi silen eylem `danger` alır.
+- **Görünüm düğmesi** (`ViewButton`): `Primary`, `Normal` ya da `Quiet` rolünü alır. Tarif vermeyen host'ta `ViewTheme` renkleriyle, 32 px boyunda çizilir.
 - **Araç** (`DesktopTool`): Boyu 28 px; satır içinde 24, yüzen araç çubuğunda 32 px. Sessiz simge düğmesidir; zemini yalnız üzerine gelince ya da etkinken görünür. İpucu aracın adını ve kısayolunu söyler. Menü açan araç bunu okla gösterir.
 - **Menü satırı** (`MenuRow`, yerel menüde `DesktopMenuItem`): İçeriğini `MenuRowContent` çizer. Simge, ad ve kısayol sırasıyla dizilir.
 - **Simge** (`DesktopGlyph`): Phosphor adını alır ve rengini rol adından boyar.
 - **Bildirim** (`DesktopToasts`): `inverseSurface` üzerinde kısa mesajdır; geri alma önerisi bir sonraki düzenlemeyle kapanır.
+
+### Eklenti görünümleri
+
+Eklenti ne istediğini söyler, nasıl çizileceğine host karar verir. Görünüm üç katmandan gelir:
+
+1. **Kendi çizimi** (kart, düğüm, ok): Rengi, yazı tipini ve köşeyi `ViewTheme`'den alır.
+2. **Rolü olmayan denetim** (menü, anahtar, metin alanı): StyleKit denetimini tarif adı yazmadan kullanır; host'un stili çizer.
+3. **Rolü olan denetim**: `Foluma.Editor` bileşenini kullanır ve yalnız rolü söyler. Bugün bu bileşen `ViewButton`'dır.
+
+Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler.
 
 ## Do's and Don'ts
 

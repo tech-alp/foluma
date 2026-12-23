@@ -19,6 +19,7 @@ qt_add_qml_module(
     DocumentView.qml
     ListMarker.qml
     ViewBlock.qml
+    ViewButton.qml
     ViewTheme.qml
     DocumentBlock.qml
     TableAdd.qml

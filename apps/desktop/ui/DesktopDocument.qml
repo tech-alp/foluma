@@ -703,6 +703,11 @@ Item {
             // The error text sits on it, so it stays a surface.
             statusWarningContainer: doc.theme.surfaceContainerHighest
             syntaxPalette: doc.syntaxPalette
+            // The one place where a button of a view meets the names of the style.
+            buttonPrimary: ["square", "buttonSmall", "filled"]
+            buttonNormal: ["square", "buttonSmall", "filledTonal"]
+            // Not "square" yet: the add button of the board keeps the look it had.
+            buttonQuiet: ["buttonSmall", "ghost"]
         }
         bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
         onEditingEnded: doc.editing = false

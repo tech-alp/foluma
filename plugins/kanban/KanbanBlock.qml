@@ -20,6 +20,7 @@ PlanViewBlock {
             KanbanView {
                 id: kanban
                 fitContents: true
+                theme: block.theme
                 showColumnBorder: block.showColumnBorder
                 showProgress: block.showProgress
                 onColumnBorderChangedByUser: value => block.showColumnBorder = value

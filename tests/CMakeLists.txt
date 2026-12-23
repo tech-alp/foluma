@@ -137,6 +137,7 @@ if(TARGET foluma_desktop)
         desktop-qml/tst_DesktopButton.qml
         desktop-qml/tst_DesktopGlyph.qml
         desktop-qml/tst_DesktopTool.qml
+        desktop-qml/tst_ViewButton.qml
         desktop-qml/tst_CommandPalette.qml
         desktop-qml/tst_LeaveDialog.qml)
     target_link_libraries(foluma_desktop_qml_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::QuickTest)

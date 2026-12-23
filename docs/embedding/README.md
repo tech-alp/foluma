@@ -99,6 +99,8 @@ PlanDocumentView {
 
 Renkler, yazı tipleri ve köşe tek yerden gelir: host `DocumentView.viewTheme` nesnesini (`Foluma.Editor` içindeki `ViewTheme`) bir kez doldurur. Belge ve bütün görünümler bu nesneyi okur. Yeni bir görünüm `host.viewTheme` kullanır; kendi rengini yazmaz ve ayrı palet türü tanımlamaz. `desktop_tests` bunu denetler.
 
+Görünüm düğmesi `ViewButton`'dır ve yalnız rol alır (`Primary`, `Normal`, `Quiet`); `theme` olarak `ViewTheme` verilir. StyleKit stili kullanan host, her rolün variation adlarını `ViewTheme.buttonPrimary`, `buttonNormal` ve `buttonQuiet` içine yazar. Yazmazsa düğme `ViewTheme` renkleriyle çizilir. `ViewButton`, `Qt.labs.StyleKit` modülünü (Qt Labs, uyumluluk sözü yok) çalışma zamanında ister.
+
 ## Sunum ve tema sınırı
 
 `Foluma.Text`, Plan/Session/depolama bağımlılığı olmayan bir sunum modülüdür; mevcut cmark-gfm ve Qt Quick kullanır. Bağımsız tüketici `foluma_text_quick` ve `foluma_text_quickplugin` hedeflerini linkler. Qt gerektirmeyen tüketici `<foluma/render.hpp>` içindeki `renderMarkdown(std::string_view)` ile `html`, `linkTargets` ve `omittedImages` alır; dosya veya ağ erişimi yapılmaz.

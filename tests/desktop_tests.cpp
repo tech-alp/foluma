@@ -361,6 +361,8 @@ private slots:
         if (!capture.isEmpty()) {
             QVERIFY(ui.window->grabWindow().save(capture + "-board.png"));
         }
+        // Qavsi draws it, 40 high; a button that got no style names from the host draws itself 32 high.
+        QCOMPARE(ui.item("kanbanAdd-done")->height(), 40.0);
         QVERIFY(ui.click("kanbanAddTask"));
         QTRY_VERIFY(ui.shown("kanbanAddMenuDone"));
         if (!capture.isEmpty()) {

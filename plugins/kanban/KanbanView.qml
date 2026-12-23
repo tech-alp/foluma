@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
 import Foluma.Plan
+import Foluma.Editor
 
 Control {
     id: root
@@ -21,6 +22,17 @@ Control {
     property int radiusSmall: 8
     property color columnSurface: palette.window
     property color outline: palette.mid
+    // A board outside a document takes the look of its buttons from its own palette.
+    property ViewTheme theme: ViewTheme {
+        fontFamily: root.font.family
+        radiusSmall: root.radiusSmall
+        surfaceContainer: root.columnSurface
+        surfaceRaised: root.palette.alternateBase
+        outlineSubtle: root.outline
+        contentPrimary: root.foreground
+        actionPrimary: root.accent
+        actionForeground: root.palette.highlightedText
+    }
     property bool fitContents: false
     // Too narrow for three columns of 200 px: the columns follow each other as groups.
     readonly property bool stacked: fitContents && width > 0 && width < 600 + 8 * actionSpacing
@@ -151,6 +163,7 @@ Control {
                     status: ["todo", "doing", "done"][index]
                     tasks: [root.sourceModel.todo, root.sourceModel.doing, root.sourceModel.done][index]
                     dragLayer: boardDrag
+                    theme: root.theme
                     onAddRequested: column => root.openTaskDialog(column)
                     onTaskSelected: id => root.selectTask(id)
                     onStatusRequested: (id, status) => boardDrag.changeStatus(id, status)

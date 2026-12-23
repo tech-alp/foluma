@@ -37,4 +37,8 @@ QtObject {
     property color statusWarningContainer: "#fff0d5"
     // Code colours by KSyntaxHighlighting text style; see MarkdownRenderer.syntaxPalette.
     property var syntaxPalette: ({})
+    // StyleKit variations of each ViewButton role, filled by a host that has a style. No view reads them.
+    property list<string> buttonPrimary
+    property list<string> buttonNormal
+    property list<string> buttonQuiet
 }
