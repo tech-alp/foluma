@@ -11,6 +11,8 @@ Item {
         cancel(moveController.token)
     property color foreground: textPalette.text
     property color accentColor: textPalette.highlight
+    // Family of the cards. Since Qt 6.12.1 a StyleKit control takes the font of the style before the one around it.
+    required property string fontFamily
     required property int radius
     required property int radiusSmall
     property bool motionEnabled: true

@@ -186,6 +186,7 @@ Control {
         editable: root.editable
         foreground: root.foreground
         accentColor: root.accent
+        fontFamily: root.font.family
         radius: root.radius
         radiusSmall: root.radiusSmall
         stacked: root.stacked

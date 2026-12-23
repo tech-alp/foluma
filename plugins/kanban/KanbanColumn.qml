@@ -67,6 +67,7 @@ Control {
                 verticalAlignment: Text.AlignVCenter
                 text: root.title
                 color: root.dragLayer.foreground
+                font.family: root.font.family
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 Accessible.role: Accessible.Heading
@@ -96,6 +97,7 @@ Control {
                 horizontalAlignment: Text.AlignHCenter
                 text: root.title
                 color: root.dragLayer.foreground
+                font.family: root.font.family
                 font.weight: Font.Bold
                 elide: Text.ElideRight
             }
@@ -105,6 +107,7 @@ Control {
                 horizontalAlignment: Text.AlignHCenter
                 text: root.taskCount === 1 ? qsTr("1 task") : qsTr("%1 tasks").arg(root.taskCount)
                 color: palette.placeholderText
+                font.family: root.font.family
             }
         }
         RowLayout {
@@ -114,6 +117,7 @@ Control {
             SK.Label {
                 text: qsTr("%1 / %2").arg(root.completedCount).arg(root.taskCount)
                 color: root.dragLayer.foreground
+                font.family: root.font.family
             }
             SK.ProgressBar {
                 objectName: "kanbanProgress-" + root.status

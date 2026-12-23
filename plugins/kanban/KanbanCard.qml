@@ -62,6 +62,7 @@ SK.Frame {
     signal statusRequested(string value)
     signal deleteRequested
 
+    font.family: dragLayer.fontFamily
     horizontalPadding: 8
     verticalPadding: dragLayer.stacked ? 6 : 8
     background: Rectangle {
