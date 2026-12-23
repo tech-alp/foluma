@@ -23,7 +23,7 @@ Item {
             theme: header.theme
             objectName: "toggleNavigation"
             // The name tells where the content goes; the strip in the icon is on the left, like the sidebar.
-            symbol: "sidebar-left"
+            symbol: "sidebar-simple"
             hint: qsTr("Toggle sidebar")
             onClicked: header.toggleNavigation()
         }

@@ -66,9 +66,7 @@ qt_add_qml_module(
     ${desktop_qml_files}
     RESOURCES
     fonts/InterVariable.ttf
-    icons/agent.svg
-    icons/sidebar-left.svg
-    icons/sidebar-right.svg)
+    icons/agent.svg)
 target_include_directories(foluma_desktop_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(
     foluma_desktop_ui

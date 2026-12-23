@@ -173,7 +173,7 @@ SK.ApplicationWindow {
         add(qsTr("Document"), qsTr("Open file"), "folder-open", "Ctrl+O", () => openDialog.open());
         if (controller.activePlan >= 0)
             add(qsTr("Document"), qsTr("Switch plan"), "file-text", "Ctrl+P", () => quickPlanSwitcher.open());
-        add(qsTr("View"), showNavigation ? qsTr("Hide sidebar") : qsTr("Show sidebar"), "sidebar-left", "", () => showNavigation = !showNavigation);
+        add(qsTr("View"), showNavigation ? qsTr("Hide sidebar") : qsTr("Show sidebar"), "sidebar-simple", "", () => showNavigation = !showNavigation);
         add(qsTr("View"), showConversation ? qsTr("Hide conversation") : qsTr("Show conversation"), "chat-circle", "", () => showConversation = !showConversation);
         add(qsTr("View"), qsTr("Settings"), "gear-six", "", () => settingsPopup.open());
         commandPalette.commands = list;

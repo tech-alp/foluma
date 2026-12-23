@@ -190,7 +190,7 @@ Rectangle {
                 id: closeConversation
                 objectName: "closeConversation"
                 theme: panel.theme
-                symbol: "sidebar-right"
+                symbol: "sidebar-simple-mirrored"
                 hint: qsTr("Hide conversation")
                 onClicked: panel.closeRequested()
             }

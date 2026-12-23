@@ -44,8 +44,8 @@ Item {
                 },
                 {
                     tag: "own",
-                    symbol: "sidebar-left",
-                    name: "image:qrc:/qt/qml/Foluma/Desktop/icons/sidebar-left.svg",
+                    symbol: "agent",
+                    name: "image:qrc:/qt/qml/Foluma/Desktop/icons/agent.svg",
                     filled: false,
                     weight: Font.Normal,
                     status: Image.Ready
@@ -70,6 +70,18 @@ Item {
             compare(glyph.filled, row.filled);
             compare(glyph.weight, row.weight);
             tryCompare(glyph, "status", row.status);
+        }
+        function test_mirroredTurnsTheIcon() {
+            failOnWarning(/./);
+            const glyph = createTemporaryObject(component, root, {
+                symbol: "sidebar-simple-mirrored"
+            });
+            verify(!!glyph, "Component exists");
+            compare(glyph.name, "phosphor:sidebar-simple");
+            tryCompare(glyph, "status", Image.Ready);
+            compare(glyph.mapToItem(root, 0, 0).x, glyph.width);
+            glyph.symbol = "sidebar-simple";
+            compare(glyph.mapToItem(root, 0, 0).x, 0);
         }
     }
 }

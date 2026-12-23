@@ -415,7 +415,7 @@ Item {
             objectName: "toggleConversation"
             // The open conversation has its own button to close it.
             visible: !doc.conversationOpen
-            symbol: "sidebar-right"
+            symbol: "sidebar-simple-mirrored"
             hint: qsTr("Show conversation")
             onClicked: doc.toggleConversation()
         }
