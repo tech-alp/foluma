@@ -182,6 +182,11 @@ QString DocumentBlocks::markdown(const Row &target, const QString &content)
     if (target.block.type == "check") {
         return checkMarker.match(target.text).captured(0) + content;
     }
+    if (target.block.type == "paragraph") {
+        // Indented text would become code, or a part of the list above.
+        static const QRegularExpression indent(R"(^[ \t]+)");
+        return QString(content).remove(indent);
+    }
     return content;
 }
 bool DocumentBlocks::setContent(const QString &id, const QString &text, qulonglong expected)

@@ -698,6 +698,38 @@ BlockSweep {
                 edit.cursorPosition = at + next.length;
                 return true;
             }
+            // Tab puts the list item with the caret, and what is nested in it, one level below the item above;
+            // Shift+Tab takes it one level up.
+            function indentItem(deeper: bool): void {
+                const lines = edit.text.split("\n");
+                const read = line => line.match(/^( *)((?:[-*+]|\d{1,9}[.)]) +)/);
+                const row = edit.text.substring(0, edit.cursorPosition).split("\n").length - 1;
+                const item = read(lines[row]);
+                if (!item)
+                    return;
+                const indent = item[1].length;
+                let above = null;
+                for (let i = row - 1; i >= 0 && !above; --i) {
+                    const other = read(lines[i]);
+                    if (other && (deeper ? other[1].length <= indent : other[1].length < indent))
+                        above = other;
+                }
+                if (!above || (deeper && above[1].length < indent))
+                    return;
+                const move = deeper ? above[2].length : indent - above[1].length;
+                let end = row + 1;
+                while (end < lines.length && (!lines[end].trim() || lines[end].search(/\S/) > indent))
+                    ++end;
+                const moved = lines.slice(row, end).map(line => !line.trim() ? line : deeper ? " ".repeat(move) + line : line.substring(move));
+                // A nested numbered list has to start at 1.
+                if (deeper)
+                    moved[0] = moved[0].replace(/^( *)\d+/, (all, space) => space + "1");
+                const start = lineStart(edit.cursorPosition);
+                const fromEnd = start + lines[row].length - edit.cursorPosition;
+                edit.remove(start, start + lines.slice(row, end).join("\n").length);
+                edit.insert(start, moved.join("\n"));
+                edit.cursorPosition = start + moved[0].length - fromEnd;
+            }
             function sweepPositionAt(scenePoint: point): int {
                 if (rich)
                     return table ? 0 : richPositionAt(scenePoint);
@@ -973,6 +1005,11 @@ BlockSweep {
                             event.accepted = true;
                             return;
                         }
+                    }
+                    if (block.blockType === "markdown" && area.live && !inputMethodComposing && (event.key === Qt.Key_Backtab || (event.key === Qt.Key_Tab && navigationModifiers === Qt.NoModifier))) {
+                        area.indentItem(event.key === Qt.Key_Tab);
+                        event.accepted = true;
+                        return;
                     }
                     if (event.key === Qt.Key_Slash && event.modifiers === Qt.NoModifier && length === 0 && block.blockType === "paragraph" && !inputMethodComposing) {
                         view.blockCommandsRequested(block.blockId, edit);

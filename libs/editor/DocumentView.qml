@@ -88,7 +88,7 @@ ListView {
         if (!id)
             return "";
         const text = draftText;
-        if (text.trim() && !blocks.insertAfter(id, draftPrefix + text, session.revision))
+        if (text.trim() && !blocks.insertAfter(id, draftPrefix + text.replace(/^\s+/, ""), session.revision))
             return "";
         draftText = "";
         draftPrefix = "";
@@ -107,7 +107,7 @@ ListView {
     // line it ends the list, and then adds one empty paragraph each time.
     function continueDraft(): void {
         const row = blocks.indexOf(draftAfterId);
-        const list = !!draftPrefix && !draftPrefix.startsWith("#");
+        const list = /^\s*(?:[-*+>]|\d{1,9}[.)])\s/.test(draftPrefix + draftText);
         if (!draftText.trim()) {
             if (draftPrefix)
                 draftPrefix = "";

@@ -172,7 +172,8 @@ private slots:
         row("hard break", "paragraph", "a\\\nb  \n*c*", "a\nb\nc");
         row("escaped backslash", "paragraph", "a\\\\\nb", "a\\\u2005b");
         row("break in code", "paragraph", "`a  \nb`", "a\nb", false);
-        row("loose list", "list", "- a\n\n- b", "a\n\nb", false);
+        row("loose list", "list", "- a\n\n  **b**\n  - c", "a\n\nb\nc");
+        row("wrapped item", "list", "- a\n  b", "a\n  b", false);
         row("code block", "table", "| **a** |", "| **a** |", false);
     }
     void liveMarkdownHidesOnlyMarkup()

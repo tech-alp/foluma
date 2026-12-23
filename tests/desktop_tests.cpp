@@ -1634,6 +1634,46 @@ private slots:
         QCOMPARE(ui.item("emptyHint_" + id)->property("text").toString(), QString("Bulleted list"));
     }
 
+    void aSecondListBelowAnEmptyLineStaysItsOwnBlock()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Top\n", {960, 640}));
+        auto *model = ui.host.model();
+        auto *top = ui.editor("Top");
+        top->forceActiveFocus();
+        top->setProperty("cursorPosition", 3);
+        const auto enter = [&] { QTest::keyClick(ui.window, Qt::Key_Return); };
+        enter();
+        ui.typeText("- one");
+        enter();
+        // Enter goes on in the list that was typed; the second one ends it and the third adds an empty line.
+        ui.typeText("two");
+        enter();
+        enter();
+        enter();
+        ui.typeText("- three");
+        enter();
+        ui.typeText("four");
+        enter();
+        enter();
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        ui.typeText("end");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QCOMPARE(model->source(), QString("Top\n\n- one\n- two\n\n\n\n- three\n- four\n\nend\n"));
+        auto *list = ui.editor("- three");
+        QVERIFY(list);
+        // Tab nests the item and Shift+Tab takes it back.
+        list->forceActiveFocus();
+        list->setProperty("cursorPosition", 12);
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QCOMPARE(list->property("text").toString(), QString("- three\n  - four"));
+        QCOMPARE(list->property("cursorPosition").toInt(), 14);
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        QCOMPARE(list->property("text").toString(), QString("- three\n  - four"));
+        QTest::keyClick(ui.window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(list->property("text").toString(), QString("- three\n- four"));
+    }
+
     void formatsApplyToAllSelectedBlocksInOneStep()
     {
         const QString source("# Title\n\nOne **two** three.\n\n```\ncode\n```\n\n- a\n- b\n\nLast words.\n");

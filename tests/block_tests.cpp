@@ -162,6 +162,18 @@ TEST_CASE("extra blank lines are empty paragraphs")
     }
 }
 
+TEST_CASE("a blank line between list items ends the block")
+{
+    Session s(planCodec(), "- a\n- b\n\n\n\n- c\n\n  more\n\n- [ ] d\n- [x] e\n");
+    const auto &blocks = s.state().blocks;
+    REQUIRE(blocks.size() == 5);
+    CHECK(text(s, 0) == "- a\n- b");
+    CHECK(text(s, 1).empty());
+    CHECK(text(s, 2) == "- c\n\n  more");
+    CHECK(blocks[3].type == "check");
+    CHECK(blocks[4].type == "check");
+}
+
 TEST_CASE("plan block commands keep task structure valid")
 {
     Session s(planCodec(), fixture());

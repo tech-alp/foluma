@@ -81,18 +81,10 @@ bool onlyImage(cmark_node *paragraph)
     auto child = cmark_node_first_child(paragraph);
     return child && cmark_node_get_type(child) == CMARK_NODE_IMAGE && !cmark_node_next(child);
 }
-// A bullet list whose every item starts with [ ] or [x]; each item becomes its own "check" block.
-bool checklist(cmark_node *list, const Lines &lines)
+// List items that all start with [ ] or [x]; each one becomes its own "check" block.
+bool checklist(const std::vector<int> &items, const Lines &lines)
 {
-    if (cmark_node_get_list_type(list) != CMARK_BULLET_LIST) {
-        return false;
-    }
-    for (auto item = cmark_node_first_child(list); item; item = cmark_node_next(item)) {
-        if (!std::regex_search(lines.line(cmark_node_get_start_line(item)), checkItem)) {
-            return false;
-        }
-    }
-    return true;
+    return std::ranges::all_of(items, [&](int line) { return std::regex_search(lines.line(line), checkItem); });
 }
 std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::vector<Section> &sections,
                                cmark_node *metadata, const Plugin *plugin = nullptr, const State *state = nullptr)
@@ -183,10 +175,23 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
         else if (std::string_view(cmark_node_get_type_string(node)) == "table") {
             add(first, last, "table", 0);
         }
-        else if (type == CMARK_NODE_LIST && checklist(node, lines)) {
-            for (auto item = cmark_node_first_child(node); item; item = cmark_node_next(item)) {
-                const auto next = cmark_node_next(item);
-                add(cmark_node_get_start_line(item), next ? cmark_node_get_start_line(next) - 1 : last, "check", 0);
+        else if (type == CMARK_NODE_LIST) {
+            // Markdown joins lists across blank lines. Here a blank line between two items ends the block, so
+            // each block reads the same alone as in the document.
+            for (auto item = cmark_node_first_child(node); item;) {
+                std::vector<int> items;
+                do {
+                    items.push_back(cmark_node_get_start_line(item));
+                    item = cmark_node_next(item);
+                } while (item && !blank(lines.line(cmark_node_get_start_line(item) - 1)));
+                const int end = item ? cmark_node_get_start_line(item) - 1 : last;
+                if (!checklist(items, lines)) {
+                    add(items.front(), end, "markdown", 0);
+                    continue;
+                }
+                for (std::size_t i = 0; i < items.size(); ++i) {
+                    add(items[i], i + 1 < items.size() ? items[i + 1] - 1 : end, "check", 0);
+                }
             }
         }
         else {

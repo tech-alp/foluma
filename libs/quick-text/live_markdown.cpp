@@ -417,10 +417,20 @@ void LiveMarkdown::parse()
             for (; child; child = cmark_node_next(child)) {
                 if (cmark_node_get_type(child) == CMARK_NODE_LIST) {
                     self(self, child, depth + 1);
+                    continue;
                 }
-                else {
+                // Another paragraph of the item: its indent is hidden and the margin takes its place.
+                const int first = cmark_node_get_start_line(child);
+                const int from = at(first, 1), to = startOf(child);
+                if (cmark_node_get_type(child) != CMARK_NODE_PARAGRAPH || cmark_node_get_end_line(child) != first ||
+                    !valid(from, to) || QStringView(text_).mid(from, to - from).contains('\t')) {
                     parsedExact_ = false;
+                    continue;
                 }
+                ++itemLines;
+                inlines(inlines, child);
+                std::fill(styles_.begin() + from, styles_.begin() + to, Hidden);
+                parts_.push_back({from, to, {}, depth});
             }
         }
     };
@@ -437,8 +447,11 @@ void LiveMarkdown::parse()
         }
     }
     if (list || heading) {
-        // Blank lines and wrapped lines need the flowing layout of the rendered view.
-        parsedExact_ = parsedExact_ && int(lines.size()) == (list ? itemLines : 1);
+        // Wrapped lines need the flowing layout of the rendered view.
+        const auto written = text_.split('\n');
+        const auto blankLines =
+            std::ranges::count_if(written, [](const QString &line) { return line.trimmed().isEmpty(); });
+        parsedExact_ = parsedExact_ && int(lines.size()) == (list ? itemLines + int(blankLines) : 1);
     }
     else {
         parsedExact_ = parsedExact_ && isOneParagraph(root);
@@ -750,7 +763,7 @@ void LiveMarkdown::publish()
 {
     QVariantList markers;
     for (const auto &part : parts_) {
-        if (part.depth && !part.holds(caret_)) {
+        if (!part.label.isEmpty() && !part.holds(caret_)) {
             markers.push_back(QVariantMap{{"position", part.end}, {"label", part.label}});
         }
     }
