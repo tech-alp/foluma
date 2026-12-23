@@ -430,6 +430,42 @@ private slots:
         QTRY_COMPARE(bounds("kanbanColumnTitle-todo").top(), bounds("kanbanColumnTitle-done").top());
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void draggingACardScrollsThePageToAHiddenGroup()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1080, 520}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("kanbanGroup-done"));
+        QQuickItem *page = ui.item("documentKanban");
+        while (page && !page->inherits("QQuickFlickable")) {
+            page = page->parentItem();
+        }
+        QVERIFY(page);
+        const auto groupTop = [&](const char *name) { return ui.item(name)->mapToItem(page, QPointF()).y(); };
+        QTRY_VERIFY(groupTop("kanbanGroup-done") > page->height());
+        const auto edge = page->mapToScene({page->width() / 2, page->height() - 6}).toPoint();
+        ui.drag(ui.item("kanban-title-layout"), edge);
+        // The pointer rests at the edge while the page moves under it.
+        QTRY_VERIFY(groupTop("kanbanGroup-done") < page->height() - 40);
+        QTRY_VERIFY(ui.shown("drop-placeholder-done"));
+        // The page stops at the end of the board.
+        auto *board = ui.item("documentKanban");
+        QTRY_VERIFY(board->mapToItem(page, QPointF(0, board->height())).y() <= page->height());
+        QTest::qWait(150);
+        const auto stopped = page->property("contentY").toReal();
+        QTest::qWait(150);
+        QCOMPARE(page->property("contentY").toReal(), stopped);
+        QVERIFY(board->mapToItem(page, QPointF(0, board->height())).y() > 0);
+        // The same way back up.
+        const auto top = page->mapToScene({page->width() / 2, 6}).toPoint();
+        QTest::mouseMove(ui.window, top);
+        QTRY_VERIFY(groupTop("kanbanGroup-todo") > 0);
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, top);
+        QCOMPARE(ui.host.model()->task("layout").value("status").toString(), QStringLiteral("todo"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void tallKanbanCardDoesNotOverlapFollowingCard()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));

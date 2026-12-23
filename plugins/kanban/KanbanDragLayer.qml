@@ -19,6 +19,8 @@ Item {
     readonly property string message: moveController.message
     property string hoverStatus: ""
     property point pointerPosition
+    // The pointer in the window: it stays while the page moves under it.
+    property point scenePointer
     property size previewSize: Qt.size(280, 160)
     property point previewOffset: Qt.point(16, 16)
     property string previewStatus: "todo"
@@ -60,6 +62,7 @@ Item {
         previewOffset = Qt.point(press.x - origin.x, press.y - origin.y);
         previewStatus = task.status;
         pointerPosition = point;
+        scenePointer = mapToItem(null, point.x, point.y);
         hoverStatus = "";
         const token = moveController.begin(id);
         if (token) {
@@ -75,8 +78,43 @@ Item {
     function movePointer(token: int, point: point): void {
         if (dragging && token === moveController.token) {
             pointerPosition = point;
+            scenePointer = mapToItem(null, point.x, point.y);
             hoverStatus = columnAt(point);
         }
+    }
+    // The page that a board of full height stands in.
+    function enclosingPage(): Flickable {
+        for (let item = parent; item; item = item.parent) {
+            if (item instanceof Flickable)
+                return item;
+        }
+        return null;
+    }
+    // Moves the page while the pointer is near its edge, until the end of the board shows.
+    function scrollPage(): void {
+        const page = enclosingPage();
+        if (!page)
+            return;
+        const zone = 48;
+        const y = page.mapFromItem(null, scenePointer.x, scenePointer.y).y;
+        const top = mapToItem(page, 0, 0).y;
+        let step = 0;
+        if (y < zone)
+            step = -Math.min(Math.ceil((zone - y) / 4), Math.max(0, zone - top));
+        else if (y > page.height - zone)
+            step = Math.min(Math.ceil((y - page.height + zone) / 4), Math.max(0, top + height - page.height + zone));
+        const next = Math.max(page.originY, Math.min(page.contentY + step, page.originY + page.contentHeight - page.height));
+        if (!step || next === page.contentY)
+            return;
+        page.contentY = next;
+        pointerPosition = mapFromItem(null, scenePointer.x, scenePointer.y);
+        hoverStatus = columnAt(pointerPosition);
+    }
+    Timer {
+        interval: 16
+        repeat: true
+        running: root.dragging
+        onTriggered: root.scrollPage()
     }
     function columnAt(position: point): string {
         for (const status of Object.keys(columns)) {
