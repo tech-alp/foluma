@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <foluma/document.hpp>
 
@@ -41,7 +42,10 @@ public:
     Q_INVOKABLE QVariantMap block(const QString &id) const;
     // Content is the text shown in the editor: a heading without its # prefix, a checklist item without its marker.
     Q_INVOKABLE bool setContent(const QString &id, const QString &content, qulonglong expected);
-    // Returns the new block's id, or an empty string on failure. An empty id appends.
+    // The same for several blocks, block id to content, as one undo step.
+    Q_INVOKABLE bool setContents(const QVariantMap &contents, qulonglong expected);
+    // Returns the new block's id, or an empty string on failure. An empty id appends. Empty Markdown adds
+    // an empty paragraph below an existing block.
     Q_INVOKABLE QString insertAfter(const QString &id, const QString &markdown, qulonglong expected);
     Q_INVOKABLE bool setChecked(const QString &id, bool checked, qulonglong expected);
     // Writes the image's <!-- foluma-image: ... --> marker; width 0 and "left" drop it.
@@ -63,6 +67,7 @@ private:
         QString text;
     };
     static QString content(const Row &);
+    static QString markdown(const Row &, const QString &content);
     std::vector<Row> current() const;
     bool submit(const char *operation, const QString &id, const QString &value, qulonglong expected);
     DocumentSession &owner_;

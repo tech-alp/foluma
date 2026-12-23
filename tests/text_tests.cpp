@@ -125,6 +125,23 @@ private slots:
             QCOMPARE(live.format->source(), raw);
         }
     }
+    void formatSourceWorksWithoutAnEditor()
+    {
+        using foluma::quick::LiveMarkdown;
+        const auto bold = LiveMarkdown::formatSource("paragraph", "one two\nthree", 4, -1, "**");
+        QCOMPARE(bold["text"].toString(), QString("one **two\nthree**"));
+        QVERIFY(bold["shown"].toBool() && bold["formats"].toStringList().isEmpty());
+        const auto plain =
+            LiveMarkdown::formatSource("paragraph", bold["text"].toString(), bold["start"].toInt(), -1, "**");
+        QCOMPARE(plain["text"].toString(), QString("one two\nthree"));
+        QCOMPARE(plain["formats"].toStringList(), QStringList{"**"});
+        QCOMPARE(LiveMarkdown::formatSource("list", "- a\n- b", 0, -1, "*")["text"].toString(),
+                 QString("- *a*\n- *b*"));
+        // Nothing is written into a block that is not plain text.
+        const auto code = LiveMarkdown::formatSource("list", "```\nx\n```", 0, -1, "**");
+        QVERIFY(!code["shown"].toBool());
+        QCOMPARE(code["text"].toString(), QString("```\nx\n```"));
+    }
     void liveMarkdownHidesOnlyMarkup_data()
     {
         QTest::addColumn<QString>("kind");

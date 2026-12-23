@@ -743,7 +743,7 @@ BlockSweep {
             Rich.LiveMarkdown {
                 id: formatter
                 textDocument: edit.textDocument
-                kind: block.blockType === "task" ? "heading" : block.blockType === "check" ? "paragraph" : block.blockType === "markdown" ? "list" : block.blockType
+                kind: view.textKind(block.blockType) || block.blockType
                 font: edit.font
                 struck: block.checked
                 linkColor: view.accent
@@ -898,7 +898,7 @@ BlockSweep {
                             richText.deselect();
                     }
                     function onFormatRequested(format: string, url: string): void {
-                        const range = area.table || area.code || edit.readOnly ? null : area.selectedRange();
+                        const range = view.hasRange || area.table || area.code || edit.readOnly ? null : area.selectedRange();
                         if (!range)
                             return;
                         const at = formatter.toggleFormat(range.start, range.end, format, url);

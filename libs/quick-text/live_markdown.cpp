@@ -514,6 +514,25 @@ QStringList LiveMarkdown::formats(int start, int end) const
     }
     return out;
 }
+QVariantMap LiveMarkdown::formatSource(const QString &kind, const QString &source, int start, int end,
+                                       const QString &format)
+{
+    QTextDocument document;
+    // A document reports its changes only once it has a layout.
+    document.documentLayout();
+    LiveMarkdown live;
+    live.kind_ = kind;
+    document.setPlainText(live.fromSource(source));
+    live.attach(&document);
+    live.parse();
+    QPoint range{std::max(0, start), end < 0 ? int(live.text_.size()) : std::min(end, int(live.text_.size()))};
+    const bool shown = live.parsedExact_ && !live.shownText(range.x(), range.y()).trimmed().isEmpty();
+    const auto formats = live.formats(range.x(), range.y());
+    if (shown && !format.isEmpty()) {
+        range = live.toggleFormat(range.x(), range.y(), format);
+    }
+    return {{"text", live.source()}, {"start", range.x()}, {"end", range.y()}, {"formats", formats}, {"shown", shown}};
+}
 // Plans the change for text on one line: which characters go, and what is written before each position.
 void LiveMarkdown::spanFormat(int start, int end, unsigned char style, bool remove, const QString &open,
                               const QString &close, std::vector<bool> &drop, std::vector<QString> &insert) const

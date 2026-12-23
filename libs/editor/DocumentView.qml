@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Foluma.Text as Rich
 
 // One ListView for the whole document. State is kept by block id, never by delegate item,
 // because the view destroys delegates that scroll out.
@@ -316,6 +317,7 @@ ListView {
         sweepRow = -1;
         // Keyboard copy and delete act on the view while text across blocks is selected.
         if (hasRange) {
+            publishSpan();
             adoptRange(backwards);
             forceActiveFocus();
         }
@@ -400,8 +402,78 @@ ListView {
         const at = first.mapToItem(contentItem, first.textOrigin(rangeFrom).x, first.textOrigin(rangeFrom).y);
         anchor.x = at.x;
         anchor.y = at.y;
-        selectionFormats = [];
+        // A drag reports every move; its formats are read once, when it ends.
+        selectionFormats = sweepAnchor ? [] : spanFormats(spanTexts(""));
         selection = anchor;
+    }
+    // How LiveMarkdown reads a block type, or empty when its text cannot be formatted.
+    function textKind(type: string): string {
+        return ({
+                task: "heading",
+                heading: "heading",
+                check: "paragraph",
+                paragraph: "paragraph",
+                markdown: "list"
+            })[type] ?? "";
+    }
+    // The selected text of every block that can be formatted, before and after `format`.
+    function spanTexts(format: string): var {
+        const texts = [];
+        for (let row = rangeStart; hasRange && row <= rangeEnd; ++row) {
+            const data = blocks.block(blocks.idAt(row));
+            const kind = textKind(data.blockType);
+            if (!kind)
+                continue;
+            const part = spanPart(row);
+            const text = formatter.formatSource(kind, data.content, part.from, part.to, format);
+            if (text.shown)
+                texts.push(Object.assign({
+                    row
+                }, text));
+        }
+        return texts;
+    }
+    // Formats that all of these texts have.
+    function spanFormats(texts: var): var {
+        return texts.length ? texts[0].formats.filter(format => texts.every(text => text.formats.includes(format))) : [];
+    }
+    // Adds a format to all of the selected blocks, or takes it away when all of them have it, as one undo step.
+    function formatRange(format: string): void {
+        const texts = spanTexts(format);
+        const remove = spanFormats(texts).includes(format);
+        const contents = {};
+        let from = rangeFrom;
+        let to = rangeTo;
+        for (const text of texts) {
+            if (!remove && text.formats.includes(format))
+                continue;
+            contents[blocks.idAt(text.row)] = text.text;
+            // The same characters stay selected; the markup before them moved.
+            if (text.row === rangeStart)
+                from = text.start;
+            if (text.row === rangeEnd && to >= 0)
+                to = text.end;
+        }
+        const backwards = !!keyboardSelection && keyboardSelection.anchorRow > keyboardSelection.row;
+        formattingRange = true;
+        const written = blocks.setContents(contents, session.revision);
+        formattingRange = false;
+        if (!written)
+            return;
+        rangeFrom = from;
+        rangeTo = to;
+        ++rangeRevision;
+        publishSpan();
+        adoptRange(backwards);
+    }
+    // Any other change of the document clears the range, because it can move the text under it.
+    property bool formattingRange: false
+    onFormatRequested: format => {
+        if (hasRange)
+            formatRange(format);
+    }
+    Rich.LiveMarkdown {
+        id: formatter
     }
     // Copies the raw Markdown, so pasting elsewhere keeps the formatting.
     function copyRange(): void {
@@ -738,6 +810,8 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     model: blocks
     onRevisionChanged: {
+        if (formattingRange)
+            return;
         clearRange();
         if (selection.revision !== undefined && selection.revision !== revision)
             clearSelection();

@@ -1634,6 +1634,42 @@ private slots:
         QCOMPARE(ui.item("emptyHint_" + id)->property("text").toString(), QString("Bulleted list"));
     }
 
+    void formatsApplyToAllSelectedBlocksInOneStep()
+    {
+        const QString source("# Title\n\nOne **two** three.\n\n```\ncode\n```\n\n- a\n- b\n\nLast words.\n");
+        DesktopUi ui;
+        QVERIFY(ui.open(source.toUtf8(), {1200, 800}));
+        auto *model = ui.host.model();
+        auto *view = ui.item("documentScroll");
+        (void) ui.window->grabWindow();
+        QVERIFY(
+            QMetaObject::invokeMethod(view, "selectSpan", Q_ARG(int, 0), Q_ARG(int, 0), Q_ARG(int, 4), Q_ARG(int, 4)));
+        view->forceActiveFocus();
+        QTRY_VERIFY(ui.shown("selectionBar") && ui.shown("selectionBold"));
+        QVERIFY(!ui.shown("selectionLink"));
+        QVERIFY(!ui.item("selectionBold")->property("active").toBool());
+        ui.click("selectionBold");
+        const QString bold(
+            "# **Title**\n\n**One two three.**\n\n```\ncode\n```\n\n- **a**\n- **b**\n\n**Last** words.\n");
+        QCOMPARE(model->source(), bold);
+        QTRY_VERIFY(ui.item("selectionBold")->property("active").toBool());
+        // The active tool also looks active, at once and not only after a theme change.
+        const auto fill = [&](const char *tool) {
+            auto *item = ui.item(tool);
+            return ui.window->grabWindow().pixelColor(item->mapToScene({8, item->height() / 2}).toPoint());
+        };
+        QTRY_VERIFY(fill("selectionBold") != fill("selectionCode"));
+        QVERIFY(view->property("hasRange").toBool());
+        // The same text is still selected, so the shortcut takes the format away again.
+        QTest::keyClick(ui.window, Qt::Key_B, Qt::ControlModifier);
+        QCOMPARE(model->source(), QString(source).remove("**"));
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), bold);
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), source);
+        QVERIFY(!view->property("hasRange").toBool());
+    }
+
     void deleteAtParagraphBoundaryMergesAndKeepsCaret()
     {
         DesktopUi ui;

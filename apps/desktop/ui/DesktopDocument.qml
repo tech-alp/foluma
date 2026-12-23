@@ -1035,8 +1035,10 @@ Item {
         objectName: "selectionBar"
         readonly property var anchor: page.selection
         readonly property real textTop: page.y + (anchor.y || 0) - page.contentY
-        readonly property bool formats: doc.blocks.editable && !anchor.endBlockId
-        readonly property string typeName: formats && anchor.blockId ? (doc.blocks.count, doc.controller.model.revision, doc.textTypeName(anchor.blockId)) : ""
+        readonly property bool formats: doc.blocks.editable
+        // A link and a block type belong to one block; the other formats also work across blocks.
+        readonly property bool oneBlock: formats && !anchor.endBlockId
+        readonly property string typeName: oneBlock && anchor.blockId ? (doc.blocks.count, doc.controller.model.revision, doc.textTypeName(anchor.blockId)) : ""
         function toggle(format: string): void {
             page.formatRequested(format, "");
         }
@@ -1139,6 +1141,7 @@ Item {
                 id: linkTool
                 objectName: "selectionLink"
                 format: "link"
+                visible: selectionBar.oneBlock
                 symbol: "link"
                 hint: active ? qsTr("Remove link") : qsTr("Add link")
                 onClicked: {

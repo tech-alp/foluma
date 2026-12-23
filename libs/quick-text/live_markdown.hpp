@@ -7,6 +7,7 @@
 #include <QQuickTextDocument>
 #include <QSyntaxHighlighter>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <vector>
 
@@ -59,6 +60,11 @@ public:
     // Adds one of these formats to the text, or takes it away when all of it has it, as one undo step.
     // Returns where the same text is now. Changes nothing when Markdown cannot write the result.
     Q_INVOKABLE QPoint toggleFormat(int start, int end, const QString &format, const QString &url = {});
+    // The same for Markdown that is in no editor. An end of -1 is the end of the text, and no format only
+    // reads. Returns the new `text`, `start` and `end`, the `formats` from before, and `shown`: whether
+    // there is text here that can be formatted.
+    Q_INVOKABLE static QVariantMap formatSource(const QString &kind, const QString &source, int start, int end,
+                                                const QString &format);
 signals:
     void quickDocumentChanged();
     void styleChanged();

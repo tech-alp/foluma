@@ -173,22 +173,36 @@ bool DocumentBlocks::submit(const char *operation, const QString &id, const QStr
     return owner_.submit({{owner_.session()->state().documentId, id.toStdString(), operation, value.toStdString()}},
                          expected);
 }
-bool DocumentBlocks::setContent(const QString &id, const QString &text, qulonglong expected)
+QString DocumentBlocks::markdown(const Row &target, const QString &content)
 {
-    const auto row = indexOf(id);
-    if (row < 0) {
-        return false;
-    }
-    const auto &target = rows_[static_cast<std::size_t>(row)];
-    auto markdown = text;
     if (target.block.type == "heading" || target.block.type == "task") {
         // A heading stays one line; its level comes from the block, not from the editor.
-        markdown = QString(target.block.level, u'#') + u' ' + text.simplified();
+        return QString(target.block.level, u'#') + u' ' + content.simplified();
     }
-    else if (target.block.type == "check") {
-        markdown = checkMarker.match(target.text).captured(0) + text;
+    if (target.block.type == "check") {
+        return checkMarker.match(target.text).captured(0) + content;
     }
-    return markdown == target.text || submit("block.text", id, markdown, expected);
+    return content;
+}
+bool DocumentBlocks::setContent(const QString &id, const QString &text, qulonglong expected)
+{
+    return setContents({{id, text}}, expected);
+}
+bool DocumentBlocks::setContents(const QVariantMap &contents, qulonglong expected)
+{
+    std::vector<Edit> edits;
+    for (auto it = contents.begin(); it != contents.end(); ++it) {
+        const auto row = indexOf(it.key());
+        if (row < 0) {
+            return false;
+        }
+        const auto &target = rows_[static_cast<std::size_t>(row)];
+        if (const auto text = markdown(target, it.value().toString()); text != target.text) {
+            edits.push_back(
+                {owner_.session()->state().documentId, it.key().toStdString(), "block.text", text.toStdString()});
+        }
+    }
+    return edits.empty() || owner_.submit(edits, expected);
 }
 QString DocumentBlocks::insertAfter(const QString &id, const QString &markdown, qulonglong expected)
 {
