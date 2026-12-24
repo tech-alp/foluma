@@ -5,6 +5,7 @@ import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
 import Foluma.Text as Rich
 import Foluma.Plan
+import Foluma.Editor
 
 // A compact card: done checkbox, title and a delete button that appears on hover.
 // The drag handle and status box stay in the tab order for keyboard users and
@@ -104,8 +105,8 @@ SK.Frame {
 
     contentItem: RowLayout {
         spacing: 0
-        KanbanIconButton {
-            radius: root.dragLayer.radiusSmall
+        ViewIconButton {
+            theme: root.dragLayer.theme
             objectName: "kanban-done-" + root.taskId
             Layout.alignment: Qt.AlignTop
             Layout.preferredWidth: 22
@@ -230,8 +231,8 @@ SK.Frame {
                 }
             }
         }
-        KanbanIconButton {
-            radius: root.dragLayer.radiusSmall
+        ViewIconButton {
+            theme: root.dragLayer.theme
             objectName: "kanban-delete-" + root.taskId
             // Keeps its place so the title does not reflow on hover.
             visible: root.editable || root.replica

@@ -14,7 +14,6 @@ qt_add_qml_module(
     question_model.hpp
     question_model.cpp
     QML_FILES
-    PathButton.qml
     QuestionBlock.qml
     QuestionOption.qml
     QuestionStage.qml

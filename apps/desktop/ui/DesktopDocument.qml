@@ -722,6 +722,14 @@ Item {
             buttonNormal: ["square", "buttonSmall", "filledTonal"]
             // Not "square" yet: the add button of the board keeps the look it had.
             buttonQuiet: ["buttonSmall", "ghost"]
+            // The icons of the views are the icons of the app.
+            icon: Component {
+                DesktopGlyph {
+                    symbol: parent?.symbol ?? ""
+                    size: parent?.size ?? 18
+                    color: parent?.color ?? "transparent"
+                }
+            }
         }
         bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
         onEditingEnded: doc.editing = false

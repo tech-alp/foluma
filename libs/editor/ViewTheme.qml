@@ -44,4 +44,6 @@ QtObject {
     property list<string> buttonPrimary
     property list<string> buttonNormal
     property list<string> buttonQuiet
+    // Draws a ViewIcon from the `symbol`, `size` and `color` of its parent. Filled by a host with an icon set.
+    property Component icon
 }

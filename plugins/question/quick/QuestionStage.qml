@@ -78,11 +78,13 @@ SK.Popup {
                 font.pixelSize: 14
                 color: root.theme.contentSecondary
             }
-            PathButton {
+            ViewIconButton {
+                size: 40
+                iconSize: 20
                 objectName: "questionStageClose"
                 theme: root.theme
                 text: qsTr("Close")
-                path: "M7 7l10 10M17 7L7 17"
+                symbol: "x"
                 onClicked: root.close()
             }
         }
@@ -93,15 +95,17 @@ SK.Popup {
             Layout.rightMargin: 20
             radius: root.theme.radius
             color: root.theme.surfaceContainer
-            PathButton {
+            ViewIconButton {
                 id: previous
+                size: 40
+                iconSize: 20
                 objectName: "questionStagePrevious"
                 x: 8
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.options.length > 1
                 theme: root.theme
                 text: qsTr("Previous option")
-                path: "M14 6l-6 6 6 6"
+                symbol: "caret-left"
                 onClicked: root.step(-1)
             }
             Item {
@@ -129,14 +133,16 @@ SK.Popup {
                     Accessible.name: root.option.name ?? ""
                 }
             }
-            PathButton {
+            ViewIconButton {
+                size: 40
+                iconSize: 20
                 objectName: "questionStageNext"
                 x: parent.width - width - 8
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.options.length > 1
                 theme: root.theme
                 text: qsTr("Next option")
-                path: "M10 6l6 6-6 6"
+                symbol: "caret-right"
                 onClicked: root.step(1)
             }
         }

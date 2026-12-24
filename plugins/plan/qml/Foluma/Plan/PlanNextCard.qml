@@ -37,22 +37,13 @@ Controls.AbstractButton {
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
     contentItem: Item {
-        // The label of a Basic button tints the icon.
-        Controls.Button {
+        ViewIcon {
             id: mark
-            width: 20
-            height: 20
             anchors.verticalCenter: parent.verticalCenter
-            focusPolicy: Qt.NoFocus
-            enabled: false
-            padding: 0
-            display: Controls.AbstractButton.IconOnly
-            icon.source: Qt.resolvedUrl("icons/" + (root.task.status === "done" ? "check-circle-fill" : root.task.status === "doing" ? "circle-half-fill" : "circle") + ".svg")
-            icon.width: 20
-            icon.height: 20
-            icon.color: root.ink
-            background: null
-            Accessible.ignored: true
+            theme: root.theme
+            symbol: root.task.status === "done" ? "check-circle-fill" : root.task.status === "doing" ? "circle-half-fill" : "circle"
+            size: 20
+            color: root.ink
         }
         Column {
             anchors.left: mark.right

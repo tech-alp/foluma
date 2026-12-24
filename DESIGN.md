@@ -229,13 +229,13 @@ Eklenti ne istediğini söyler, nasıl çizileceğine host karar verir. Görün�
 
 1. **Kendi çizimi** (kart, düğüm, ok): Rengi, yazı tipini ve köşeyi `ViewTheme`'den alır.
 2. **Rolü olmayan denetim** (menü, anahtar, metin alanı): StyleKit denetimini tarif adı yazmadan kullanır; host'un stili çizer.
-3. **Rolü olan denetim**: `Foluma.Editor` bileşenini kullanır ve yalnız rolü söyler. Bugün bu bileşen `ViewButton`'dır.
+3. **Rolü olan denetim**: `Foluma.Editor` bileşenini kullanır ve yalnız rolü söyler. Düğme için `ViewButton`, yalnız simgeli düğme için `ViewIconButton`, simge için `ViewIcon` vardır.
 
 Haritada renk durumu söyler: şimdi başlayabilen ya da sırada olan öğe `currentContainer`, kullanıcının seçtiği öğe `selectionContainer` alır. Seçim yapılınca onun yolunda olmayan öğeler solar. Harita sayfaya sığar; kendi kaydırması ve yakınlaştırması yoktur. Akış haritasında kutu sürüklenir: eski yeri kesik çizgiyle kalır, başka kutuyla hizalanınca `actionPrimary` kılavuz çizgisi görünür ve kutu oraya oturur. Ok, kutunun üstünden geçmez. Harita zemini `surfaceContainer`, üstündeki kart `surfaceCanvas` rengindedir. Ajanın değiştirmek istediği adım `actionPrimary` etiket taşır.
 
 Soru kartında kutu `surfaceContainer`, seçenek `surfaceCanvas` ve `radiusSmall` alır. Seçilen kart `currentContainer` zemin ve 2 px `actionPrimary` çerçeveyle ayrılır; `Öneri` etiketi seçim değildir. Seçmek göndermez: cevaplar kalemle aynı satırda birikir ve birlikte gider; düzenlerken bu satır araç çubuğunundur. Gönderilen soru tek satıra iner. Görselli seçenekler 560 px'ten geniş yerde yan yana, ötekiler alt alta durur. Resme basmak seçmez, onu pencerenin üstünde büyütür; seçenekler orada aynı yerde değişir.
 
-Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler.
+Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler; Qavsi simgesini de o verir. Eklenti simgeyi Phosphor adıyla ister, kendi SVG dosyasını ya da elle çizilmiş yolunu taşımaz.
 
 ## Do's and Don'ts
 

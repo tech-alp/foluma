@@ -72,8 +72,8 @@ Control {
                 elide: Text.ElideRight
                 Accessible.role: Accessible.Heading
             }
-            KanbanIconButton {
-                radius: root.dragLayer.radiusSmall
+            ViewIconButton {
+                theme: root.dragLayer.theme
                 objectName: root.stacked ? "kanbanAdd-" + root.status : ""
                 anchors.right: parent.right
                 anchors.rightMargin: 4

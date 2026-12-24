@@ -159,11 +159,13 @@ Column {
             id: controls
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
-            FlowButton {
+            ViewIconButton {
+                size: 32
                 objectName: "flowPrevious"
                 text: qsTr("Previous step")
                 theme: root.theme
-                path: "M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"
+                symbol: "caret-left"
+                ink: root.theme.contentSecondary
                 enabled: root.trail.length > 0
                 onClicked: {
                     root.stop();
@@ -172,19 +174,22 @@ Column {
                     root.currentId = root.steps[last].id;
                 }
             }
-            FlowButton {
+            ViewIconButton {
+                size: 32
                 objectName: "flowPlay"
                 text: root.playing ? qsTr("Pause") : qsTr("Play")
                 theme: root.theme
                 filled: true
-                path: root.playing ? "M7 5h4v14H7zM13 5h4v14h-4z" : "M8 5v14l11-7z"
+                symbol: root.playing ? "pause-fill" : "play-fill"
                 onClicked: root.playing ? root.stop() : root.play()
             }
-            FlowButton {
+            ViewIconButton {
+                size: 32
                 objectName: "flowNext"
                 text: qsTr("Next step")
                 theme: root.theme
-                path: "M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"
+                symbol: "caret-right"
+                ink: root.theme.contentSecondary
                 enabled: root.onward >= 0
                 onClicked: {
                     root.stop();

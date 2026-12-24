@@ -33,6 +33,24 @@ Item {
             text: "Add task"
         }
     }
+    ViewTheme {
+        id: iconTheme
+        icon: Component {
+            DesktopGlyph {
+                objectName: "hostIcon"
+                symbol: parent?.symbol ?? ""
+                size: parent?.size ?? 18
+                color: parent?.color ?? "transparent"
+            }
+        }
+    }
+    Component {
+        id: iconButton
+        ViewIconButton {
+            symbol: "plus"
+            text: "Add task"
+        }
+    }
     SignalSpy {
         id: clickedSpy
         signalName: "clicked"
@@ -42,6 +60,30 @@ Item {
         when: windowShown
         function init() {
             failOnWarning(/./);
+        }
+        function test_iconComesFromTheHost() {
+            const button = createTemporaryObject(iconButton, root, {
+                theme: iconTheme,
+                iconSize: 14
+            });
+            verify(!!button, "Component exists");
+            const icon = findChild(button, "hostIcon");
+            verify(!!icon, "Object exists");
+            compare(icon.name, "phosphor:plus");
+            compare(icon.size, 14);
+            button.symbol = "trash";
+            compare(icon.name, "phosphor:trash");
+            clickedSpy.target = button;
+            clickedSpy.clear();
+            mouseClick(button);
+            tryCompare(clickedSpy, "count", 1);
+
+            const plain = createTemporaryObject(iconButton, root, {
+                theme: plainTheme
+            });
+            verify(!!plain, "Component exists");
+            compare(findChild(plain, "hostIcon"), null);
+            verify(plain.contentItem.implicitWidth > 0);
         }
         function create(theme, role) {
             const button = createTemporaryObject(viewButton, root, {

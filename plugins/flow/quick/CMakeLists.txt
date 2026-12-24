@@ -15,7 +15,6 @@ qt_add_qml_module(
     flow_map_model.cpp
     QML_FILES
     FlowBlock.qml
-    FlowButton.qml
     FlowCard.qml
     FlowLink.qml
     FlowMap.qml

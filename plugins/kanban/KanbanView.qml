@@ -116,6 +116,7 @@ Control {
         anchors.fill: parent
         spacing: 8
         KanbanToolbar {
+            theme: root.theme
             Layout.fillWidth: true
             headingFont: root.headingFont
             foreground: root.foreground
@@ -180,6 +181,7 @@ Control {
     }
     KanbanDragLayer {
         id: boardDrag
+        theme: root.theme
         anchors.fill: parent
         sourceModel: root.sourceModel
         editable: root.editable

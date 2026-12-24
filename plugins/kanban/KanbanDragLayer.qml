@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
 import Foluma.Plan
+import Foluma.Editor
 
 Item {
     id: root
@@ -13,6 +14,7 @@ Item {
     property color accentColor: textPalette.highlight
     // Family of the cards. Since Qt 6.12.1 a StyleKit control takes the font of the style before the one around it.
     required property string fontFamily
+    required property ViewTheme theme
     required property int radius
     required property int radiusSmall
     property bool motionEnabled: true

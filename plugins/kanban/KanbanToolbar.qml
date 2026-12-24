@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import Qt.labs.StyleKit as SK
 import QtQuick.Layouts
+import Foluma.Editor
 
 RowLayout {
     id: root
@@ -14,6 +15,7 @@ RowLayout {
     required property color foreground
     required property real actionSpacing
     required property int radius
+    required property ViewTheme theme
     required property int radiusSmall
     spacing: actionSpacing
     required property bool stacked
@@ -110,14 +112,13 @@ RowLayout {
         color: root.foreground
         elide: Text.ElideRight
     }
-    KanbanIconButton {
+    ViewIconButton {
         id: addButton
         // A group has its own button.
         visible: !root.stacked
         objectName: "kanbanAddTask"
         symbol: "plus"
-        ink: root.foreground
-        radius: root.radiusSmall
+        theme: root.theme
         enabled: root.editable
         Accessible.name: qsTr("Add a task")
         ToolTip.text: Accessible.name
@@ -141,12 +142,11 @@ RowLayout {
             }
         }
     }
-    KanbanIconButton {
+    ViewIconButton {
         id: settingsButton
         objectName: "kanbanBoardSettings"
         symbol: "sliders-horizontal"
-        ink: root.foreground
-        radius: root.radiusSmall
+        theme: root.theme
         Accessible.name: qsTr("Board settings")
         ToolTip.text: Accessible.name
         ToolTip.visible: hovered

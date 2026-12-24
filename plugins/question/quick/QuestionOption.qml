@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import QtQuick.Shapes
 import Foluma.Editor
 import Foluma.Text as Rich
 
@@ -102,22 +101,12 @@ Controls.AbstractButton {
                         color: enlarge.hovered || enlarge.down ? root.theme.actionPrimary : root.theme.surfaceContainer
                         border.width: enlarge.visualFocus ? 2 : 1
                         border.color: enlarge.visualFocus ? root.theme.actionPrimary : root.theme.outlineSubtle
-                        Shape {
+                        ViewIcon {
                             anchors.centerIn: parent
-                            width: 24
-                            height: 24
-                            scale: 0.7
-                            preferredRendererType: Shape.CurveRenderer
-                            ShapePath {
-                                strokeWidth: 2.4
-                                strokeColor: enlarge.hovered || enlarge.down ? root.theme.actionForeground : root.theme.contentPrimary
-                                fillColor: "transparent"
-                                capStyle: ShapePath.RoundCap
-                                joinStyle: ShapePath.RoundJoin
-                                PathSvg {
-                                    path: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"
-                                }
-                            }
+                            theme: root.theme
+                            symbol: "arrows-out-simple"
+                            size: 16
+                            color: enlarge.hovered || enlarge.down ? root.theme.actionForeground : root.theme.contentPrimary
                         }
                     }
                 }
