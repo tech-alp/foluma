@@ -235,6 +235,8 @@ Haritada renk durumu söyler: şimdi başlayabilen ya da sırada olan öğe `cur
 
 Görselin açıklaması görselin altında ortada durur, genişliğini aşmaz ve soluk renktedir. Boş açıklama okurken yer tutmaz.
 
+`^` ile başlayan paragrafın ilk harfi üç satır boyunda, metnin yazı tipinde ve kalın durur. Üstü ilk satırın büyük harfiyle, altı üçüncü satırla hizalanır. Ç gibi kuyruklu harfin yanında dört satır durur. Paragraf yazılırken harf normal boyuna döner.
+
 Soru kartında kutu `surfaceContainer`, seçenek `surfaceCanvas` ve `radiusSmall` alır. Seçilen kart `currentContainer` zemin ve 2 px `actionPrimary` çerçeveyle ayrılır; `Öneri` etiketi seçim değildir. Seçmek göndermez: cevaplar kalemle aynı satırda birikir ve birlikte gider; düzenlerken bu satır araç çubuğunundur. Gönderilen soru tek satıra iner. Görselli seçenekler 560 px'ten geniş yerde yan yana, ötekiler alt alta durur. Resme basmak seçmez, onu pencerenin üstünde büyütür; seçenekler orada aynı yerde değişir.
 
 Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler; Qavsi simgesini, açılan kartı ve ipucunu da o verir. Eklenti simgeyi Phosphor adıyla ister, kendi SVG dosyasını ya da elle çizilmiş yolunu taşımaz.

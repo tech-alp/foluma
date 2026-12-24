@@ -482,7 +482,12 @@ BlockSweep {
             // The editor formats its own text, so what is shown and what is edited are one item and share
             // positions. Tables, code and text that cannot be formatted in place still show a rendering
             // until the caret enters; rawAt and renderedAt map between the two.
-            readonly property bool live: formatter.exact
+            readonly property bool live: formatter.exact && !capped
+            readonly property string dropCap: block.blockType === "paragraph" ? view.dropCap(block.content) : ""
+            // The editor cannot set lines beside a large letter, so such a paragraph is a rendering until it is written in.
+            readonly property bool capped: !!dropCap && !edit.activeFocus && edit.selectionStart === edit.selectionEnd
+            // Rendered text has a space for a line end. Same length, so positions stay equal.
+            readonly property string written: dropCap ? block.content.replace(/\n/g, " ") : block.content
             readonly property TextEdit shown: live ? edit : richText
             readonly property bool rich: table || (!live && !edit.activeFocus && edit.selectionStart === edit.selectionEnd)
             readonly property real firstLineCenter: {
@@ -492,7 +497,7 @@ BlockSweep {
                 const first = edit.positionToRectangle(0);
                 return edit.y + first.y + first.height / 2;
             }
-            height: edit.y + (rich ? (table ? tablePreview.height : richText.implicitHeight) : edit.implicitHeight) + (table ? 8 : inset)
+            height: edit.y + (rich ? (table ? tablePreview.height : Math.max(richText.implicitHeight, capped ? capital.lineStep * capital.lines : 0)) : edit.implicitHeight) + (table ? 8 : inset)
 
             // Raw offset for a rendered position: rendered characters are matched in order and markup is
             // skipped. A start lands on the next shown character, an end right after the previous one.
@@ -500,7 +505,7 @@ BlockSweep {
                 if (live)
                     return formatter.snap(position, end);
                 const shown = richText.getText(0, richText.length);
-                const raw = block.content;
+                const raw = written;
                 let next = 0;
                 for (let i = 0; i < shown.length; ++i) {
                     if (end && i >= position)
@@ -568,7 +573,7 @@ BlockSweep {
                 anchor.y = at.y;
                 const last = item.positionToRectangle(item.selectionEnd);
                 anchor.bottom = at.y + last.y + last.height - mark.y;
-                view.selectionFormats = live ? formatter.formats(range.start, range.end) : [];
+                view.selectionFormats = formatter.exact ? formatter.formats(range.start, range.end) : [];
                 view.activeBlockId = block.blockId;
                 view.selection = anchor;
             }
@@ -649,7 +654,7 @@ BlockSweep {
                 if (live)
                     return raw;
                 const shown = richText.getText(0, richText.length);
-                const content = block.content;
+                const content = written;
                 let next = 0;
                 for (let i = 0; i < shown.length; ++i) {
                     const found = content.indexOf(shown[i], next);
@@ -673,6 +678,9 @@ BlockSweep {
                 const unit = text.charCodeAt(next);
                 if (unit >= 0xdc00 && unit <= 0xdfff)
                     next += direction;
+                // The letter of a drop cap stands at 1, before the end of its frame and of its paragraph.
+                if (direction < 0 && dropCap && next > dropCap.length && next < dropCap.length + 3)
+                    next = dropCap.length;
                 return rawAt(next, direction > 0);
             }
             function verticalSelectionPosition(previous: int, direction: int, x: real): int {
@@ -865,12 +873,14 @@ BlockSweep {
                 // The raw editor had the drag: map its position, then hand the keyboard to the view so the
                 // editor commits and the block shows its rendering again.
                 const local = edit.mapFromItem(null, scenePoint.x, scenePoint.y);
-                const position = renderedAt(edit.positionAt(local.x, local.y));
+                const raw = edit.positionAt(local.x, local.y);
+                const position = renderedAt(raw);
                 edit.deselect();
                 // The list is a focus scope: without this, forceActiveFocus would hand focus back to the editor.
                 edit.focus = false;
                 view.forceActiveFocus();
-                return position;
+                // Without the caret a drop cap is a rendering again, with other positions.
+                return dropCap ? renderedAt(raw) : position;
             }
             function selectRendered(from: int, to: int): void {
                 const clamp = value => Math.max(0, Math.min(shown.length, value));
@@ -1377,12 +1387,12 @@ BlockSweep {
                 textFormat: TextEdit.RichText
                 // The block gap comes from the list, so drop the renderer's paragraph and list margins.
                 // A done item reads as done: struck through and muted.
-                text: area.live ? "" : block.checked ? "<div style=\"text-decoration: line-through\">" + renderer.html + "</div>" : renderer.html
+                text: area.live ? "" : area.dropCap ? renderer.html.replace("<p>^" + area.dropCap, capital.place + "<p>") : block.checked ? "<div style=\"text-decoration: line-through\">" + renderer.html + "</div>" : renderer.html
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true
                 persistentSelection: true
                 font: edit.font
-                color: block.checked ? view.muted : view.bodyForeground
+                color: area.done ? view.muted : view.bodyForeground
                 selectionColor: view.selectionColor
                 selectedTextColor: view.selectedTextColor
                 onSelectedTextChanged: area.publishSelection(richText)
@@ -1413,6 +1423,39 @@ BlockSweep {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: point => area.annotate(richText, point.position)
+                }
+            }
+            // From the top of the capitals in the first line down to the third line. The text keeps the place free
+            // with a frame that holds the letter unseen, so it can still be selected and copied.
+            Text {
+                id: capital
+                readonly property real lineStep: capitalMetrics.lineSpacing * view.paragraphLineHeight / 100
+                readonly property real bodyCapital: -capitalMetrics.tightBoundingRect("H").y
+                // The ink of the letter at 100 px. An accent counts into its height, so nothing stands above the line.
+                readonly property rect ink: hundred.tightBoundingRect(area.dropCap)
+                // A tail such as the one of Ç needs the fourth line too.
+                readonly property int lines: (ink.y + ink.height) * font.pixelSize / 100 > lineStep / 3 ? 4 : 3
+                readonly property string place: "<table style=\"float:left\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" width=\"" + Math.ceil(implicitWidth + 8) + "\"><tr><td><p style=\"-qt-line-height-type:fixed;line-height:" + Math.round(lineStep * (lines - 0.5)) + "px\"><span style=\"font-size:1px;color:transparent\">" + area.dropCap + "</span></p></td></tr></table>"
+                objectName: "dropCap_" + block.blockId
+                visible: area.capped
+                x: richText.x
+                y: richText.y + lineStep * 2 + capitalMetrics.ascent - baselineOffset
+                text: area.dropCap
+                textFormat: Text.PlainText
+                font.family: edit.font.family
+                font.weight: Font.Bold
+                font.pixelSize: Math.max(1, Math.round((lineStep * 2 + bodyCapital) * 100 / Math.max(-ink.y, -hundred.tightBoundingRect("H").y)))
+                color: area.done ? view.muted : view.foreground
+                Accessible.ignored: true
+                FontMetrics {
+                    id: capitalMetrics
+                    font: edit.font
+                }
+                FontMetrics {
+                    id: hundred
+                    font.family: edit.font.family
+                    font.weight: Font.Bold
+                    font.pixelSize: 100
                 }
             }
             // Ctrl+click opens a link and leaves the caret where it is. Every other press goes to the text below.

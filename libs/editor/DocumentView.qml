@@ -526,6 +526,10 @@ ListView {
                 markdown: "list"
             })[type] ?? "";
     }
+    // First letter of a paragraph that starts with "^" and a letter: it is drawn large, three lines deep.
+    function dropCap(content: string): string {
+        return content.match(/^\^([0-9A-Za-z\u00c0-\ud7ff][\u0300-\u036f]*)/)?.[1] ?? "";
+    }
     // The selected text of every block that can be formatted, before and after `format`.
     function spanTexts(format: string): var {
         const texts = [];

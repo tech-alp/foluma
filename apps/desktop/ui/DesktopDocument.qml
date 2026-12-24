@@ -195,13 +195,18 @@ Item {
             label: qsTr("Quote"),
             symbol: "quotes",
             prefix: "> "
+        },
+        {
+            label: qsTr("Drop cap"),
+            symbol: "text-aa",
+            prefix: "^"
         }
     ]
     // Name of a block's type in textTypes, or empty when it cannot turn into another one.
     function textTypeName(id: string): string {
         const data = blocks.block(id);
         const prefix = {
-            paragraph: "",
+            paragraph: page.dropCap(data.content ?? "") ? "^" : "",
             check: "- [ ] ",
             heading: "#".repeat(data.level) + " "
         }[data.blockType];
@@ -211,7 +216,10 @@ Item {
         return textTypes.find(type => type.prefix === prefix)?.label ?? qsTr("Heading");
     }
     function turnInto(target: string, prefix: string, caret = -1): void {
-        const content = blocks.block(target).content;
+        const data = blocks.block(target);
+        // The mark of a drop cap is part of the text, unlike the other prefixes.
+        const marked = data.blockType === "paragraph" && !!page.dropCap(data.content);
+        const content = marked ? data.content.slice(1) : data.content;
         const row = blocks.indexOf(target);
         if (!prefix && !content) {
             // Markdown has no empty paragraph: the empty line takes the place of the block.
@@ -220,8 +228,11 @@ Item {
             return;
         }
         // A block gets a new id with its new type.
-        if (blocks.replaceRange(target, prefix + content, [], controller.model.revision))
-            page.focusTextAt(blocks.idAt(row), caret);
+        if (!blocks.replaceRange(target, prefix + content, [], controller.model.revision))
+            return;
+        // The large letter shows only without the caret, so a block that did not have it does not get it.
+        if (prefix !== "^" || caret >= 0)
+            page.focusTextAt(blocks.idAt(row), caret < 0 ? caret : Math.max(0, caret + (prefix === "^") - marked));
     }
     // Shortcuts for the first entries of textTypes: body text and the headings.
     readonly property int typeKeys: 4

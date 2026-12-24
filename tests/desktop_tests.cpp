@@ -3054,6 +3054,80 @@ private slots:
         QCOMPARE(ui.host.model()->source(), QString::fromUtf8(original));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void dropCapStandsThreeLinesDeepUntilTheTextIsWritten()
+    {
+        DesktopUi ui;
+        const QByteArray original(
+            "^Make **your** text stand\nout with a large letter. The lines beside it are shorter, "
+            "and the ones below it take the whole width of the column again, as in a book that "
+            "opens a chapter with one. This needs some more words to fill four lines.\n\nNext.\n");
+        QVERIFY2(ui.open(original, {1000, 800}), qPrintable(ui.warnings.join("\n")));
+        (void) ui.window->grabWindow();
+        auto *letter = ui.item("dropCap_b1");
+        auto *rich = ui.item("blockRich_b1");
+        auto *edit = ui.item("blockEditor_b1");
+        QVERIFY(letter && letter->isVisible() && rich->isVisible());
+        QCOMPARE(letter->property("text").toString(), "M");
+        // Three lines start beside the letter and the fourth one below it.
+        const auto line = [&](int position) {
+            QRectF rect;
+            QMetaObject::invokeMethod(rich, "positionToRectangle", Q_RETURN_ARG(QRectF, rect), Q_ARG(int, position));
+            return rect;
+        };
+        QMap<int, qreal> starts;
+        // The frame of the letter takes the first four positions.
+        for (int i = 4; i < rich->property("length").toInt(); ++i) {
+            const auto rect = line(i);
+            const int y = qRound(rect.y());
+            starts[y] = starts.contains(y) ? std::min(starts[y], rect.x()) : rect.x();
+        }
+        const auto lefts = starts.values();
+        QVERIFY(lefts.size() >= 4);
+        for (int i = 0; i < 3; ++i) {
+            QVERIFY(lefts[i] >= letter->width());
+        }
+        QCOMPARE(lefts[3], 0.0);
+        // Selecting all of the rendering quotes the Markdown from the letter on.
+        QMetaObject::invokeMethod(rich, "selectAll");
+        const auto quote = ui.item("documentScroll")->property("selection").toMap().value("quote").toString();
+        QVERIFY2(quote.startsWith("Make **your** text stand\nout") && quote.endsWith("four lines."), qPrintable(quote));
+        QMetaObject::invokeMethod(rich, "deselect");
+        // The keyboard steps over the end of the frame, and not into it.
+        const auto step = [&](int from, int direction) {
+            int to = -1;
+            QMetaObject::invokeMethod(ui.item("block_b1"), "horizontalSelectionPosition", Q_RETURN_ARG(int, to),
+                                      Q_ARG(int, from), Q_ARG(int, direction));
+            return to;
+        };
+        QCOMPARE(step(2, -1), 1);
+        QCOMPARE(step(1, 1), 2);
+        QCOMPARE(step(2, 1), 3);
+        // A click puts the caret where it was made and shows the text as it is written.
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(rich, 6) + QPoint(1, 0));
+        QTRY_VERIFY(edit->hasActiveFocus() && !letter->isVisible() && !rich->isVisible());
+        QCOMPARE(edit->property("cursorPosition").toInt(), 4);
+        ui.editor("Next.")->forceActiveFocus();
+        QTRY_VERIFY(letter->isVisible());
+        // Turning it into another type takes the mark away, and back brings it again.
+        auto *page = ui.item("desktopDocument");
+        QVERIFY(page);
+        const auto turn = [&](const QString &prefix) {
+            QMetaObject::invokeMethod(page, "turnInto", Q_ARG(QString, ui.host.model()->blocks()->idAt(0)),
+                                      Q_ARG(QString, prefix), Q_ARG(QVariant, -1));
+        };
+        turn("## ");
+        QVERIFY(ui.host.model()->source().startsWith("## Make **your**"));
+        QVERIFY(ui.host.model()->undo());
+        turn("");
+        QVERIFY(ui.host.model()->source().startsWith("Make **your**"));
+        // The block has the caret now, and the letter shows only without it.
+        QTRY_VERIFY(ui.item("blockEditor_" + ui.host.model()->blocks()->idAt(0))->hasActiveFocus());
+        ui.editor("Next.")->forceActiveFocus();
+        turn("^");
+        QCOMPARE(ui.host.model()->source(), QString::fromUtf8(original));
+        QTRY_VERIFY(ui.shown("dropCap_" + ui.host.model()->blocks()->idAt(0)));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void codeColoursKeepCategoriesWithRoleContrast()
     {
         DesktopUi ui;

@@ -277,6 +277,10 @@
         <translation>Alıntı</translation>
     </message>
     <message>
+        <source>Drop cap</source>
+        <translation>Büyük baş harf</translation>
+    </message>
+    <message>
         <source>Text</source>
         <translation>Metin</translation>
     </message>
