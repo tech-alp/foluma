@@ -1,4 +1,5 @@
 #include "markdown_ast.hpp"
+#include <algorithm>
 #include <foluma/render.hpp>
 #include <memory>
 
@@ -33,6 +34,15 @@ std::string literal(cmark_node *node)
 {
     const auto value = cmark_node_get_literal(node);
     return value ? escaped(value) : std::string{};
+}
+// The layout line under an image belongs to the editor. Any other comment stays visible.
+bool isImageMarker(std::string_view html)
+{
+    while (!html.empty() && (html.back() == '\n' || html.back() == '\r' || html.back() == ' ' || html.back() == '\t')) {
+        html.remove_suffix(1);
+    }
+    html.remove_prefix(std::min(html.find_first_not_of(" \t"), html.size()));
+    return html.starts_with("<!-- foluma-image:") && html.find("-->") == html.size() - 3;
 }
 void appendPlain(cmark_node *node, std::string &out, unsigned depth = 0)
 {
@@ -95,7 +105,8 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool pre
                 result.html += "&nbsp;</p>";
             }
             render(child, result, depth + 1, preserveLineSpacing);
-            previousEnd = cmark_node_get_end_line(child);
+            // cmark ends a one-line comment on the line before it.
+            previousEnd = std::max(firstLine, cmark_node_get_end_line(child));
         }
         break;
     }
@@ -150,7 +161,9 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool pre
         result.html += literal(node);
         break;
     case CMARK_NODE_HTML_BLOCK:
-        result.html += "<pre>" + literal(node) + "</pre>";
+        if (const auto value = cmark_node_get_literal(node); !value || !isImageMarker(value)) {
+            result.html += "<pre>" + literal(node) + "</pre>";
+        }
         break;
     case CMARK_NODE_EMPH:
         pair("<em>", "</em>");
@@ -167,7 +180,7 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool pre
     }
     case CMARK_NODE_IMAGE:
         result.omittedImages = true;
-        pair("[", "]");
+        pair("<em>", "</em>");
         break;
     default: {
         const std::string_view type(cmark_node_get_type_string(node));

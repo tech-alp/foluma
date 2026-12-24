@@ -32,7 +32,7 @@ Bu yaprak projenin gerçek geçmişi. Her damar bir commit, uzunluğu değişen 
     { "id": "board", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "corner", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "sharp", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
-    { "id": "card", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "card", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "leak", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
     { "id": "qraft", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
     { "id": "fab", "status": "todo", "note": "", "reviewed": false, "stage": "upstream", "dependsOn": [] },
@@ -96,7 +96,7 @@ SVG çizimler Retina ekranda keskin. PNG görseller 1040 pikselde çözüldüğ�
 ## Karttaki ham yorum
 <!-- foluma-task:card -->
 
-Görevde görsel varsa kart, görselin ayar satırını düz yazı olarak basıyor. Kart da gereğinden uzun oluyor.
+Görevde görsel varsa kart, görselin ayar satırını düz yazı olarak basıyordu. Şimdi yalnız görselin adını italik gösteriyor. Eski hali:
 
 ![Foluma'dan alınan gerçek görüntü: kartta foluma-image yorumu görünüyor](kart-kanit.png)
 <!-- foluma-image: width=215 -->

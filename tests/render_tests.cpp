@@ -44,6 +44,13 @@ TEST_CASE("Document HTML and images never become markup or resource references")
     CHECK(result.omittedImages);
     CHECK(result.linkTargets.empty());
 }
+TEST_CASE("The layout line of an image is not shown and other comments are")
+{
+    const auto html = renderMarkdown("![A *leaf*](a.png)\n<!-- foluma-image: width=1040 -->\n\nAfter\n", true).html;
+    CHECK(html == "<p><em>A <em>leaf</em></em></p><p>&nbsp;</p><p>After</p>");
+    CHECK(renderMarkdown("<!-- foluma-image: --> hidden? -->\n").html.find("hidden?") != std::string::npos);
+    CHECK(renderMarkdown("<!-- a remark -->\n").html.find("a remark") != std::string::npos);
+}
 TEST_CASE("Links use generated internal tokens instead of external hrefs")
 {
     auto result = renderMarkdown("[Qt](https://doc.qt.io/qt-6/) and [unsafe](javascript:alert%281%29) and "
