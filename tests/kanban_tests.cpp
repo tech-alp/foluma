@@ -77,6 +77,22 @@ struct Board
         }
     }
     QQuickItem *item(const QString &name) { return named(root, name); }
+    // The live card of a task. The list keeps removed cards in a pool, under the same name, visible but never drawn.
+    QQuickItem *card(const QString &id)
+    {
+        auto *source = root->property("sourceModel").value<PlanListModel *>();
+        if (!source) {
+            return nullptr;
+        }
+        const auto status = source->task(id)["status"].toString();
+        auto *list = item("kanban-list-" + status);
+        QQuickItem *slot = nullptr;
+        if (list) {
+            QMetaObject::invokeMethod(list, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, slot),
+                                      Q_ARG(int, source->statusIndexOfTask(id, status)));
+        }
+        return slot && slot->property("taskId").toString() == id ? slot : nullptr;
+    }
     QPoint center(const QString &name)
     {
         const auto i = item(name);
@@ -87,15 +103,7 @@ struct Board
         QQuickItem *handle = nullptr;
         if (!QTest::qWaitFor(
                 [&] {
-                    auto current = root->property("sourceModel").value<PlanListModel *>();
-                    if (!current) {
-                        return false;
-                    }
-                    const auto drop = item("drop-" + current->task(id)["status"].toString());
-                    if (!drop) {
-                        return false;
-                    }
-                    handle = named(drop->parentItem(), "kanban-title-" + id);
+                    handle = named(card(id), "kanban-title-" + id);
                     return handle && handle->isVisible() && handle->isEnabled() && handle->width() > 0 &&
                            handle->height() > 0;
                 },
@@ -450,32 +458,15 @@ private slots:
         QVERIFY(ui.model.undo());
         QCOMPARE(ui.model.source(), original);
 
-        // After undo the old delegate may still exist in the other column.
-        const auto buttonInOriginalColumn = [&ui]() -> QQuickItem * {
-            const auto status = ui.model.task("b")["status"].toString();
-            const auto *drop = ui.item("drop-" + status);
-            if (!drop) {
-                return nullptr;
-            }
-            auto *button = named(drop->parentItem(), "kanban-delete-b");
-            return button && button->isVisible() && button->width() > 0 ? button : nullptr;
-        };
+        const auto deleteButton = [&ui] { return named(ui.card("b"), "kanban-delete-b"); };
         QTest::mouseMove(&ui.window, QPoint(1, 1));
-        QTRY_VERIFY(buttonInOriginalColumn() && !buttonInOriginalColumn()->isEnabled());
+        QTRY_VERIFY(deleteButton() && deleteButton()->width() > 0 && !deleteButton()->isEnabled());
         const auto target = [&] {
-            const auto *button = buttonInOriginalColumn();
+            const auto *button = deleteButton();
             return button->mapToScene(button->boundingRect().center()).toPoint();
         };
-        // A move can arrive before the new card takes hover, and a repeated move to the same point has no effect.
-        const auto hovered = [&] {
-            if (!buttonInOriginalColumn()) {
-                return false;
-            }
-            QTest::mouseMove(&ui.window, QPoint(1, 1));
-            QTest::mouseMove(&ui.window, target());
-            return buttonInOriginalColumn() && buttonInOriginalColumn()->isEnabled();
-        };
-        QTRY_VERIFY(hovered());
+        QTest::mouseMove(&ui.window, target());
+        QTRY_VERIFY(deleteButton() && deleteButton()->isEnabled());
         QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, target());
         QTRY_COMPARE(ui.model.rowCount(), 1);
         QVERIFY(ui.model.task("b").isEmpty());
