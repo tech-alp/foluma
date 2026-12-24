@@ -237,3 +237,4 @@ Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif ad
 - Bir yüzeyde birden çok `key` düğmesi kullanma.
 - Düzenleme araçlarına ve menü satırlarına odak verme; imleç belgede kalır.
 - Enter tuşunu iş silen seçeneğe bağlama.
+- Görünür metni İngilizce yaz ve `qsTr()` içine al. Çevrilen metin listesini `Repeater` modeli yapma; model satır sayısı olsun, satır metnini sıra numarasıyla okusun. Yoksa dil değişince denetimler baştan kurulur.

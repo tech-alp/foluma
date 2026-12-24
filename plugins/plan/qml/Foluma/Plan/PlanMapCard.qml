@@ -127,7 +127,7 @@ Controls.Button {
                     Text {
                         id: warning
                         anchors.centerIn: parent
-                        text: qsTr("▲ %1 adım bekliyor").arg(root.node.blocked)
+                        text: qsTr("▲ %1 waiting").arg(root.node.blocked)
                         color: root.mapTheme.statusWarning
                         font.family: root.mapTheme.fontFamily
                         font.pixelSize: 11
@@ -145,7 +145,7 @@ Controls.Button {
                 Text {
                     id: nowLabel
                     anchors.centerIn: parent
-                    text: qsTr("Şimdi burada")
+                    text: qsTr("You are here")
                     color: root.mapTheme.actionContent
                     font.family: root.mapTheme.fontFamily
                     font.pixelSize: 11
@@ -177,7 +177,7 @@ Controls.Button {
         width: 24
         height: 28
         padding: 5
-        Accessible.name: qsTr("%1 işlemleri").arg(root.node.title)
+        Accessible.name: qsTr("Actions for %1").arg(root.node.title)
         contentItem: PlanMapIcon {
             name: "more"
             color: root.mapTheme.contentSecondary
@@ -192,22 +192,22 @@ Controls.Button {
             id: menu
             y: more.height
             Controls.MenuItem {
-                text: qsTr("Ayrıntıları göster")
+                text: qsTr("Show details")
                 onTriggered: root.clicked()
             }
             Controls.MenuSeparator {}
             Controls.MenuItem {
-                text: qsTr("Bekliyor")
+                text: qsTr("To do")
                 enabled: root.editable
                 onTriggered: root.statusRequested("todo")
             }
             Controls.MenuItem {
-                text: qsTr("Yapılıyor")
+                text: qsTr("In progress")
                 enabled: root.editable
                 onTriggered: root.statusRequested("doing")
             }
             Controls.MenuItem {
-                text: qsTr("Tamamlandı")
+                text: qsTr("Done")
                 enabled: root.editable
                 onTriggered: root.statusRequested("done")
             }

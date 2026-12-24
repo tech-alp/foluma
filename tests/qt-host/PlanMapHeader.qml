@@ -55,7 +55,7 @@ Controls.Control {
         Plan.PlanMapButton {
             objectName: "mapSave"
             mapTheme: root.mapTheme
-            text: qsTr("Kaydet")
+            text: qsTr("Save")
             enabled: root.controller.path.length > 0
             onClicked: root.controller.save()
         }

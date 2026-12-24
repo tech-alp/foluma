@@ -77,6 +77,18 @@ cmake --workflow --preset user-mac-dev
 Yalnızca belirli bir grubu tekrar çalıştırmak için:
 `ctest --preset user-mac-dev -R '^foluma_desktop$' --output-on-failure`.
 
+## Arayüz dili
+
+Arayüzün kaynak metinleri İngilizcedir; her görünür metin `qsTr()` veya `tr()` içinden geçer.
+Türkçe çeviri `translations/qml_tr.ts` içindedir, `qml_en.ts` yalnız İngilizce çoğulları tutar.
+Metin ekledikten veya değiştirdikten sonra dosyaları güncelleyin, sonra boş kalan çevirileri yazın:
+
+```sh
+cmake --build --preset user-mac-dev --target update_translations
+```
+
+Dil, ayarlardaki `System / English / Türkçe` seçiminden gelir ve yeniden başlatmadan değişir.
+
 ## Bağımlılık yönetimi
 
 Cforgo derleyici/triplet presetini ve vcpkg aracının bulunması veya edinilmesini sağlar. `vcpkg-configuration.json` ayrıca Foluma'nın resmi vcpkg git registry baseline'ını `9e593bb18ea69cc5095e012465dcd675a822ed0d` olarak sabitler. Cforgo mevcut `VCPKG_ROOT` değerini kullanabilir. Aracın sürümü ile registry baseline'ı ayrı kararlardır.

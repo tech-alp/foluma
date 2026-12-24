@@ -33,7 +33,7 @@ Item {
             root.ensureVisibleRequested(cursorRectangle)
         activeFocusOnTab: true
         font.family: Qt.platform.os === "osx" ? "Menlo" : "monospace"
-        Accessible.name: qsTr("Markdown kaynak metni")
+        Accessible.name: qsTr("Markdown source text")
     }
     SourceHighlighter {
         textDocument: content.textDocument

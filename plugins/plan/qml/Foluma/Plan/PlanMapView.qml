@@ -125,14 +125,14 @@ Controls.Control {
                                 elide: Text.ElideRight
                             }
                             Text {
-                                text: qsTr("%1 / %2 tamamlandı").arg(stage.modelData.completed).arg(stage.modelData.total)
+                                text: qsTr("%1 / %2 done").arg(stage.modelData.completed).arg(stage.modelData.total)
                                 color: root.mapTheme.contentSecondary
                                 font.family: root.mapTheme.fontFamily
                                 font.pixelSize: 13
                             }
                         }
                     }
-                    Accessible.name: modelData.title + ", " + qsTr("%1 / %2 tamamlandı").arg(modelData.completed).arg(modelData.total)
+                    Accessible.name: modelData.title + ", " + qsTr("%1 / %2 done").arg(modelData.completed).arg(modelData.total)
                 }
             }
         }

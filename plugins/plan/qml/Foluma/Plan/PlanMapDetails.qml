@@ -28,7 +28,7 @@ Controls.ScrollView {
     }
     function toggleSubtask(id: string, done: bool): void {
         if (sourceModel.setSubtask(selectedId, id, done, sourceModel.revision)) {
-            Accessible.announce(qsTr("Alt görev güncellendi."));
+            Accessible.announce(qsTr("Subtask updated."));
             Qt.callLater(function () {
                 for (let i = 0; i < subtaskItems.count; ++i) {
                     const item = subtaskItems.itemAt(i);
@@ -60,7 +60,7 @@ Controls.ScrollView {
             }
             Text {
                 Layout.fillWidth: true
-                text: root.details.title || qsTr("Bir görev seçin")
+                text: root.details.title || qsTr("Select a task")
                 textFormat: Text.PlainText
                 color: root.mapTheme.contentPrimary
                 font.family: root.mapTheme.fontFamily
@@ -102,11 +102,11 @@ Controls.ScrollView {
                 y: (status.height - height) / 2
                 Accessible.ignored: true
             }
-            model: [qsTr("○ Bekliyor"), qsTr("◔ Yapılıyor"), qsTr("✓ Tamamlandı")]
+            model: [qsTr("○ To do"), qsTr("◔ In progress"), qsTr("✓ Done")]
             currentIndex: ["todo", "doing", "done"].indexOf(root.details.status)
             enabled: root.sourceModel.editable && root.selectedId.length > 0
             onActivated: index => root.sourceModel.setStatus(root.selectedId, ["todo", "doing", "done"][index], root.sourceModel.revision)
-            Accessible.name: qsTr("Seçili görev durumu")
+            Accessible.name: qsTr("Status of the selected task")
         }
         Rich.MarkdownView {
             Layout.fillWidth: true
@@ -127,7 +127,7 @@ Controls.ScrollView {
         RowLayout {
             Layout.fillWidth: true
             Text {
-                text: qsTr("Alt görevler")
+                text: qsTr("Subtasks")
                 color: root.mapTheme.contentPrimary
                 font.family: root.mapTheme.fontFamily
                 font.pixelSize: 16
@@ -160,7 +160,7 @@ Controls.ScrollView {
             }
             Text {
                 visible: subtaskItems.count === 0
-                text: qsTr("Bu görevde alt görev tanımlanmamış.")
+                text: qsTr("This task has no subtasks.")
                 color: root.mapTheme.contentSecondary
                 font.pixelSize: 13
                 wrapMode: Text.Wrap
@@ -173,7 +173,7 @@ Controls.ScrollView {
             color: root.mapTheme.outlineSubtle
         }
         Text {
-            text: qsTr("Bağlantılar")
+            text: qsTr("Connections")
             color: root.mapTheme.contentPrimary
             font.family: root.mapTheme.fontFamily
             font.pixelSize: 16
@@ -209,7 +209,7 @@ Controls.ScrollView {
         }
         Text {
             visible: !(root.details.predecessors || []).length && !(root.details.successors || []).length
-            text: qsTr("Bağımlılık tanımlanmamış.")
+            text: qsTr("No dependencies.")
             color: root.mapTheme.contentSecondary
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -225,7 +225,7 @@ Controls.ScrollView {
             contentItem: ColumnLayout {
                 spacing: 8
                 Text {
-                    text: qsTr("✎  Görev notu")
+                    text: qsTr("✎  Task note")
                     color: root.mapTheme.contentPrimary
                     font.family: root.mapTheme.fontFamily
                     font.pixelSize: 15
@@ -244,16 +244,16 @@ Controls.ScrollView {
                     text: root.details.draftNote || ""
                     textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
-                    placeholderText: qsTr("Bu göreve bir not ekleyin…")
+                    placeholderText: qsTr("Add a note to this task…")
                     enabled: root.sourceModel.editable && root.selectedId.length > 0
                     onTextChanged: if (activeFocus)
                         root.sourceModel.setNoteDraft(root.selectedId, text)
-                    Accessible.name: qsTr("Seçili görev notu")
+                    Accessible.name: qsTr("Note of the selected task")
                 }
                 PlanMapButton {
                     mapTheme: root.mapTheme
                     visible: root.sourceModel.hasDrafts
-                    text: qsTr("Notu uygula")
+                    text: qsTr("Apply note")
                     enabled: root.sourceModel.hasDrafts
                     onClicked: root.sourceModel.applyNote(root.selectedId, root.sourceModel.revision)
                 }
@@ -263,7 +263,7 @@ Controls.ScrollView {
             id: complete
             objectName: "mapComplete"
             Layout.fillWidth: true
-            text: root.details.status === "done" ? qsTr("↶  Yeniden aç") : qsTr("✓  Tamamlandı olarak işaretle")
+            text: root.details.status === "done" ? qsTr("↶  Reopen") : qsTr("✓  Mark as done")
             enabled: root.sourceModel.editable && root.selectedId.length > 0
             onClicked: root.sourceModel.setStatus(root.selectedId, root.details.status === "done" ? "todo" : "done", root.sourceModel.revision)
             padding: 14

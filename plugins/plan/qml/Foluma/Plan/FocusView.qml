@@ -53,7 +53,7 @@ RowLayout {
         Keys.onDownPressed: root.selectTask(root.sourceModel.idAt(Math.min(count - 1, currentIndex + 1)))
         Keys.onUpPressed: root.selectTask(root.sourceModel.idAt(Math.max(0, currentIndex - 1)))
         Accessible.role: Accessible.List
-        Accessible.name: qsTr("Görevler; ok tuşlarıyla seçin")
+        Accessible.name: qsTr("Tasks; select with the arrow keys")
         delegate: TaskButton {
             id: taskButton
             required property string taskId
@@ -101,7 +101,7 @@ RowLayout {
             width: details.width - detailBar.implicitWidth - 8
             spacing: 12
             Label {
-                text: root.currentTask.title || qsTr("Bir görev seçin")
+                text: root.currentTask.title || qsTr("Select a task")
                 textFormat: Text.PlainText
                 font.pixelSize: 24
                 font.bold: true
@@ -114,16 +114,16 @@ RowLayout {
                     id: statusPicker
                     onActiveFocusChanged: if (activeFocus)
                         details.reveal(statusPicker, Qt.rect(0, 0, width, height))
-                    model: [qsTr("○ Açık"), qsTr("◐ Yapılıyor"), qsTr("✓ Tamamlandı")]
+                    model: [qsTr("○ To do"), qsTr("◐ In progress"), qsTr("✓ Done")]
                     currentIndex: ["todo", "doing", "done"].indexOf(root.currentTask.status)
                     onActivated: index => root.chooseStatus(["todo", "doing", "done"][index])
-                    Accessible.name: qsTr("Görev durumu")
+                    Accessible.name: qsTr("Task status")
                 }
                 CheckBox {
                     id: reviewedCheck
                     onActiveFocusChanged: if (activeFocus)
                         details.reveal(reviewedCheck, Qt.rect(0, 0, width, height))
-                    text: qsTr("İnceledim")
+                    text: qsTr("Reviewed")
                     checked: root.currentTask.reviewed || false
                     onClicked: root.sourceModel.setReviewed(root.taskId, checked, root.sourceModel.revision)
                 }
@@ -141,13 +141,13 @@ RowLayout {
             }
             Label {
                 visible: description.omittedImages
-                text: qsTr("Görseller bu önizlemede yüklenmez.")
+                text: qsTr("Images do not load in this preview.")
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
             }
 
             Label {
-                text: qsTr("Not")
+                text: qsTr("Note")
                 font.bold: true
             }
             TextArea {
@@ -163,16 +163,16 @@ RowLayout {
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 enabled: root.sourceModel.editable && root.taskId.length > 0
-                placeholderText: qsTr("Kararınızı veya bulgunuzu yazın…")
+                placeholderText: qsTr("Write your decision or finding…")
                 onTextChanged: if (activeFocus)
                     root.sourceModel.setNoteDraft(root.taskId, text)
-                Accessible.name: qsTr("Kullanıcı notu")
+                Accessible.name: qsTr("User note")
             }
             Button {
                 id: applyNoteButton
                 onActiveFocusChanged: if (activeFocus)
                     details.reveal(applyNoteButton, Qt.rect(0, 0, width, height))
-                text: qsTr("Notu uygula")
+                text: qsTr("Apply note")
                 enabled: root.sourceModel.hasDrafts
                 onClicked: root.sourceModel.applyNote(root.taskId, root.sourceModel.revision)
             }

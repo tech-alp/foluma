@@ -34,7 +34,7 @@ Controls.Control {
             }
             Text {
                 Layout.fillWidth: true
-                text: qsTr("Aşamalar")
+                text: qsTr("Stages")
                 color: root.mapTheme.contentPrimary
                 font.family: root.mapTheme.fontFamily
                 font.pixelSize: 16
@@ -46,13 +46,12 @@ Controls.Control {
             Layout.fillWidth: false
             spacing: 3
             Repeater {
-                model: [qsTr("Odak"), qsTr("Kanban"), qsTr("Plan Haritası"), qsTr("Kaynak")]
+                model: 4
                 Controls.Button {
                     id: tab
                     required property int index
-                    required property string modelData
                     objectName: "map-tab-" + index
-                    text: modelData
+                    text: [qsTr("Focus"), qsTr("Kanban"), qsTr("Plan map"), qsTr("Source")][index]
                     checkable: true
                     checked: index === 2
                     Accessible.role: Accessible.PageTab
@@ -90,7 +89,7 @@ Controls.Control {
         }
         Text {
             objectName: "map-progress"
-            text: qsTr("%1 / %2 tamamlandı").arg(root.sourceModel.graph.completed).arg(root.sourceModel.graph.total)
+            text: qsTr("%1 / %2 done").arg(root.sourceModel.graph.completed).arg(root.sourceModel.graph.total)
             color: root.mapTheme.contentPrimary
             font.pixelSize: 13
         }
@@ -99,7 +98,7 @@ Controls.Control {
             Layout.preferredWidth: 152
             visible: root.width >= 1280
             value: root.sourceModel.graph.total ? root.sourceModel.graph.completed / root.sourceModel.graph.total : 0
-            Accessible.name: qsTr("Plan ilerlemesi")
+            Accessible.name: qsTr("Plan progress")
             background: Rectangle {
                 implicitHeight: 8
                 radius: 4
@@ -120,7 +119,7 @@ Controls.Control {
             Layout.preferredWidth: 38
             mapTheme: root.mapTheme
             text: "↶"
-            Accessible.name: qsTr("Geri al")
+            Accessible.name: qsTr("Undo")
             enabled: root.sourceModel.canUndo && !root.sourceModel.hasDrafts
             onClicked: root.sourceModel.undo()
         }
@@ -129,7 +128,7 @@ Controls.Control {
             Layout.preferredWidth: 38
             mapTheme: root.mapTheme
             text: "↷"
-            Accessible.name: qsTr("Yinele")
+            Accessible.name: qsTr("Redo")
             enabled: root.sourceModel.canRedo && !root.sourceModel.hasDrafts
             onClicked: root.sourceModel.redo()
         }

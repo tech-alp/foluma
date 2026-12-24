@@ -125,12 +125,12 @@ private slots:
         QTest::keyClick(window, Qt::Key_O);
         QTest::keyClick(window, Qt::Key_T);
         QTRY_COMPARE(host.model()->task("a")["draftNote"].toString(), "not");
-        auto apply = control(window->contentItem(), "Notu uygula");
+        auto apply = control(window->contentItem(), "Apply note");
         QVERIFY(apply);
         click(window, apply);
         QTRY_COMPARE(host.model()->task("a")["note"].toString(), "not");
-        auto undo = control(window->contentItem(), "Geri al");
-        auto redo = control(window->contentItem(), "Yinele");
+        auto undo = control(window->contentItem(), "Undo");
+        auto redo = control(window->contentItem(), "Redo");
         QVERIFY(undo);
         QVERIFY(redo);
         click(window, undo);
@@ -141,7 +141,7 @@ private slots:
         QTRY_COMPARE(host.model()->task("a")["status"].toString(), "doing");
         click(window, redo);
         QTRY_COMPARE(host.model()->task("a")["note"].toString(), "not");
-        auto save = control(window->contentItem(), "Kaydet");
+        auto save = control(window->contentItem(), "Save");
         QVERIFY(save);
         click(window, save);
         QTRY_VERIFY(!host.pendingChanges());

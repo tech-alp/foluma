@@ -61,7 +61,7 @@ Item {
         onCursorRectangleChanged: if (activeFocus)
             root.ensureVisibleRequested(cursorRectangle)
         activeFocusOnTab: true
-        Accessible.name: qsTr("Markdown açıklaması")
+        Accessible.name: qsTr("Markdown description")
         onLinkActivated: link => renderer.requestLink(link)
         HoverHandler {
             cursorShape: Qt.IBeamCursor

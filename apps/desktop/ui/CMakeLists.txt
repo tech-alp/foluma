@@ -94,4 +94,35 @@ if(FOLUMA_BUILD_DESKTOP)
             ToastifyStyleplugin)
     target_compile_definitions(foluma_desktop_ui PUBLIC FOLUMA_DESKTOP_IMPORT_PATH="${QavsiMaterial3_QML_IMPORT_DIR}")
     add_dependencies(foluma_desktop_ui QavsiIconsMaterialPlugin QavsiIconsPhosphorPlugin)
+    # The application engine finds the .qm next to DesktopMain.qml. The source texts are English.
+    # English needs its own file too: the engine keeps the last language when the next one has none.
+    find_package(Qt6 6.12 REQUIRED COMPONENTS LinguistTools)
+    set(foluma_unbuilt_sources)
+    if(NOT FOLUMA_BUILD_QANAVA)
+        # Keep these texts in the .ts files when this build leaves them out.
+        set(foluma_unbuilt_sources "${PROJECT_SOURCE_DIR}/plugins/plan/qml/Foluma/Plan/PlanMapQanava.qml")
+    endif()
+    qt_add_translations(
+        TARGETS
+        foluma_desktop_ui
+        SOURCE_TARGETS
+        foluma_desktop_ui
+        foluma_editor_quick
+        foluma_text_quick
+        foluma_plan_quick
+        foluma_plan_tabs
+        foluma_kanban_quick
+        foluma_flow_quick
+        TS_FILES
+        "${PROJECT_SOURCE_DIR}/translations/qml_tr.ts"
+        PLURALS_TS_FILE
+        "${PROJECT_SOURCE_DIR}/translations/qml_en.ts"
+        SOURCES
+        ${foluma_unbuilt_sources}
+        RESOURCE_PREFIX
+        /qt/qml/Foluma/Desktop/i18n
+        LUPDATE_OPTIONS
+        -no-obsolete
+        -locations
+        none)
 endif()

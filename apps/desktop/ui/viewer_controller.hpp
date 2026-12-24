@@ -47,6 +47,8 @@ public:
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();
     Q_INVOKABLE void cancelLink();
+    // Texts that C++ holds do not follow Qt.uiLanguage by themselves.
+    Q_INVOKABLE void retranslate();
     ReviewController *review();
     QStringList agentSessions() const;
     int activeAgentSession() const { return current().activeAgentSession; }

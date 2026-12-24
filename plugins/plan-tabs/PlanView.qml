@@ -28,25 +28,25 @@ ColumnLayout {
             currentIndex: root.activeTab
             onCurrentIndexChanged: root.activeTab = currentIndex
             TabButton {
-                text: qsTr("Odak")
+                text: qsTr("Focus")
             }
             TabButton {
                 text: qsTr("Kanban")
             }
             TabButton {
-                text: qsTr("Plan Haritası")
+                text: qsTr("Plan map")
             }
             TabButton {
-                text: qsTr("Kaynak")
+                text: qsTr("Source")
             }
         }
         Button {
-            text: qsTr("Geri al")
+            text: qsTr("Undo")
             enabled: root.sourceModel.canUndo && !root.sourceModel.hasDrafts
             onClicked: root.sourceModel.undo()
         }
         Button {
-            text: qsTr("Yinele")
+            text: qsTr("Redo")
             enabled: root.sourceModel.canRedo && !root.sourceModel.hasDrafts
             onClicked: root.sourceModel.redo()
         }
@@ -66,7 +66,7 @@ ColumnLayout {
     }
     Label {
         visible: root.sourceModel.hasDrafts
-        text: qsTr("Uygulanmamış not taslağı var. Kaydet, taslakları tek işlemde uygular.")
+        text: qsTr("A note draft is not applied yet. Save applies all drafts in one step.")
         textFormat: Text.PlainText
         Layout.fillWidth: true
     }

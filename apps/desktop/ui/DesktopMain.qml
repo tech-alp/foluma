@@ -25,6 +25,15 @@ SK.ApplicationWindow {
     // "sans", "serif" or "mono", and the widest text column in pixels (0 is the full page).
     property string textFace: "sans"
     property int textWidth: 0
+    // "en" or "tr"; empty follows the system.
+    property string language
+    function applyLanguage(): void {
+        const known = ["en", "tr"];
+        const system = Qt.locale().uiLanguages.map(name => name.split("-")[0]).find(name => known.includes(name));
+        Qt.uiLanguage = known.includes(language) ? language : system || "en";
+        controller.retranslate();
+    }
+    onLanguageChanged: applyLanguage()
     property bool allowClose: false
     property string pendingAction
     // Keep the shell and every StyleKit control on the same generated palette.
@@ -137,6 +146,7 @@ SK.ApplicationWindow {
         property alias showConversation: window.showConversation
         property alias textFace: window.textFace
         property alias textWidth: window.textWidth
+        property alias language: window.language
     }
     DesktopSettings {
         id: settingsPopup
@@ -234,6 +244,7 @@ SK.ApplicationWindow {
         }
     }
     Component.onCompleted: {
+        applyLanguage();
         if (windowKitAgent) {
             windowKitActive = windowKitAgent.setup(window);
             if (windowKitActive) {

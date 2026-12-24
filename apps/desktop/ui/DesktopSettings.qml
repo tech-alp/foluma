@@ -102,10 +102,11 @@ SK.Popup {
             anchors.fill: parent
             anchors.margins: 4
             Repeater {
-                model: segments.options
+                model: segments.options.length
                 delegate: T.AbstractButton {
                     id: segment
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: segments.options[index]
                     objectName: segments.prefix + modelData.value
                     width: parent.width / segments.options.length
                     height: parent.height
@@ -250,10 +251,13 @@ SK.Popup {
                 Layout.fillWidth: true
                 spacing: 8
                 Repeater {
-                    model: popup.schemes
+                    // A count, so that a new language changes the text and keeps the buttons. StyleKit draws
+                    // rebuilt ones wrongly and can crash later; other lists with translated text do the same.
+                    model: popup.schemes.length
                     delegate: SK.Button {
                         id: chip
-                        required property var modelData
+                        required property int index
+                        readonly property var modelData: popup.schemes[index]
                         objectName: "settingsScheme_" + modelData.scheme
                         text: modelData.name
                         checkable: true
@@ -351,6 +355,31 @@ SK.Popup {
                     checked: popup.target.showConversation
                     Accessible.name: qsTr("Show conversation")
                     onToggled: popup.target.showConversation = checked
+                }
+            }
+            SettingRow {
+                label: qsTr("Language")
+                Segments {
+                    Layout.preferredWidth: 212
+                    prefix: "settingsLanguage_"
+                    // Each language is written in its own words, so everyone finds theirs.
+                    options: [
+                        {
+                            value: "",
+                            name: qsTr("System")
+                        },
+                        {
+                            value: "en",
+                            name: "English"
+                        },
+                        {
+                            value: "tr",
+                            name: "Türkçe"
+                        }
+                    ]
+                    value: popup.target.language
+                    // The new language rebuilds these buttons, so the click must finish first.
+                    onChosen: value => Qt.callLater(() => popup.target.language = value)
                 }
             }
         }

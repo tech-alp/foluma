@@ -86,15 +86,14 @@ Rectangle {
         }
         width: 240
         Instantiator {
-            model: panel.controller.agentSessions
+            model: panel.controller.agentSessions.length
             delegate: DesktopMenuItem {
                 id: session
                 required property int index
-                required property string modelData
                 readonly property bool active: panel.controller.activeAgentSession === index
                 objectName: "agentSession_" + index
                 theme: panel.theme
-                text: modelData
+                text: panel.controller.agentSessions[index] ?? ""
                 symbol: active ? "check" : "chat-circle"
                 Accessible.checkable: true
                 Accessible.checked: active

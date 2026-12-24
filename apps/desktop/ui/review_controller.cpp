@@ -23,7 +23,9 @@ public:
         // Deliberately independent of the free-text comment: this is a fixed demonstration.
         const auto eol = request.beforeDescription.find("\r\n") == std::string::npos ? "\n" : "\r\n";
         return request.beforeDescription + eol +
-               "Örnek kabul ölçütü (PoC): Sonuç yerel olarak doğrulanır ve kanıtı görev notuna eklenir." + eol + eol;
+               "Example acceptance criterion (PoC): The result is checked locally and its proof is added to the task "
+               "note." +
+               eol + eol;
     }
 };
 QString statusName(ReviewStatus status)
@@ -680,11 +682,11 @@ bool ReviewController::accept(const QString &id, const QString &expectedTaskId)
     }
     if (!queue_ || !model_ || expectedTaskId.isEmpty() || proposal(id).value("taskId").toString() != expectedTaskId ||
         model_->task(expectedTaskId).isEmpty()) {
-        emit errorOccurred(tr("Öneri seçili göreve ait değil; hedefi yeniden seçin."));
+        emit errorOccurred(tr("The suggestion is for another task. Select its task again."));
         return false;
     }
     if (model_->hasDrafts()) {
-        emit errorOccurred(tr("Önce görev notu taslaklarını uygulayın."));
+        emit errorOccurred(tr("Apply the task note drafts first."));
         return false;
     }
     bool valid = false;

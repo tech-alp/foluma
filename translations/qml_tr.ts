@@ -1,0 +1,1816 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="tr" sourcelanguage="en">
+<context>
+    <name>AnnotationPopup</name>
+    <message>
+        <source>Note</source>
+        <translation>Not</translation>
+    </message>
+    <message>
+        <source>What should change here?</source>
+        <translation>Burada ne değişmeli?</translation>
+    </message>
+    <message>
+        <source>Waits in Conversation until you send it</source>
+        <translation>Sen gönderene kadar Konuşma&apos;da bekler</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Add note</source>
+        <translation>Not ekle</translation>
+    </message>
+</context>
+<context>
+    <name>CommandPalette</name>
+    <message>
+        <source>Search commands</source>
+        <translation>Komut ara</translation>
+    </message>
+    <message>
+        <source>No matching commands</source>
+        <translation>Eşleşen komut yok</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationMessage</name>
+    <message>
+        <source>Selected block</source>
+        <translation>Seçili blok</translation>
+    </message>
+    <message>
+        <source>Agent: %1</source>
+        <translation>Ajan: %1</translation>
+    </message>
+    <message>
+        <source>You: %1</source>
+        <translation>Sen: %1</translation>
+    </message>
+    <message>
+        <source>Waiting for agent</source>
+        <translation>Ajan bekleniyor</translation>
+    </message>
+    <message>
+        <source>Plan changed; send a new note</source>
+        <translation>Plan değişti; yeni bir not gönder</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationNote</name>
+    <message>
+        <source>Selected block</source>
+        <translation>Seçili blok</translation>
+    </message>
+    <message>
+        <source>Edit note</source>
+        <translation>Notu düzenle</translation>
+    </message>
+    <message>
+        <source>Remove note</source>
+        <translation>Notu kaldır</translation>
+    </message>
+    <message>
+        <source>Edit queued note</source>
+        <translation>Bekleyen notu düzenle</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Kaydet</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationPanel</name>
+    <message>
+        <source>Setup copied, paste it into your agent</source>
+        <translation>Kurulum kopyalandı, ajanına yapıştır</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Hazır</translation>
+    </message>
+    <message>
+        <source>Waiting for agent</source>
+        <translation>Ajan bekleniyor</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>Bağlı değil</translation>
+    </message>
+    <message>
+        <source>Copy agent setup</source>
+        <translation>Ajan kurulumunu kopyala</translation>
+    </message>
+    <message>
+        <source>New agent session</source>
+        <translation>Yeni ajan oturumu</translation>
+    </message>
+    <message>
+        <source>Agent session: %1</source>
+        <translation>Ajan oturumu: %1</translation>
+    </message>
+    <message>
+        <source>Hide conversation</source>
+        <translation>Konuşmayı gizle</translation>
+    </message>
+    <message>
+        <source>No messages yet</source>
+        <translation>Henüz mesaj yok</translation>
+    </message>
+    <message>
+        <source>Connect an agent</source>
+        <translation>Ajan bağla</translation>
+    </message>
+    <message>
+        <source>Write a message below, or right-click a passage to queue a note.</source>
+        <translation>Aşağıya mesaj yaz ya da bir bölüme sağ tıklayıp not ekle.</translation>
+    </message>
+    <message>
+        <source>Copy the setup and paste it into your agent. It then receives your notes and proposes edits.</source>
+        <translation>Kurulumu kopyalayıp ajanına yapıştır. Ajan notlarını alır ve düzenleme önerir.</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>Kopyalandı</translation>
+    </message>
+    <message>
+        <source>The document changed. Remove this quote to continue.</source>
+        <translation>Belge değişti. Devam etmek için bu alıntıyı kaldır.</translation>
+    </message>
+    <message>
+        <source>1 note to send</source>
+        <translation>Gönderilecek 1 not</translation>
+    </message>
+    <message>
+        <source>%1 notes to send</source>
+        <translation>Gönderilecek %1 not</translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation>Gönder</translation>
+    </message>
+    <message>
+        <source>Send all</source>
+        <translation>Tümünü gönder</translation>
+    </message>
+    <message>
+        <source>Remove quote</source>
+        <translation>Alıntıyı kaldır</translation>
+    </message>
+    <message>
+        <source>Conversation message</source>
+        <translation>Konuşma mesajı</translation>
+    </message>
+    <message>
+        <source>Add a note about this passage…</source>
+        <translation>Bu bölüm için not ekle…</translation>
+    </message>
+    <message>
+        <source>Write a message…</source>
+        <translation>Mesaj yaz…</translation>
+    </message>
+</context>
+<context>
+    <name>ConversationSuggestion</name>
+    <message>
+        <source>Example edit, no agent connected</source>
+        <translation>Örnek düzenleme, bağlı ajan yok</translation>
+    </message>
+    <message>
+        <source>Suggested edit</source>
+        <translation>Önerilen düzenleme</translation>
+    </message>
+    <message>
+        <source>Edit accepted</source>
+        <translation>Düzenleme kabul edildi</translation>
+    </message>
+    <message>
+        <source>Edit rejected</source>
+        <translation>Düzenleme reddedildi</translation>
+    </message>
+    <message>
+        <source>Edit out of date, the plan changed</source>
+        <translation>Düzenleme eskidi, plan değişti</translation>
+    </message>
+    <message>
+        <source>Show in the document</source>
+        <translation>Belgede göster</translation>
+    </message>
+    <message>
+        <source>Show %1 in the document</source>
+        <translation>Belgede göster: %1</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Çıkarılan: %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Eklenen: %1</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Kabul et</translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation>Reddet</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopDocument</name>
+    <message>
+        <source>Image…</source>
+        <translation>Görsel…</translation>
+    </message>
+    <message>
+        <source>Code block</source>
+        <translation>Kod bloğu</translation>
+    </message>
+    <message>
+        <source>Code</source>
+        <translation>Kod</translation>
+    </message>
+    <message>
+        <source>New plan</source>
+        <translation>Yeni plan</translation>
+    </message>
+    <message>
+        <source>Body text</source>
+        <translation>Gövde metni</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Başlık</translation>
+    </message>
+    <message>
+        <source>Heading</source>
+        <translation>Bölüm başlığı</translation>
+    </message>
+    <message>
+        <source>Subheading</source>
+        <translation>Alt başlık</translation>
+    </message>
+    <message>
+        <source>To-do list</source>
+        <translation>Yapılacaklar listesi</translation>
+    </message>
+    <message>
+        <source>Bulleted list</source>
+        <translation>Madde listesi</translation>
+    </message>
+    <message>
+        <source>Numbered list</source>
+        <translation>Numaralı liste</translation>
+    </message>
+    <message>
+        <source>Quote</source>
+        <translation>Alıntı</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Metin</translation>
+    </message>
+    <message>
+        <source>Turn into</source>
+        <translation>Dönüştür</translation>
+    </message>
+    <message>
+        <source>Column</source>
+        <translation>Sütun</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ekle</translation>
+    </message>
+    <message>
+        <source>Document</source>
+        <translation>Belge</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Yinele</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Kaydet</translation>
+    </message>
+    <message>
+        <source>Save As…</source>
+        <translation>Farklı kaydet…</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Yeniden yükle</translation>
+    </message>
+    <message>
+        <source>Align left</source>
+        <translation>Sola hizala</translation>
+    </message>
+    <message>
+        <source>Align center</source>
+        <translation>Ortala</translation>
+    </message>
+    <message>
+        <source>Align right</source>
+        <translation>Sağa hizala</translation>
+    </message>
+    <message>
+        <source>Document actions</source>
+        <translation>Belge işlemleri</translation>
+    </message>
+    <message>
+        <source>Show conversation</source>
+        <translation>Konuşmayı göster</translation>
+    </message>
+    <message>
+        <source>Item</source>
+        <translation>Öğe</translation>
+    </message>
+    <message>
+        <source>Insert below</source>
+        <translation>Alta ekle</translation>
+    </message>
+    <message>
+        <source>Paragraph</source>
+        <translation>Paragraf</translation>
+    </message>
+    <message>
+        <source>Enter a type…</source>
+        <translation>Tür yaz…</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Orta</translation>
+    </message>
+    <message>
+        <source>Original size</source>
+        <translation>Özgün boyut</translation>
+    </message>
+    <message>
+        <source>Remove image</source>
+        <translation>Görseli kaldır</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>Add block below</source>
+        <translation>Alta blok ekle</translation>
+    </message>
+    <message>
+        <source>Drag to move block</source>
+        <translation>Taşımak için sürükle</translation>
+    </message>
+    <message>
+        <source>Add block</source>
+        <translation>Blok ekle</translation>
+    </message>
+    <message>
+        <source>Open Markdown file…</source>
+        <translation>Markdown dosyası aç…</translation>
+    </message>
+    <message>
+        <source>Choose a local image</source>
+        <translation>Yerel görsel seç</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp *.gif *.svg)</source>
+        <translation>Görseller (*.png *.jpg *.jpeg *.webp *.gif *.svg)</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Kalın</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>İtalik</translation>
+    </message>
+    <message>
+        <source>Strikethrough</source>
+        <translation>Üstü çizili</translation>
+    </message>
+    <message>
+        <source>Inline code</source>
+        <translation>Satır içi kod</translation>
+    </message>
+    <message>
+        <source>Remove link</source>
+        <translation>Bağlantıyı kaldır</translation>
+    </message>
+    <message>
+        <source>Add link</source>
+        <translation>Bağlantı ekle</translation>
+    </message>
+    <message>
+        <source>Add note</source>
+        <translation>Not ekle</translation>
+    </message>
+    <message>
+        <source>Paste a link</source>
+        <translation>Bağlantı yapıştır</translation>
+    </message>
+    <message>
+        <source>Link address</source>
+        <translation>Bağlantı adresi</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Task</source>
+        <translation>Görev</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopHeader</name>
+    <message>
+        <source>Toggle sidebar</source>
+        <translation>Kenar çubuğunu aç/kapat</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopMain</name>
+    <message>
+        <source>No file open</source>
+        <translation>Açık dosya yok</translation>
+    </message>
+    <message>
+        <source>Fomula · %1</source>
+        <translation>Fomula · %1</translation>
+    </message>
+    <message>
+        <source>Document</source>
+        <translation>Belge</translation>
+    </message>
+    <message>
+        <source>Open file</source>
+        <translation>Dosya aç</translation>
+    </message>
+    <message>
+        <source>Switch plan</source>
+        <translation>Plan değiştir</translation>
+    </message>
+    <message>
+        <source>View</source>
+        <translation>Görünüm</translation>
+    </message>
+    <message>
+        <source>Hide sidebar</source>
+        <translation>Kenar çubuğunu gizle</translation>
+    </message>
+    <message>
+        <source>Show sidebar</source>
+        <translation>Kenar çubuğunu göster</translation>
+    </message>
+    <message>
+        <source>Hide conversation</source>
+        <translation>Konuşmayı gizle</translation>
+    </message>
+    <message>
+        <source>Show conversation</source>
+        <translation>Konuşmayı göster</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
+    </message>
+    <message>
+        <source>Dismiss error</source>
+        <translation>Hatayı kapat</translation>
+    </message>
+    <message>
+        <source>Minimize window</source>
+        <translation>Pencereyi küçült</translation>
+    </message>
+    <message>
+        <source>Restore window</source>
+        <translation>Pencereyi önceki boyuta getir</translation>
+    </message>
+    <message>
+        <source>Maximize window</source>
+        <translation>Pencereyi büyüt</translation>
+    </message>
+    <message>
+        <source>Close window</source>
+        <translation>Pencereyi kapat</translation>
+    </message>
+    <message>
+        <source>Open Markdown</source>
+        <translation>Markdown aç</translation>
+    </message>
+    <message>
+        <source>Markdown files (*.md *.markdown)</source>
+        <translation>Markdown dosyaları (*.md *.markdown)</translation>
+    </message>
+    <message>
+        <source>All files (*)</source>
+        <translation>Tüm dosyalar (*)</translation>
+    </message>
+    <message>
+        <source>Save as a new file</source>
+        <translation>Yeni dosya olarak kaydet</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopNavigation</name>
+    <message>
+        <source>Search</source>
+        <translation>Ara</translation>
+    </message>
+    <message>
+        <source>Plans</source>
+        <translation>Planlar</translation>
+    </message>
+    <message>
+        <source>Open file…</source>
+        <translation>Dosya aç…</translation>
+    </message>
+    <message>
+        <source>No matches</source>
+        <translation>Eşleşme yok</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
+    </message>
+    <message>
+        <source>%1 of %2 done</source>
+        <translation>%2 görevden %1 tanesi bitti</translation>
+    </message>
+    <message>
+        <source>%1 waiting for you</source>
+        <translation>%1 öneri seni bekliyor</translation>
+    </message>
+    <message>
+        <source>Hide tasks</source>
+        <translation>Görevleri gizle</translation>
+    </message>
+    <message>
+        <source>Show tasks</source>
+        <translation>Görevleri göster</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Yapılacak</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopSettings</name>
+    <message>
+        <source>Soft</source>
+        <translation>Yumuşak</translation>
+    </message>
+    <message>
+        <source>Vivid</source>
+        <translation>Canlı</translation>
+    </message>
+    <message>
+        <source>Expressive</source>
+        <translation>İfadeli</translation>
+    </message>
+    <message>
+        <source>Neutral</source>
+        <translation>Nötr</translation>
+    </message>
+    <message>
+        <source>Mono</source>
+        <translation>Mono</translation>
+    </message>
+    <message>
+        <source>Theme colour %1</source>
+        <translation>Tema rengi %1</translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation>Ayarlar</translation>
+    </message>
+    <message>
+        <source>Close settings</source>
+        <translation>Ayarları kapat</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Koyu</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Renk</translation>
+    </message>
+    <message>
+        <source>Style</source>
+        <translation>Stil</translation>
+    </message>
+    <message>
+        <source>Font</source>
+        <translation>Yazı tipi</translation>
+    </message>
+    <message>
+        <source>Sans</source>
+        <translation>Sans</translation>
+    </message>
+    <message>
+        <source>Serif</source>
+        <translation>Serif</translation>
+    </message>
+    <message>
+        <source>Text size</source>
+        <translation>Yazı boyutu</translation>
+    </message>
+    <message>
+        <source>Smaller text</source>
+        <translation>Yazıyı küçült</translation>
+    </message>
+    <message>
+        <source>Larger text</source>
+        <translation>Yazıyı büyüt</translation>
+    </message>
+    <message>
+        <source>Text width</source>
+        <translation>Metin genişliği</translation>
+    </message>
+    <message>
+        <source>Narrower text</source>
+        <translation>Metni daralt</translation>
+    </message>
+    <message>
+        <source>Full</source>
+        <translation>Tam</translation>
+    </message>
+    <message>
+        <source>Wider text</source>
+        <translation>Metni genişlet</translation>
+    </message>
+    <message>
+        <source>Show conversation</source>
+        <translation>Konuşmayı göster</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>Dil</translation>
+    </message>
+    <message>
+        <source>System</source>
+        <translation>Sistem</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopToasts</name>
+    <message>
+        <source>Undo</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>Task deleted</source>
+        <translation>Görev silindi</translation>
+    </message>
+    <message>
+        <source>%1 tasks deleted</source>
+        <translation>%1 görev silindi</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentBlock</name>
+    <message numerus="yes">
+        <source>%n note(s)</source>
+        <translation>
+            <numerusform>%n not</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Heading</source>
+        <translation>Bölüm başlığı</translation>
+    </message>
+    <message>
+        <source>Text block</source>
+        <translation>Metin bloğu</translation>
+    </message>
+    <message>
+        <source>Add row</source>
+        <translation>Satır ekle</translation>
+    </message>
+    <message>
+        <source>Add column</source>
+        <translation>Sütun ekle</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopyala</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentTable</name>
+    <message>
+        <source>Markdown table</source>
+        <translation>Markdown tablosu</translation>
+    </message>
+    <message>
+        <source>Table cell, row %1, column %2</source>
+        <translation>Tablo hücresi, satır %1, sütun %2</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentView</name>
+    <message>
+        <source>Write here</source>
+        <translation>Buraya yaz</translation>
+    </message>
+    <message>
+        <source>Write, or press / for types</source>
+        <translation>Yaz ya da türler için / tuşuna bas</translation>
+    </message>
+</context>
+<context>
+    <name>EditorToolbar</name>
+    <message>
+        <source>Undo</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Yinele</translation>
+    </message>
+    <message>
+        <source>Text and headings</source>
+        <translation>Metin ve başlıklar</translation>
+    </message>
+    <message>
+        <source>Close block menu</source>
+        <translation>Blok menüsünü kapat</translation>
+    </message>
+    <message>
+        <source>Add block</source>
+        <translation>Blok ekle</translation>
+    </message>
+    <message>
+        <source>Add checklist item</source>
+        <translation>Yapılacak öğesi ekle</translation>
+    </message>
+    <message>
+        <source>Add list</source>
+        <translation>Liste ekle</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Düzenle</translation>
+    </message>
+</context>
+<context>
+    <name>ExternalLinkDialog</name>
+    <message>
+        <source>External link</source>
+        <translation>Dış bağlantı</translation>
+    </message>
+    <message>
+        <source>Open this address in the browser?</source>
+        <translation>Bu adres tarayıcıda açılsın mı?</translation>
+    </message>
+    <message>
+        <source>Open in browser</source>
+        <translation>Tarayıcıda aç</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+</context>
+<context>
+    <name>FlowBlock</name>
+    <message>
+        <source>Flow map</source>
+        <translation>Akış haritası</translation>
+    </message>
+</context>
+<context>
+    <name>FlowCard</name>
+    <message>
+        <source>Step %1, %2, by %3, gives %4</source>
+        <translation>Adım %1, %2, yapan: %3, çıktı: %4</translation>
+    </message>
+    <message>
+        <source>gives %1</source>
+        <translation>çıktı: %1</translation>
+    </message>
+</context>
+<context>
+    <name>FlowSample</name>
+    <message>
+        <source>No sample data</source>
+        <translation>Örnek veri yok</translation>
+    </message>
+</context>
+<context>
+    <name>FlowView</name>
+    <message>
+        <source>Previous step</source>
+        <translation>Önceki adım</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Duraklat</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Oynat</translation>
+    </message>
+    <message>
+        <source>Next step</source>
+        <translation>Sonraki adım</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2, sample data</source>
+        <translation>Adım %1 / %2, örnek veri</translation>
+    </message>
+    <message>
+        <source>Step %1 of %2</source>
+        <translation>Adım %1 / %2</translation>
+    </message>
+    <message>
+        <source>Takes, from %1</source>
+        <translation>Alır, kaynak: %1</translation>
+    </message>
+    <message>
+        <source>Takes</source>
+        <translation>Alır</translation>
+    </message>
+    <message>
+        <source>Gives, to %1</source>
+        <translation>Verir, hedef: %1</translation>
+    </message>
+    <message>
+        <source>Gives</source>
+        <translation>Verir</translation>
+    </message>
+</context>
+<context>
+    <name>FocusView</name>
+    <message>
+        <source>Tasks; select with the arrow keys</source>
+        <translation>Görevler; ok tuşlarıyla seç</translation>
+    </message>
+    <message>
+        <source>Select a task</source>
+        <translation>Bir görev seç</translation>
+    </message>
+    <message>
+        <source>○ To do</source>
+        <translation>○ Yapılacak</translation>
+    </message>
+    <message>
+        <source>◐ In progress</source>
+        <translation>◐ Yapılıyor</translation>
+    </message>
+    <message>
+        <source>✓ Done</source>
+        <translation>✓ Bitti</translation>
+    </message>
+    <message>
+        <source>Task status</source>
+        <translation>Görev durumu</translation>
+    </message>
+    <message>
+        <source>Reviewed</source>
+        <translation>İnceledim</translation>
+    </message>
+    <message>
+        <source>Images do not load in this preview.</source>
+        <translation>Görseller bu önizlemede yüklenmez.</translation>
+    </message>
+    <message>
+        <source>Note</source>
+        <translation>Not</translation>
+    </message>
+    <message>
+        <source>Write your decision or finding…</source>
+        <translation>Kararını veya bulgunu yaz…</translation>
+    </message>
+    <message>
+        <source>User note</source>
+        <translation>Kullanıcı notu</translation>
+    </message>
+    <message>
+        <source>Apply note</source>
+        <translation>Notu uygula</translation>
+    </message>
+</context>
+<context>
+    <name>HighlightedSource</name>
+    <message>
+        <source>Markdown source text</source>
+        <translation>Markdown kaynak metni</translation>
+    </message>
+</context>
+<context>
+    <name>KanbanBlock</name>
+    <message>
+        <source>Kanban</source>
+        <translation>Kanban</translation>
+    </message>
+</context>
+<context>
+    <name>KanbanCard</name>
+    <message>
+        <source>Done: %1</source>
+        <translation>Bitti: %1</translation>
+    </message>
+    <message>
+        <source>Task title and Markdown description</source>
+        <translation>Görev başlığı ve Markdown açıklaması</translation>
+    </message>
+    <message>
+        <source>Shift+Enter: new line. Enter: save. Escape: cancel.</source>
+        <translation>Shift+Enter: yeni satır. Enter: kaydet. Escape: iptal.</translation>
+    </message>
+    <message>
+        <source>Delete %1</source>
+        <translation>Sil: %1</translation>
+    </message>
+    <message>
+        <source>Delete task</source>
+        <translation>Görevi sil</translation>
+    </message>
+    <message>
+        <source>Task status: %1</source>
+        <translation>Görev durumu: %1</translation>
+    </message>
+</context>
+<context>
+    <name>KanbanColumn</name>
+    <message>
+        <source>Add a task to %1</source>
+        <translation>Görev ekle: %1</translation>
+    </message>
+    <message>
+        <source>1 task</source>
+        <translation>1 görev</translation>
+    </message>
+    <message>
+        <source>%1 tasks</source>
+        <translation>%1 görev</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Progress of %1</source>
+        <translation>İlerleme: %1</translation>
+    </message>
+    <message>
+        <source>＋ Add task</source>
+        <translation>＋ Görev ekle</translation>
+    </message>
+</context>
+<context>
+    <name>KanbanDragHandle</name>
+    <message>
+        <source>Move: %1</source>
+        <translation>Taşı: %1</translation>
+    </message>
+    <message>
+        <source>Drag to another column. Space or Enter goes to the task status.</source>
+        <translation>Başka sütuna sürükle. Boşluk veya Enter görev durumuna gider.</translation>
+    </message>
+</context>
+<context>
+    <name>KanbanDragLayer</name>
+    <message>
+        <source>To do</source>
+        <translation>Yapılacak</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>Moving %1. Drop it on a column, or press Esc to cancel.</source>
+        <translation>%1 taşınıyor. Bir sütuna bırak ya da iptal için Esc&apos;e bas.</translation>
+    </message>
+    <message>
+        <source>Move cancelled.</source>
+        <translation>Taşıma iptal edildi.</translation>
+    </message>
+    <message>
+        <source>Task moved to %1.</source>
+        <translation>Görev taşındı: %1.</translation>
+    </message>
+    <message>
+        <source>%1: %2.</source>
+        <translation>%1: %2.</translation>
+    </message>
+    <message>
+        <source>The status stays the same.</source>
+        <translation>Durum aynı kalıyor.</translation>
+    </message>
+    <message>
+        <source>Target: %1.</source>
+        <translation>Hedef: %1.</translation>
+    </message>
+</context>
+<context>
+    <name>KanbanToolbar</name>
+    <message>
+        <source>Kanban</source>
+        <translation>Kanban</translation>
+    </message>
+    <message>
+        <source>Add a task</source>
+        <translation>Görev ekle</translation>
+    </message>
+    <message>
+        <source>Add to To do</source>
+        <translation>Yapılacak sütununa ekle</translation>
+    </message>
+    <message>
+        <source>Add to In progress</source>
+        <translation>Yapılıyor sütununa ekle</translation>
+    </message>
+    <message>
+        <source>Add to Done</source>
+        <translation>Bitti sütununa ekle</translation>
+    </message>
+    <message>
+        <source>Board settings</source>
+        <translation>Pano ayarları</translation>
+    </message>
+    <message>
+        <source>Progress bar</source>
+        <translation>İlerleme çubuğu</translation>
+    </message>
+    <message>
+        <source>Column borders</source>
+        <translation>Sütun kenarlıkları</translation>
+    </message>
+    <message>
+        <source>Read-only</source>
+        <translation>Salt okunur</translation>
+    </message>
+</context>
+<context>
+    <name>KanbanView</name>
+    <message>
+        <source>Add task</source>
+        <translation>Görev ekle</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ekle</translation>
+    </message>
+    <message>
+        <source>Task title</source>
+        <translation>Görev başlığı</translation>
+    </message>
+    <message>
+        <source>The task was not added. Check the title and try again.</source>
+        <translation>Görev eklenmedi. Başlığı denetleyip yeniden dene.</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Yapılacak</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>This document is read-only.</source>
+        <translation>Bu belge salt okunur.</translation>
+    </message>
+    <message>
+        <source>This board is read-only.</source>
+        <translation>Bu pano salt okunur.</translation>
+    </message>
+    <message>
+        <source>Drop on a column, or press Esc to cancel</source>
+        <translation>Bir sütuna bırak ya da iptal için Esc&apos;e bas</translation>
+    </message>
+</context>
+<context>
+    <name>LeaveDialog</name>
+    <message>
+        <source>Reload %1?</source>
+        <translation>%1 yeniden yüklensin mi?</translation>
+    </message>
+    <message>
+        <source>Close and clear conversations?</source>
+        <translation>Kapatılsın ve konuşmalar silinsin mi?</translation>
+    </message>
+    <message>
+        <source>Save changes to %1?</source>
+        <translation>%1 dosyasındaki değişiklikler kaydedilsin mi?</translation>
+    </message>
+    <message>
+        <source>Save changes to %1 documents?</source>
+        <translation>%1 belgedeki değişiklikler kaydedilsin mi?</translation>
+    </message>
+    <message>
+        <source>Your documents are saved. Messages and unsent notes will be cleared.</source>
+        <translation>Belgelerin kayıtlı. Mesajlar ve gönderilmemiş notlar silinecek.</translation>
+    </message>
+    <message>
+        <source>Messages and unsent notes will be cleared.</source>
+        <translation>Mesajlar ve gönderilmemiş notlar silinecek.</translation>
+    </message>
+    <message>
+        <source>The file on disk replaces your unsaved changes.</source>
+        <translation>Diskteki dosya, kaydedilmemiş değişikliklerinin yerine geçer.</translation>
+    </message>
+    <message>
+        <source>If you don’t save, your changes are lost.</source>
+        <translation>Kaydetmezsen değişikliklerin kaybolur.</translation>
+    </message>
+    <message>
+        <source>%1 and %2 have unsaved changes.</source>
+        <translation>%1 ve %2 kaydedilmemiş değişiklik içeriyor.</translation>
+    </message>
+    <message>
+        <source>Conversations are cleared when you close.</source>
+        <translation>Kapatınca konuşmalar silinir.</translation>
+    </message>
+    <message>
+        <source>The conversation is cleared too.</source>
+        <translation>Konuşma da silinir.</translation>
+    </message>
+    <message>
+        <source>Don’t save</source>
+        <translation>Kaydetme</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Reload</source>
+        <translation>Yeniden yükle</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Kaydet</translation>
+    </message>
+    <message>
+        <source>Save all</source>
+        <translation>Tümünü kaydet</translation>
+    </message>
+    <message>
+        <source>Discard and reload</source>
+        <translation>Vazgeç ve yeniden yükle</translation>
+    </message>
+</context>
+<context>
+    <name>MarkdownView</name>
+    <message>
+        <source>Markdown description</source>
+        <translation>Markdown açıklaması</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapBlock</name>
+    <message>
+        <source>Plan Map</source>
+        <translation>Plan haritası</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapCard</name>
+    <message>
+        <source>▲ %1 waiting</source>
+        <translation>▲ %1 adım bekliyor</translation>
+    </message>
+    <message>
+        <source>You are here</source>
+        <translation>Şimdi burada</translation>
+    </message>
+    <message>
+        <source>Actions for %1</source>
+        <translation>İşlemler: %1</translation>
+    </message>
+    <message>
+        <source>Show details</source>
+        <translation>Ayrıntıları göster</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Yapılacak</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapDetails</name>
+    <message>
+        <source>Subtask updated.</source>
+        <translation>Alt görev güncellendi.</translation>
+    </message>
+    <message>
+        <source>Select a task</source>
+        <translation>Bir görev seç</translation>
+    </message>
+    <message>
+        <source>○ To do</source>
+        <translation>○ Yapılacak</translation>
+    </message>
+    <message>
+        <source>◔ In progress</source>
+        <translation>◔ Yapılıyor</translation>
+    </message>
+    <message>
+        <source>✓ Done</source>
+        <translation>✓ Bitti</translation>
+    </message>
+    <message>
+        <source>Status of the selected task</source>
+        <translation>Seçili görevin durumu</translation>
+    </message>
+    <message>
+        <source>Subtasks</source>
+        <translation>Alt görevler</translation>
+    </message>
+    <message>
+        <source>This task has no subtasks.</source>
+        <translation>Bu görevde alt görev yok.</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <translation>Bağlantılar</translation>
+    </message>
+    <message>
+        <source>No dependencies.</source>
+        <translation>Bağımlılık yok.</translation>
+    </message>
+    <message>
+        <source>✎  Task note</source>
+        <translation>✎  Görev notu</translation>
+    </message>
+    <message>
+        <source>Add a note to this task…</source>
+        <translation>Bu göreve not ekle…</translation>
+    </message>
+    <message>
+        <source>Note of the selected task</source>
+        <translation>Seçili görevin notu</translation>
+    </message>
+    <message>
+        <source>Apply note</source>
+        <translation>Notu uygula</translation>
+    </message>
+    <message>
+        <source>↶  Reopen</source>
+        <translation>↶  Yeniden aç</translation>
+    </message>
+    <message>
+        <source>✓  Mark as done</source>
+        <translation>✓  Bitti olarak işaretle</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapNavigation</name>
+    <message>
+        <source>Stages</source>
+        <translation>Aşamalar</translation>
+    </message>
+    <message>
+        <source>Focus</source>
+        <translation>Odak</translation>
+    </message>
+    <message>
+        <source>Kanban</source>
+        <translation>Kanban</translation>
+    </message>
+    <message>
+        <source>Plan map</source>
+        <translation>Plan haritası</translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation>Kaynak</translation>
+    </message>
+    <message>
+        <source>%1 / %2 done</source>
+        <translation>%1 / %2 bitti</translation>
+    </message>
+    <message>
+        <source>Plan progress</source>
+        <translation>Plan ilerlemesi</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Yinele</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapQanava</name>
+    <message>
+        <source>Finish the connection at %1</source>
+        <translation>Bağlantıyı tamamla: %1</translation>
+    </message>
+    <message>
+        <source>Start a connection from %1</source>
+        <translation>Bağlantı başlat: %1</translation>
+    </message>
+    <message>
+        <source>Start a connection, then select the top port of the target. Escape cancels.</source>
+        <translation>Bağlantı başlat, sonra hedefin üst portunu seç. Escape iptal eder.</translation>
+    </message>
+    <message>
+        <source>Select the top port of the target. Esc cancels.</source>
+        <translation>Hedefin üst portunu seç. Esc iptal eder.</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapRelation</name>
+    <message>
+        <source>Before: </source>
+        <translation>Önce: </translation>
+    </message>
+    <message>
+        <source>After: </source>
+        <translation>Sonra: </translation>
+    </message>
+    <message>
+        <source>Before:</source>
+        <translation>Önce:</translation>
+    </message>
+    <message>
+        <source>After:</source>
+        <translation>Sonra:</translation>
+    </message>
+    <message>
+        <source>Remove the connection to %1</source>
+        <translation>Bağlantıyı kaldır: %1</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapView</name>
+    <message>
+        <source>%1 / %2 done</source>
+        <translation>%1 / %2 bitti</translation>
+    </message>
+</context>
+<context>
+    <name>PlanMapViewport</name>
+    <message>
+        <source>Scroll the map vertically</source>
+        <translation>Haritayı dikey kaydır</translation>
+    </message>
+    <message>
+        <source>Scroll the map horizontally</source>
+        <translation>Haritayı yatay kaydır</translation>
+    </message>
+    <message>
+        <source>Map overview; move the visible area</source>
+        <translation>Harita küçük görünümü; görünür alanı taşı</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Uzaklaştır</translation>
+    </message>
+    <message>
+        <source>Zoom to 100 percent</source>
+        <translation>Yüzde 100 yakınlaştırma</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Yakınlaştır</translation>
+    </message>
+    <message>
+        <source>Fit</source>
+        <translation>Sığdır</translation>
+    </message>
+    <message>
+        <source>Map drawing layer</source>
+        <translation>Harita çizim katmanı</translation>
+    </message>
+    <message>
+        <source>Select stage</source>
+        <translation>Aşama seç</translation>
+    </message>
+    <message>
+        <source>Stage selection</source>
+        <translation>Aşama seçimi</translation>
+    </message>
+    <message>
+        <source>Close details</source>
+        <translation>Ayrıntıları kapat</translation>
+    </message>
+    <message>
+        <source>Open details</source>
+        <translation>Ayrıntıları aç</translation>
+    </message>
+    <message>
+        <source>Go to selected</source>
+        <translation>Seçiliye git</translation>
+    </message>
+    <message>
+        <source>↕ Scroll</source>
+        <translation>↕ Kaydır</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Yapılacak</translation>
+    </message>
+    <message>
+        <source>Blocked</source>
+        <translation>Engelli</translation>
+    </message>
+    <message>
+        <source>This document has no tasks to show.</source>
+        <translation>Bu belgede gösterilecek görev yok.</translation>
+    </message>
+</context>
+<context>
+    <name>PlanStatus</name>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message>
+        <source>To do</source>
+        <translation>Yapılacak</translation>
+    </message>
+</context>
+<context>
+    <name>PlanTaskBlock</name>
+    <message numerus="yes">
+        <source>%n note(s)</source>
+        <translation>
+            <numerusform>%n not</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>PlanView</name>
+    <message>
+        <source>Focus</source>
+        <translation>Odak</translation>
+    </message>
+    <message>
+        <source>Kanban</source>
+        <translation>Kanban</translation>
+    </message>
+    <message>
+        <source>Plan map</source>
+        <translation>Plan haritası</translation>
+    </message>
+    <message>
+        <source>Source</source>
+        <translation>Kaynak</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>Geri al</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>Yinele</translation>
+    </message>
+    <message>
+        <source>A note draft is not applied yet. Save applies all drafts in one step.</source>
+        <translation>Uygulanmamış not taslağı var. Kaydet, taslakları tek işlemde uygular.</translation>
+    </message>
+</context>
+<context>
+    <name>QuickPlanSwitcher</name>
+    <message>
+        <source>Search open plans</source>
+        <translation>Açık planlarda ara</translation>
+    </message>
+    <message>
+        <source>Search plans…</source>
+        <translation>Plan ara…</translation>
+    </message>
+    <message>
+        <source>Esc</source>
+        <translation>Esc</translation>
+    </message>
+    <message>
+        <source>Open plans</source>
+        <translation>Açık planlar</translation>
+    </message>
+    <message>
+        <source>No matching open plans</source>
+        <translation>Eşleşen açık plan yok</translation>
+    </message>
+    <message>
+        <source>↑ ↓  Select     ↵  Open</source>
+        <translation>↑ ↓  Seç     ↵  Aç</translation>
+    </message>
+</context>
+<context>
+    <name>TaskHeadingTools</name>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+</context>
+<context>
+    <name>TaskStatusButton</name>
+    <message>
+        <source>To do</source>
+        <translation>Yapılacak</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>Status: %1</source>
+        <translation>Durum: %1</translation>
+    </message>
+</context>
+<context>
+    <name>foluma::desktop::ReviewController</name>
+    <message>
+        <source>Could not start the local agent connection.</source>
+        <translation>Yerel ajan bağlantısı başlatılamadı.</translation>
+    </message>
+    <message>
+        <source>Connect to my local Foluma review session. Use this CLI executable (resolve it on PATH if only a name is shown): %1
+Run the CLI with arguments: poll %2
+When a request arrives, read its notes and editable Markdown blocks. Send JSON on stdin to the CLI with arguments: reply %2
+Echo the original planId, sessionId and requestId, and either a message string or an edits array of blockId and full replacement Markdown. Preserve task markers. Propose edits only; never write the plan file yourself. Poll again after replying, until I stop or the session closes.</source>
+        <translation>Connect to my local Foluma review session. Use this CLI executable (resolve it on PATH if only a name is shown): %1
+Run the CLI with arguments: poll %2
+When a request arrives, read its notes and editable Markdown blocks. Send JSON on stdin to the CLI with arguments: reply %2
+Echo the original planId, sessionId and requestId, and either a message string or an edits array of blockId and full replacement Markdown. Preserve task markers. Propose edits only; never write the plan file yourself. Poll again after replying, until I stop or the session closes.</translation>
+    </message>
+    <message>
+        <source>Unknown or expired review request</source>
+        <translation>Bilinmeyen veya süresi dolmuş inceleme isteği</translation>
+    </message>
+    <message>
+        <source>Reply belongs to a different plan or agent session</source>
+        <translation>Yanıt başka bir plana veya ajan oturumuna ait</translation>
+    </message>
+    <message>
+        <source>Agent message must be 1–16384 UTF-8 bytes</source>
+        <translation>Ajan mesajı 1–16384 UTF-8 bayt olmalı</translation>
+    </message>
+    <message>
+        <source>Reply requires a message or one edit format</source>
+        <translation>Yanıtta bir mesaj veya tek bir düzenleme biçimi olmalı</translation>
+    </message>
+    <message>
+        <source>Send 1–100 block edits</source>
+        <translation>1–100 blok düzenlemesi gönder</translation>
+    </message>
+    <message>
+        <source>The document changed; request a new suggestion</source>
+        <translation>Belge değişti; yeni bir öneri iste</translation>
+    </message>
+    <message>
+        <source>Each edit must replace a different block included in the request</source>
+        <translation>Her düzenleme, istekteki farklı bir bloğu değiştirmeli</translation>
+    </message>
+    <message>
+        <source>The suggestion makes no changes</source>
+        <translation>Öneri hiçbir şeyi değiştirmiyor</translation>
+    </message>
+    <message>
+        <source>This request has no single task to replace</source>
+        <translation>Bu istekte değiştirilecek tek bir görev yok</translation>
+    </message>
+    <message>
+        <source>Invalid replacement text</source>
+        <translation>Geçersiz yeni metin</translation>
+    </message>
+    <message>
+        <source>Suggested document changes</source>
+        <translation>Önerilen belge değişiklikleri</translation>
+    </message>
+    <message>
+        <source>This passage changed. Select it again.</source>
+        <translation>Bu bölüm değişti. Yeniden seç.</translation>
+    </message>
+    <message>
+        <source>Select a shorter quote (up to 64 KiB).</source>
+        <translation>Daha kısa bir alıntı seç (en çok 64 KiB).</translation>
+    </message>
+    <message>
+        <source>Send your draft or remove its quote before selecting another passage.</source>
+        <translation>Başka bölüm seçmeden önce taslağını gönder ya da alıntısını kaldır.</translation>
+    </message>
+    <message>
+        <source>Enter a message of 1–4096 UTF-8 bytes.</source>
+        <translation>1–4096 UTF-8 bayt uzunluğunda bir mesaj yaz.</translation>
+    </message>
+    <message>
+        <source>Agent not connected or busy. Your notes are kept.</source>
+        <translation>Ajan bağlı değil ya da meşgul. Notların saklanıyor.</translation>
+    </message>
+    <message>
+        <source>This batch is too large. Send fewer notes.</source>
+        <translation>Bu gönderi çok büyük. Daha az not gönder.</translation>
+    </message>
+    <message>
+        <source>This conversation has reached its limit of 100 messages.</source>
+        <translation>Bu konuşma 100 mesaj sınırına ulaştı.</translation>
+    </message>
+    <message>
+        <source>The suggestion is for another task. Select its task again.</source>
+        <translation>Öneri başka bir göreve ait. O görevi yeniden seç.</translation>
+    </message>
+    <message>
+        <source>Apply the task note drafts first.</source>
+        <translation>Önce görev notu taslaklarını uygula.</translation>
+    </message>
+</context>
+<context>
+    <name>foluma::desktop::ViewerController</name>
+    <message>
+        <source>Agent %1</source>
+        <translation>Ajan %1</translation>
+    </message>
+    <message>
+        <source>Untitled plan</source>
+        <translation>Adsız plan</translation>
+    </message>
+    <message>
+        <source>Choose an image in the Markdown file’s folder (or a subfolder), up to 20 MiB.</source>
+        <translation>Markdown dosyasının klasöründen (veya alt klasöründen) en çok 20 MiB bir görsel seç.</translation>
+    </message>
+    <message>
+        <source>Save the document first to insert images.</source>
+        <translation>Görsel eklemek için önce belgeyi kaydet.</translation>
+    </message>
+    <message>
+        <source>Drop a PNG, JPEG, WebP, GIF or SVG image up to 20 MiB.</source>
+        <translation>En çok 20 MiB bir PNG, JPEG, WebP, GIF veya SVG görsel bırak.</translation>
+    </message>
+    <message>
+        <source>Could not create the images folder next to the document.</source>
+        <translation>Belgenin yanında images klasörü oluşturulamadı.</translation>
+    </message>
+    <message>
+        <source>Could not copy the image next to the document.</source>
+        <translation>Görsel belgenin yanına kopyalanamadı.</translation>
+    </message>
+    <message>
+        <source>Save the document first to paste images.</source>
+        <translation>Görsel yapıştırmak için önce belgeyi kaydet.</translation>
+    </message>
+    <message>
+        <source>The pasted image is unreadable or too large (up to 20 MiB as PNG).</source>
+        <translation>Yapıştırılan görsel okunamıyor ya da çok büyük (PNG olarak en çok 20 MiB).</translation>
+    </message>
+    <message>
+        <source>Could not use the images folder next to the document.</source>
+        <translation>Belgenin yanındaki images klasörü kullanılamadı.</translation>
+    </message>
+    <message>
+        <source>Could not save the pasted image next to the document.</source>
+        <translation>Yapıştırılan görsel belgenin yanına kaydedilemedi.</translation>
+    </message>
+    <message>
+        <source>This type of link is not allowed.</source>
+        <translation>Bu bağlantı türüne izin verilmiyor.</translation>
+    </message>
+    <message>
+        <source>Could not open the link in the browser.</source>
+        <translation>Bağlantı tarayıcıda açılamadı.</translation>
+    </message>
+    <message>
+        <source>Only local files can be opened.</source>
+        <translation>Yalnız yerel dosyalar açılabilir.</translation>
+    </message>
+    <message>
+        <source>Open a file first.</source>
+        <translation>Önce bir dosya aç.</translation>
+    </message>
+    <message>
+        <source>Unsaved changes. Save or confirm discard before reloading.</source>
+        <translation>Kaydedilmemiş değişiklik var. Yeniden yüklemeden önce kaydet ya da vazgeçmeyi onayla.</translation>
+    </message>
+    <message>
+        <source>Open a file first, or save to a new location.</source>
+        <translation>Önce bir dosya aç ya da yeni bir konuma kaydet.</translation>
+    </message>
+    <message>
+        <source>The new location must be a local file.</source>
+        <translation>Yeni konum yerel bir dosya olmalı.</translation>
+    </message>
+    <message>
+        <source>This file is already open in another plan.</source>
+        <translation>Bu dosya başka bir planda zaten açık.</translation>
+    </message>
+</context>
+<context>
+    <name>foluma::quick::KanbanMove</name>
+    <message>
+        <source>The document changed; the move was cancelled.</source>
+        <translation>Belge değişti; taşıma iptal edildi.</translation>
+    </message>
+    <message>
+        <source>The document was closed; the move was cancelled.</source>
+        <translation>Belge kapandı; taşıma iptal edildi.</translation>
+    </message>
+    <message>
+        <source>Move cancelled.</source>
+        <translation>Taşıma iptal edildi.</translation>
+    </message>
+    <message>
+        <source>The status did not change.</source>
+        <translation>Durum değişmedi.</translation>
+    </message>
+    <message>
+        <source>Task moved.</source>
+        <translation>Görev taşındı.</translation>
+    </message>
+    <message>
+        <source>The move was not possible.</source>
+        <translation>Taşıma yapılamadı.</translation>
+    </message>
+</context>
+<context>
+    <name>foluma::quick::PlanListModel</name>
+    <message>
+        <source>All tasks</source>
+        <translation>Tüm görevler</translation>
+    </message>
+    <message>
+        <source>Unassigned</source>
+        <translation>Atanmamış</translation>
+    </message>
+    <message>
+        <source>Apply the note draft first. Undo in the text field only changes the draft.</source>
+        <translation>Önce not taslağını uygula. Metin alanındaki geri alma yalnız taslağı değiştirir.</translation>
+    </message>
+</context>
+</TS>

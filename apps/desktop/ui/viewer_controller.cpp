@@ -32,7 +32,7 @@ std::shared_ptr<const Codec> documentCodec()
 ViewerController::ViewerController(QObject *parent) : QObject(parent)
 {
     plans_.push_back(makePlan(std::make_unique<quick::PlanListModel>(
-        std::make_shared<Session>(documentCodec(), "# Foluma\n\nBir plan dosyası açın.\n"))));
+        std::make_shared<Session>(documentCodec(), "# Foluma\n\nOpen a plan file.\n"))));
 }
 std::unique_ptr<ViewerController::OpenPlan> ViewerController::makePlan(std::unique_ptr<quick::PlanListModel> model)
 {
@@ -53,6 +53,11 @@ ReviewController *ViewerController::review()
 {
     return current().activeAgentSession == 0 ? &current().primaryReview
                                              : current().additionalReviews[current().activeAgentSession - 1].get();
+}
+void ViewerController::retranslate()
+{
+    emit agentSessionsChanged();
+    emit current().model -> sessionChanged();
 }
 QStringList ViewerController::agentSessions() const
 {
@@ -257,7 +262,7 @@ bool ViewerController::requestLink(const QUrl &url)
 {
     cancelLink();
     if (!quick::isHttpLink(url)) {
-        report("Bu bağlantı türüne izin verilmiyor.");
+        report(tr("This type of link is not allowed."));
         return false;
     }
     pendingLink_ = url;
@@ -279,7 +284,7 @@ bool ViewerController::confirmLink()
     const auto url = pendingLink_;
     cancelLink();
     if (!QDesktopServices::openUrl(url)) {
-        report("Bağlantı tarayıcıda açılamadı.");
+        report(tr("Could not open the link in the browser."));
         return false;
     }
     return true;
@@ -400,7 +405,7 @@ bool ViewerController::openPath(const QString &path)
 bool ViewerController::openUrl(const QUrl &url, bool)
 {
     if (!url.isLocalFile()) {
-        report("Yalnız yerel dosyalar açılabilir.");
+        report(tr("Only local files can be opened."));
         return false;
     }
     return openPath(url.toLocalFile());
@@ -408,7 +413,7 @@ bool ViewerController::openUrl(const QUrl &url, bool)
 bool ViewerController::reload(bool discard)
 {
     if (current().path.isEmpty()) {
-        report("Önce bir dosya açın.");
+        report(tr("Open a file first."));
         return false;
     }
     if (pendingChanges() && !discard) {
@@ -454,7 +459,7 @@ bool ViewerController::saveAllDocuments()
 bool ViewerController::savePlan(OpenPlan &plan)
 {
     if (plan.path.isEmpty()) {
-        report("Önce bir dosya açın veya yeni bir konuma kaydedin.");
+        report(tr("Open a file first, or save to a new location."));
         return false;
     }
     if (!plan.model->applyAllNotes()) {
@@ -476,7 +481,7 @@ bool ViewerController::savePlan(OpenPlan &plan)
 bool ViewerController::saveAs(const QUrl &url)
 {
     if (!url.isLocalFile()) {
-        report("Yeni kayıt konumu yerel dosya olmalıdır.");
+        report(tr("The new location must be a local file."));
         return false;
     }
     const auto path = normalizedPath(url.toLocalFile());

@@ -68,7 +68,7 @@ ApplicationWindow {
                     onClicked: openDialog.open()
                 }
                 Button {
-                    text: qsTr("Kaydet")
+                    text: qsTr("Save")
                     enabled: window.controller.path.length > 0
                     onClicked: window.controller.save()
                 }

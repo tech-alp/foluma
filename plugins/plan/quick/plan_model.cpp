@@ -177,7 +177,7 @@ QVariantMap PlanListModel::graph() const
     }
     if (p.stages.empty() ||
         std::any_of(p.tasks.begin(), p.tasks.end(), [](const Task &t) { return t.stage.empty(); })) {
-        addStage("", p.stages.empty() ? tr("Tüm görevler") : tr("Atanmamış"));
+        addStage("", p.stages.empty() ? tr("All tasks") : tr("Unassigned"));
     }
     return {{"title", QString::fromStdString(p.title)},
             {"nodes", nodes},
@@ -399,7 +399,7 @@ void PlanListModel::updateDrafts()
 {
     ++draftRevision_;
     document_.setUndoBlock(
-        hasDrafts() ? QStringLiteral("Önce not taslağını uygulayın; metin alanındaki geri alma yereldir.") : QString{});
+        hasDrafts() ? tr("Apply the note draft first. Undo in the text field only changes the draft.") : QString{});
     emit draftsChanged();
 }
 bool PlanListModel::undo()

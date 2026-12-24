@@ -158,15 +158,15 @@ Item {
         contentItem: Column {
             id: entries
             Repeater {
-                model: root.blockEntries
+                model: root.blockEntries.length
                 delegate: MenuRow {
-                    required property var modelData
                     required property int index
+                    readonly property var modelData: root.blockEntries[index] ?? ({})
                     objectName: "toolbarBlock_" + index
                     width: parent?.width ?? 0
                     theme: root.theme
-                    text: modelData.label
-                    symbol: modelData.symbol
+                    text: modelData.label ?? ""
+                    symbol: modelData.symbol ?? ""
                     onClicked: {
                         const chosen = modelData;
                         blockMenu.close();

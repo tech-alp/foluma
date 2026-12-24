@@ -455,9 +455,10 @@ Item {
         contentItem: Column {
             id: columnRows
             Repeater {
-                model: doc.alignments
+                model: doc.alignments.length
                 delegate: MenuRow {
-                    required property var modelData
+                    required property int index
+                    readonly property var modelData: doc.alignments[index]
                     readonly property bool chosen: !!columnMenu.table && (columnMenu.table.source, columnMenu.table.alignment(columnMenu.column)) === modelData.value
                     objectName: "alignColumn_" + modelData.value
                     width: columnRows.width
@@ -500,10 +501,12 @@ Item {
         background: RaisedSurface {}
         contentItem: Column {
             id: types
+            readonly property var entries: typesMenu.lists ? doc.textTypes.filter(type => ["- ", "1. "].includes(type.prefix)) : doc.textTypes.slice(0, doc.typeKeys)
             Repeater {
-                model: typesMenu.lists ? doc.textTypes.filter(type => ["- ", "1. "].includes(type.prefix)) : doc.textTypes.slice(0, doc.typeKeys)
+                model: types.entries.length
                 delegate: TypeRow {
                     required property int index
+                    modelData: types.entries[index] ?? doc.textTypes[0]
                     objectName: "textType_" + index
                     width: types.width
                     height: 34
@@ -796,30 +799,15 @@ Item {
                     anchors.centerIn: parent
                     spacing: 2
                     Repeater {
-                        model: [
-                            {
-                                align: "left",
-                                symbol: "text-align-left",
-                                hint: qsTr("Align left")
-                            },
-                            {
-                                align: "center",
-                                symbol: "text-align-center",
-                                hint: qsTr("Center")
-                            },
-                            {
-                                align: "right",
-                                symbol: "text-align-right",
-                                hint: qsTr("Align right")
-                            }
-                        ]
+                        model: ["left", "center", "right"]
                         delegate: EditorTool {
-                            required property var modelData
-                            objectName: "imageAlign_" + modelData.align
-                            symbol: modelData.symbol
-                            hint: modelData.hint
-                            active: !!imageBar.block && imageBar.block.imageAlign === modelData.align
-                            onClicked: imageBar.layout(imageBar.block.imageWidth, modelData.align)
+                            required property int index
+                            required property string modelData
+                            objectName: "imageAlign_" + modelData
+                            symbol: "text-align-" + modelData
+                            hint: [qsTr("Align left"), qsTr("Center"), qsTr("Align right")][index]
+                            active: !!imageBar.block && imageBar.block.imageAlign === modelData
+                            onClicked: imageBar.layout(imageBar.block.imageWidth, modelData)
                         }
                     }
                     EditorTool {

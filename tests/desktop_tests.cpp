@@ -150,8 +150,12 @@ class DesktopTests : public QObject
 {
     Q_OBJECT
 private slots:
-    // The window persists appearance settings; every test starts from the defaults.
-    void init() { QSettings().clear(); }
+    // The window persists appearance settings; every test starts from the defaults, in English on every machine.
+    void init()
+    {
+        QSettings().clear();
+        QSettings().setValue("appearance/language", "en");
+    }
     void galleryPlanShowsTableWithoutFocus()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/01-foluma-plan.md"));
@@ -1764,6 +1768,48 @@ private slots:
         QTest::keyClick(ui.window, Qt::Key_1, Qt::ControlModifier);
         QCOMPARE(source(), "Ilk\n\nIkincix satir\n\nDuz\n\n- madde\n");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void settingsChangeTheLanguageAtOnce()
+    {
+        {
+            DesktopUi ui;
+            QFile plan(QStringLiteral(FOLUMA_FIXTURES "/explicit-plan-views.md"));
+            QVERIFY(plan.open(QIODevice::ReadOnly));
+            QVERIFY(ui.open(plan.readAll(), {1586, 620}));
+            const auto word = [&] { return ui.item("settingsWidth")->property("text").toString(); };
+            const auto agent = [&] { return ui.host.agentSessions().constFirst(); };
+            QVERIFY(ui.click("openSettings"));
+            QTRY_VERIFY(ui.shown("settingsLanguage_tr"));
+            QVERIFY(ui.item("settingsLanguage_en")->property("checked").toBool());
+            QCOMPARE(word(), "Full");
+            auto *chip = ui.item("settingsScheme_1");
+            QVERIFY(ui.click("settingsLanguage_tr"));
+            QTRY_COMPARE(word(), "Tam");
+            QTRY_VERIFY(ui.item("settingsLanguage_tr")->property("checked").toBool());
+            QCOMPARE(agent(), "Ajan 1");
+            // Text from a plugin module is in the same file.
+            QCOMPARE(QCoreApplication::translate("PlanStatus", "Done"), "Bitti");
+            if (const auto capture = qEnvironmentVariable("FOLUMA_SETTINGS_CAPTURE"); !capture.isEmpty()) {
+                QVERIFY(ui.window->grabWindow().save(QDir(capture).filePath("language-tr.png")));
+            }
+            QVERIFY(ui.click("settingsLanguage_en"));
+            QTRY_COMPARE(word(), "Full");
+            QCOMPARE(agent(), "Agent 1");
+            QVERIFY(ui.click("settingsLanguage_tr"));
+            QTRY_COMPARE(word(), "Tam");
+            // The controls stay: StyleKit fails on the next theme when a new language rebuilds them.
+            QCOMPARE(ui.item("settingsScheme_1"), chip);
+            QCOMPARE(chip->property("text").toString(), "Yumuşak");
+            QVERIFY(ui.click("settingsTheme_light"));
+            QTRY_VERIFY(!ui.window->property("darkTheme").toBool());
+            const auto errors = ui.warnings.filter("Error");
+            QVERIFY2(errors.isEmpty(), qPrintable(errors.join("\n")));
+        }
+        // The choice is kept for the next start.
+        DesktopUi next;
+        QVERIFY(next.open("# Plan\n\nText\n", {1586, 620}));
+        QCOMPARE(next.window->property("language").toString(), "tr");
+        QCOMPARE(next.host.agentSessions().constFirst(), "Ajan 1");
     }
     void settingsChooseTheTextFaceAndWidth()
     {
@@ -4067,7 +4113,11 @@ private slots:
             QCOMPARE(proposal.value("status").toString(), "pending");
             // Only the new words are marked.
             QTRY_VERIFY(ui.shown("changedWords_0"));
-            QVERIFY(ui.item("changedWords_0")->property("added").toString().trimmed().startsWith("Örnek kabul ölçütü"));
+            QVERIFY(ui.item("changedWords_0")
+                        ->property("added")
+                        .toString()
+                        .trimmed()
+                        .startsWith("Example acceptance criterion"));
             QVERIFY(ui.item("changedWords_0")->property("removed").toString().isEmpty());
             QVERIFY(ui.click(decision == "accepted" ? "acceptProposal" : "rejectProposal"));
             QTRY_COMPARE(ui.item("suggestionState_0")->property("text").toString(), "Edit " + decision);

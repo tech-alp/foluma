@@ -157,14 +157,14 @@ Item {
             visible: root.compact && viewport.contentHeight > viewport.height + 1
             policy: root.compact ? Controls.ScrollBar.AsNeeded : Controls.ScrollBar.AlwaysOff
             active: true
-            Accessible.name: qsTr("Haritayı dikey kaydır")
+            Accessible.name: qsTr("Scroll the map vertically")
         }
         Controls.ScrollBar.horizontal: Controls.ScrollBar {
             objectName: "mapHorizontalScrollBar"
             visible: root.compact && viewport.contentWidth > viewport.width + 1
             policy: root.compact ? Controls.ScrollBar.AsNeeded : Controls.ScrollBar.AlwaysOff
             active: true
-            Accessible.name: qsTr("Haritayı yatay kaydır")
+            Accessible.name: qsTr("Scroll the map horizontally")
         }
         Item {
             id: world
@@ -271,7 +271,7 @@ Item {
         }
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
-        Accessible.name: qsTr("Harita küçük görünümü; görünür alanı taşı")
+        Accessible.name: qsTr("Map overview; move the visible area")
         Keys.onLeftPressed: viewport.contentX = Math.max(0, viewport.contentX - 80)
         Keys.onRightPressed: viewport.contentX = Math.min(viewport.contentWidth - viewport.width, viewport.contentX + 80)
         Keys.onUpPressed: viewport.contentY = Math.max(0, viewport.contentY - 80)
@@ -343,7 +343,7 @@ Item {
             objectName: "mapZoomOut"
             Layout.preferredWidth: 38
             text: "−"
-            Accessible.name: qsTr("Uzaklaştır")
+            Accessible.name: qsTr("Zoom out")
             onClicked: root.zoomAt(viewport.width / 2, viewport.height / 2, 1 / 1.2)
         }
         PlanMapButton {
@@ -352,7 +352,7 @@ Item {
             leftPadding: 8
             rightPadding: 8
             text: Math.round(root.zoom * 100) + "%"
-            Accessible.name: qsTr("Yüzde yüz yakınlaştırma")
+            Accessible.name: qsTr("Zoom to 100 percent")
             onClicked: root.zoomAt(viewport.width / 2, viewport.height / 2, 1 / root.zoom)
         }
         PlanMapButton {
@@ -360,7 +360,7 @@ Item {
             objectName: "mapZoomIn"
             Layout.preferredWidth: 38
             text: "+"
-            Accessible.name: qsTr("Yakınlaştır")
+            Accessible.name: qsTr("Zoom in")
             onClicked: root.zoomAt(viewport.width / 2, viewport.height / 2, 1.2)
         }
         PlanMapButton {
@@ -369,7 +369,7 @@ Item {
             Layout.preferredWidth: 60
             leftPadding: 8
             rightPadding: 8
-            text: qsTr("Sığdır")
+            text: qsTr("Fit")
             onClicked: root.fit(true)
         }
     }
@@ -408,7 +408,7 @@ Item {
         model: ["QuickQanava", "Shapes"]
         currentIndex: root.qanavaEnabled ? 0 : 1
         onActivated: index => root.qanavaEnabled = index === 0
-        Accessible.name: qsTr("Harita çizim katmanı")
+        Accessible.name: qsTr("Map drawing layer")
     }
     Controls.ComboBox {
         id: stagePicker
@@ -425,7 +425,7 @@ Item {
             radius: root.mapTheme.radiusSmall
         }
         contentItem: Text {
-            text: stagePicker.displayText || qsTr("Aşama seç")
+            text: stagePicker.displayText || qsTr("Select stage")
             color: root.mapTheme.contentPrimary
             font.family: root.mapTheme.fontFamily
             font.pixelSize: 13
@@ -447,7 +447,7 @@ Item {
         }
         model: root.displayGraph.stages
         textRole: "title"
-        Accessible.name: qsTr("Aşama seçimi")
+        Accessible.name: qsTr("Stage selection")
         onActivated: index => {
             const stage = root.displayGraph.stages[index];
             const first = root.displayGraph.nodes.find(n => n.stageId === stage.id);
@@ -464,7 +464,7 @@ Item {
         anchors.margins: 12
         visible: root.detailToggleVisible
         mapTheme: root.mapTheme
-        text: root.detailsOpen ? qsTr("Ayrıntıları kapat") : qsTr("Ayrıntıları aç")
+        text: root.detailsOpen ? qsTr("Close details") : qsTr("Open details")
         onClicked: root.toggleDetails()
     }
     RowLayout {
@@ -477,11 +477,11 @@ Item {
         PlanMapButton {
             objectName: "mapFocusSelected"
             mapTheme: root.mapTheme
-            text: qsTr("Seçiliye git")
+            text: qsTr("Go to selected")
             onClicked: root.focusTask(root.selectedId)
         }
         Text {
-            text: qsTr("↕ Kaydır")
+            text: qsTr("↕ Scroll")
             color: root.mapTheme.contentSecondary
             font.family: root.mapTheme.fontFamily
             font.pixelSize: 12
@@ -503,7 +503,7 @@ Item {
         contentItem: RowLayout {
             spacing: 14
             Repeater {
-                model: [qsTr("Tamamlandı"), qsTr("Yapılıyor"), qsTr("Bekliyor"), qsTr("Engel / Blokaj")]
+                model: [qsTr("Done"), qsTr("In progress"), qsTr("To do"), qsTr("Blocked")]
                 RowLayout {
                     required property int index
                     required property string modelData
@@ -527,7 +527,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: root.displayGraph.nodes.length === 0
-        text: qsTr("Bu belgede gösterilecek görev yok.")
+        text: qsTr("This document has no tasks to show.")
         color: root.mapTheme.contentSecondary
     }
 }

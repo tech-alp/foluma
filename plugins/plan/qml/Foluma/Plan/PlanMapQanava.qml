@@ -119,7 +119,7 @@ PlanQanavaGraph {
                     border.width: input.visualFocus ? 3 : 1.5
                 }
                 contentItem: Item {}
-                Accessible.name: qsTr("%1 görevine bağlantıyı tamamla").arg(nodeItem.taskData.title)
+                Accessible.name: qsTr("Finish the connection at %1").arg(nodeItem.taskData.title)
                 onClicked: root.connectTo(nodeItem.taskData.id)
             }
             Controls.Button {
@@ -140,13 +140,13 @@ PlanQanavaGraph {
                     border.width: output.visualFocus ? 3 : 1.5
                 }
                 contentItem: Item {}
-                Accessible.name: qsTr("%1 görevinden bağlantı başlat").arg(nodeItem.taskData.title)
+                Accessible.name: qsTr("Start a connection from %1").arg(nodeItem.taskData.title)
                 onClicked: {
                     root.connectionFrom = nodeItem.taskData.id;
                     root.connectionError = "";
                 }
                 Controls.ToolTip.visible: hovered
-                Controls.ToolTip.text: qsTr("Bağlantı başlat; hedefin üst portunu seçin. Escape iptal eder.")
+                Controls.ToolTip.text: qsTr("Start a connection, then select the top port of the target. Escape cancels.")
             }
         }
     }
@@ -186,7 +186,7 @@ PlanQanavaGraph {
         x: 12
         y: 4
         z: 3
-        text: root.connectionError || qsTr("Hedefin üst portunu seçin · Esc: iptal")
+        text: root.connectionError || qsTr("Select the top port of the target. Esc cancels.")
         color: root.connectionError ? root.mapTheme.statusWarning : root.mapTheme.actionContent
         background: Rectangle {
             color: root.mapTheme.surfaceContainer

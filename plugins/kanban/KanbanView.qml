@@ -147,15 +147,14 @@ Control {
             columnSpacing: root.actionSpacing * 4
             rowSpacing: 6
             Repeater {
-                model: [qsTr("To do"), qsTr("In progress"), qsTr("Done")]
+                model: 3
                 KanbanColumn {
                     required property int index
-                    required property string modelData
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     fitContents: root.fitContents
                     stacked: root.stacked
-                    title: modelData
+                    title: [qsTr("To do"), qsTr("In progress"), qsTr("Done")][index]
                     showBorder: root.showColumnBorder
                     showProgress: root.showProgress
                     outline: root.outline

@@ -5,7 +5,7 @@ import QtQuick.Controls
 Dialog {
     id: root
     required property ViewerController controller
-    title: qsTr("Dış bağlantı")
+    title: qsTr("External link")
     modal: true
     closePolicy: Popup.CloseOnEscape
     onClosed: controller.cancelLink()
@@ -21,7 +21,7 @@ Dialog {
     contentItem: ColumnLayout {
         spacing: 16
         Label {
-            text: qsTr("Bu adres tarayıcıda açılsın mı?")
+            text: qsTr("Open this address in the browser?")
             textFormat: Text.PlainText
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -34,11 +34,11 @@ Dialog {
         }
         RowLayout {
             Button {
-                text: qsTr("Tarayıcıda aç")
+                text: qsTr("Open in browser")
                 onClicked: root.controller.confirmLink()
             }
             Button {
-                text: qsTr("İptal")
+                text: qsTr("Cancel")
                 onClicked: root.controller.cancelLink()
             }
         }

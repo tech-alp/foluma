@@ -12,7 +12,7 @@ Controls.Button {
     signal disconnectRequested
     implicitHeight: 40
     padding: 0
-    Accessible.name: (preceding ? qsTr("Önce: ") : qsTr("Sonra: ")) + link.title
+    Accessible.name: (preceding ? qsTr("Before: ") : qsTr("After: ")) + link.title
     background: Rectangle {
         color: "transparent"
         radius: root.mapTheme.radiusSmall
@@ -22,7 +22,7 @@ Controls.Button {
         spacing: 10
         Text {
             Layout.preferredWidth: 78
-            text: (root.preceding ? "♧  " + qsTr("Önce:") : "♧  " + qsTr("Sonra:"))
+            text: (root.preceding ? "♧  " + qsTr("Before:") : "♧  " + qsTr("After:"))
             color: root.mapTheme.contentPrimary
             font.family: root.mapTheme.fontFamily
             font.pixelSize: 14
@@ -79,7 +79,7 @@ Controls.Button {
                         color: disconnect.hovered ? root.mapTheme.actionContainer : "transparent"
                         border.color: disconnect.visualFocus ? root.mapTheme.actionPrimary : "transparent"
                     }
-                    Accessible.name: qsTr("%1 bağlantısını kaldır").arg(root.link.title)
+                    Accessible.name: qsTr("Remove the connection to %1").arg(root.link.title)
                     Controls.ToolTip.visible: hovered
                     Controls.ToolTip.text: Accessible.name
                     onClicked: root.disconnectRequested()
