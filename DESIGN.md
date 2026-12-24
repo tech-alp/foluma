@@ -201,7 +201,7 @@ Zemini, ince kenarı ve gölgeyi bu bileşen verir.
 
 Pencerenin üstünde duran yüzey `medium`, içindeki satır, alan ve araç `small` köşe alır; aralarında `unit` boşluk kalır.
 Düğmeler tam yuvarlak değildir; Qavsi'nin `square` biçimiyle `small` köşe alır.
-Etiket ve onay kutusu gibi küçük parçalar `extraSmall` alır. Numara, durum rozeti ve bağlantı noktası tam yuvarlaktır.
+Etiket ve onay kutusu gibi küçük parçalar `extraSmall` alır. Belgedeki onay kutusunun çerçevesi 2 px olduğu için iç köşesi 2 px kalır. Numara, durum rozeti ve bağlantı noktası tam yuvarlaktır.
 Belge, pano, harita ve akış da bu kurala uyar: sütun, kart ve panel `medium`, içindeki düğme, alan ve satır `small`.
 Belge ve eklentiler bu değerleri `ViewTheme`'den alır: `radius`, `radiusSmall`, `radiusExtraSmall`.
 

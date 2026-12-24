@@ -866,6 +866,27 @@ Item {
                 objectName: block ? "blockCheck_" + block.blockId : ""
                 checked: !!block && block.checked
                 enabled: doc.blocks.editable
+                // Softer than the 2 px corner of Material: the box stands among tags with this corner.
+                indicator: Rectangle {
+                    // StyleKit counts the box itself in leftPadding.
+                    x: check.rightPadding
+                    y: (check.height - height) / 2
+                    implicitWidth: 18
+                    implicitHeight: 18
+                    radius: doc.theme.radiusExtraSmall
+                    color: check.checked ? doc.theme.primary : "transparent"
+                    // The border takes its 2 px off the corner inside.
+                    border.width: check.checked ? 0 : 2
+                    border.color: check.hovered ? doc.theme.surfaceForeground : doc.theme.surfaceVariantForeground
+                    opacity: check.enabled ? 1 : 0.4
+                    DesktopGlyph {
+                        anchors.centerIn: parent
+                        visible: check.checked
+                        symbol: "check-bold"
+                        size: 14
+                        color: doc.theme.primaryForeground
+                    }
+                }
                 // Keep the caret and selection in the editor.
                 focusPolicy: Qt.NoFocus
                 Accessible.name: qsTr("Done")
