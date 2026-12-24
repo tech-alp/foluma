@@ -173,6 +173,10 @@ Ara ağırlıklar yalnız `DesktopTheme.face()` ile doğru çizilir.
 
 Boşluğu `spacing` adlarıyla ver; kodda karşılıkları `spacingUnit`, `spacingSmall`, `spacingMedium`, `spacingLarge` ve `spacingExtraLarge`.
 
+Sol panelin düğmesi macOS düğmelerinin hemen yanında durur ve panel açılıp kapanınca yer değiştirmez.
+Panel açıkken sayfa, çevresinde boşluk olan bir karttır. Panel kapanınca zemini pencereyi kaplar; içeriğinin kenar boşlukları değişmez.
+Tam ekranda macOS düğmeleri gizlenir ve panel düğmesi başa gelir.
+
 ## Elevation & Depth
 
 Pencerenin üstünde duran menü, palet, açılır pencere ve araç çubuğu `RaisedCard` yüzeyini kullanır.

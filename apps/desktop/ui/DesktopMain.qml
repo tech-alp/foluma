@@ -133,6 +133,7 @@ SK.ApplicationWindow {
         property alias seedColor: window.seedColor
         property alias colorScheme: window.colorScheme
         property alias textOffset: window.textOffset
+        property alias showNavigation: window.showNavigation
         property alias showConversation: window.showConversation
         property alias textFace: window.textFace
         property alias textWidth: window.textWidth
@@ -324,13 +325,21 @@ SK.ApplicationWindow {
                 onSettingsRequested: settingsPopup.open()
             }
             // Document and conversation lie on one page.
-            Rectangle {
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: window.theme.surface
-                radius: 12
-                border.width: 1
-                border.color: window.theme.outlineVariant
+                // Without the sidebar the page fills the window. Only its surface grows; the content keeps its margins.
+                Rectangle {
+                    id: pageSurface
+                    readonly property bool fills: !window.showNavigation
+                    anchors.fill: parent
+                    anchors.margins: fills ? -8 : 0
+                    anchors.topMargin: !fills || window.controller.error ? 0 : -window.chromeTop
+                    color: window.theme.surface
+                    radius: fills ? 0 : window.theme.radiusMedium
+                    border.width: fills ? 0 : 1
+                    border.color: window.theme.outlineVariant
+                }
                 RowLayout {
                     anchors.fill: parent
                     anchors.margins: 1
@@ -346,7 +355,8 @@ SK.ApplicationWindow {
                         textFace: window.textFace
                         textWidth: window.textWidth
                         reducedMotion: materialStyle.effectiveReducedMotion
-                        leadingInset: window.showNavigation ? 0 : desktopHeader.width
+                        // The title row starts 27 px from the window; the name stands 12 px after the toggle.
+                        leadingInset: window.showNavigation ? 0 : desktopHeader.width - 15
                         onOpenRequested: openDialog.open()
                         onSaveAsRequested: saveDialog.open()
                         onReloadRequested: window.requestAction("reload", "")
@@ -361,11 +371,16 @@ SK.ApplicationWindow {
                             conversation.addNote(anchor);
                         }
                     }
-                    Rectangle {
+                    Item {
                         visible: window.showConversation
                         Layout.fillHeight: true
                         implicitWidth: 1
-                        color: window.theme.outlineVariant
+                        Rectangle {
+                            width: 1
+                            y: pageSurface.y
+                            height: pageSurface.height
+                            color: window.theme.outlineVariant
+                        }
                     }
                     ConversationPanel {
                         id: conversation
@@ -394,10 +409,9 @@ SK.ApplicationWindow {
     }
     DesktopHeader {
         id: desktopHeader
-        nativeMacControls: Qt.platform.os === "osx"
+        windowButtons: Qt.platform.os === "osx" && window.visibility !== Window.FullScreen
         y: window.chromeTop
         anchors.left: parent.left
-        width: window.showNavigation ? window.navWidth - 8 : 140
         theme: window.theme
         z: 2
         onToggleNavigation: window.showNavigation = !window.showNavigation

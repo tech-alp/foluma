@@ -3745,7 +3745,8 @@ private slots:
             }
 #ifdef Q_OS_MACOS
             else {
-                QVERIFY(bounds.left() >= 96);
+                // Clear of the window buttons, which end at 68.
+                QVERIFY(bounds.left() >= 72);
             }
 #endif
             previous = bounds;
@@ -3754,6 +3755,53 @@ private slots:
         QVERIFY(!ui.item("closeWindow"));
 #endif
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void sidebarToggleKeepsItsPlaceAndThePageFillsTheWindow()
+    {
+        const auto capture = qEnvironmentVariable("FOLUMA_HEADER_CAPTURE");
+        const auto save = [&](DesktopUi &ui, const char *name) {
+            return capture.isEmpty() || ui.window->grabWindow().save(capture + name);
+        };
+        {
+            DesktopUi ui;
+            QVERIFY(ui.open("# Title\n\nText\n", {1280, 800}));
+            const auto bounds = [&](const char *name) {
+                (void) ui.window->grabWindow();
+                auto *item = ui.item(name);
+                return item->mapRectToScene(item->boundingRect());
+            };
+            // The left edge of the window, halfway down.
+            const auto edge = [&] {
+                const auto image = ui.window->grabWindow();
+                return image.pixelColor(2, image.height() / 2);
+            };
+            auto *theme = ui.window->property("theme").value<QObject *>();
+            const auto surface = theme->property("surface").value<QColor>();
+            const auto toggle = bounds("toggleNavigation");
+            const auto menu = bounds("openDocumentMenu");
+            QVERIFY(edge() != surface);
+            QVERIFY(save(ui, "-open.png"));
+            QVERIFY(ui.click("toggleNavigation"));
+            QTRY_VERIFY(!ui.shown("navigationSearch"));
+            QCOMPARE(bounds("toggleNavigation"), toggle);
+            QCOMPARE(bounds("openDocumentMenu"), menu);
+            QCOMPARE(edge(), surface);
+            QCOMPARE(bounds("documentFile").left(), toggle.right() + 12);
+            QVERIFY(save(ui, "-closed.png"));
+            // macOS hides its buttons in full screen, so the toggle moves to the edge.
+            ui.window->showFullScreen();
+            QTRY_COMPARE(bounds("toggleNavigation").left(), 12.0);
+            QCOMPARE(bounds("documentFile").left(), bounds("toggleNavigation").right() + 12);
+            ui.window->showNormal();
+            QTRY_COMPARE(bounds("toggleNavigation"), toggle);
+            QTRY_COMPARE(QSettings().value("appearance/showNavigation").toBool(), false);
+            QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+        }
+        DesktopUi next;
+        QVERIFY(next.open("Text\n", {1280, 800}));
+        QVERIFY(!next.shown("navigationSearch"));
+        QVERIFY(next.click("toggleNavigation"));
+        QTRY_VERIFY(next.shown("navigationSearch"));
     }
     void closingAsksAboutTextThatIsStillBeingTyped()
     {
