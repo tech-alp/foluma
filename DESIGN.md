@@ -233,6 +233,8 @@ Eklenti ne istediğini söyler, nasıl çizileceğine host karar verir. Görün�
 
 Haritada renk durumu söyler: şimdi başlayabilen ya da sırada olan öğe `currentContainer`, kullanıcının seçtiği öğe `selectionContainer` alır. Seçim yapılınca onun yolunda olmayan öğeler solar. Harita sayfaya sığar; kendi kaydırması ve yakınlaştırması yoktur. Akış haritasında kutu sürüklenir: eski yeri kesik çizgiyle kalır, başka kutuyla hizalanınca `actionPrimary` kılavuz çizgisi görünür ve kutu oraya oturur. Ok, kutunun üstünden geçmez. Harita zemini `surfaceContainer`, üstündeki kart `surfaceCanvas` rengindedir. Ajanın değiştirmek istediği adım `actionPrimary` etiket taşır.
 
+Görselin açıklaması görselin altında ortada durur, genişliğini aşmaz ve soluk renktedir. Boş açıklama okurken yer tutmaz.
+
 Soru kartında kutu `surfaceContainer`, seçenek `surfaceCanvas` ve `radiusSmall` alır. Seçilen kart `currentContainer` zemin ve 2 px `actionPrimary` çerçeveyle ayrılır; `Öneri` etiketi seçim değildir. Seçmek göndermez: cevaplar kalemle aynı satırda birikir ve birlikte gider; düzenlerken bu satır araç çubuğunundur. Gönderilen soru tek satıra iner. Görselli seçenekler 560 px'ten geniş yerde yan yana, ötekiler alt alta durur. Resme basmak seçmez, onu pencerenin üstünde büyütür; seçenekler orada aynı yerde değişir.
 
 Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler; Qavsi simgesini, açılan kartı ve ipucunu da o verir. Eklenti simgeyi Phosphor adıyla ister, kendi SVG dosyasını ya da elle çizilmiş yolunu taşımaz.

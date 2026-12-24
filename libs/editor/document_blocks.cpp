@@ -11,6 +11,16 @@ namespace
 const QRegularExpression checkMarker(R"(^ {0,3}[-*+][ \t]+\[([ xX])\][ \t]?)");
 // The layout line the parser attaches to an image block.
 const QRegularExpression imageMarker(R"(\r?\n[ \t]*<!-- foluma-image:([^\n]*) -->[ \t]*$)");
+// An inline image up to its title, then the title in any of its three quotes.
+// shortcut: a target in <> or with a space has no caption, as the host does not show such an image either.
+const QRegularExpression imageTitle(
+    R"rx(^([ \t]*!\[[^\]\n]*\]\([^()\s]+)(?:[ \t]+(?:"((?:\\.|[^"\\\n])*)"|'((?:\\.|[^'\\\n])*)'|\(((?:\\.|[^()\\\n])*)\)))?[ \t]*\))rx");
+QString imageCaption(const QString &markdown)
+{
+    static const QRegularExpression escape(R"(\\([!-/:-@\[-`{-~]))");
+    const auto found = imageTitle.match(markdown);
+    return (found.captured(2) + found.captured(3) + found.captured(4)).replace(escape, QStringLiteral("\\1"));
+}
 QString imageSetting(const QString &markdown, const QString &key)
 {
     static const QRegularExpression setting(R"(\b(width|align)=([a-z0-9]+))");
@@ -74,15 +84,24 @@ QVariant DocumentBlocks::data(const QModelIndex &index, int role) const
         const auto align = row.block.type == "image" ? imageSetting(row.text, "align") : QString{};
         return align.isEmpty() ? QStringLiteral("left") : align;
     }
+    case ImageCaption:
+        return row.block.type == "image" ? imageCaption(row.text) : QString{};
     default:
         return {};
     }
 }
 QHash<int, QByteArray> DocumentBlocks::roleNames() const
 {
-    return {{Id, "blockId"},      {Type, "blockType"},        {Level, "level"},
-            {Text, "markdown"},   {Content, "content"},       {TaskId, "taskId"},
-            {Checked, "checked"}, {ImageWidth, "imageWidth"}, {ImageAlign, "imageAlign"}};
+    return {{Id, "blockId"},
+            {Type, "blockType"},
+            {Level, "level"},
+            {Text, "markdown"},
+            {Content, "content"},
+            {TaskId, "taskId"},
+            {Checked, "checked"},
+            {ImageWidth, "imageWidth"},
+            {ImageAlign, "imageAlign"},
+            {ImageCaption, "imageCaption"}};
 }
 int DocumentBlocks::sectionNumber(const QString &taskId) const
 {
@@ -266,6 +285,26 @@ bool DocumentBlocks::setImageLayout(const QString &id, int width, const QString 
     if (!settings.isEmpty()) {
         markdown += QStringLiteral("\n<!-- foluma-image: ") + settings.join(u' ') + QStringLiteral(" -->");
     }
+    return submit("block.text", id, markdown, expected);
+}
+bool DocumentBlocks::setImageCaption(const QString &id, const QString &caption, qulonglong expected)
+{
+    const auto row = indexOf(id);
+    if (row < 0 || rows_[static_cast<std::size_t>(row)].block.type != "image") {
+        return false;
+    }
+    auto markdown = rows_[static_cast<std::size_t>(row)].text;
+    const auto found = imageTitle.match(markdown);
+    if (!found.hasMatch()) {
+        return false;
+    }
+    auto title = caption.simplified();
+    if (title == imageCaption(markdown)) {
+        return true;
+    }
+    title.replace(u'\\', QStringLiteral("\\\\")).replace(u'"', QStringLiteral("\\\""));
+    markdown.replace(0, found.capturedLength(),
+                     found.captured(1) + (title.isEmpty() ? QString{} : QStringLiteral(" \"") + title + u'"') + u')');
     return submit("block.text", id, markdown, expected);
 }
 bool DocumentBlocks::setChecked(const QString &id, bool checked, qulonglong expected)

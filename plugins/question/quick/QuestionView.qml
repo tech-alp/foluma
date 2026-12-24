@@ -224,8 +224,8 @@ Item {
                 objectName: "questionNote_" + (root.question.id ?? "")
                 // Typing is unsaved while the text differs from this.
                 property string base
-                // Tells the host that this is no text of the page.
-                readonly property bool isAnswer: true
+                // Tells the host that its tools for text do not apply here.
+                readonly property bool plainField: true
                 function commit(): bool {
                     if (text.trim() === base.trim())
                         return true;

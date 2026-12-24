@@ -29,6 +29,7 @@ public:
         Checked,
         ImageWidth,
         ImageAlign,
+        ImageCaption,
     };
     explicit DocumentBlocks(DocumentSession &owner);
     int rowCount(const QModelIndex &parent = {}) const override;
@@ -52,6 +53,8 @@ public:
     Q_INVOKABLE bool setChecked(const QString &id, bool checked, qulonglong expected);
     // Writes the image's <!-- foluma-image: ... --> marker; width 0 and "left" drop it.
     Q_INVOKABLE bool setImageLayout(const QString &id, int width, const QString &align, qulonglong expected);
+    // Writes the caption as the title of the image, ![alt](target "caption"); an empty one drops the title.
+    Q_INVOKABLE bool setImageCaption(const QString &id, const QString &caption, qulonglong expected);
     Q_INVOKABLE bool move(const QString &id, const QString &target, qulonglong expected);
     // Removes all blocks in one step, so one undo restores them.
     Q_INVOKABLE bool remove(const QStringList &ids, qulonglong expected);

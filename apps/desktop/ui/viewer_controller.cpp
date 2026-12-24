@@ -245,8 +245,10 @@ QList<QUrl> ViewerController::localTaskImages(const QString &markdown, const QSt
 {
     QList<QUrl> images;
     const auto root = QFileInfo(documentPath).canonicalPath();
-    static const QRegularExpression imageLine(R"(^[ \t]*!\[[^\]\n]*\]\(([^()\s]+)\)[ \t\r]*$)",
-                                              QRegularExpression::MultilineOption);
+    // The title after the target is the caption of the image.
+    static const QRegularExpression imageLine(
+        R"rx(^[ \t]*!\[[^\]\n]*\]\(([^()\s]+)(?:[ \t]+["'(][^\n]*["')])?[ \t]*\)[ \t\r]*$)rx",
+        QRegularExpression::MultilineOption);
     auto matches = imageLine.globalMatch(markdown);
     while (matches.hasNext() && images.size() < 12) {
         const auto url = QUrl::fromEncoded(matches.next().captured(1).toUtf8(), QUrl::StrictMode);

@@ -2904,6 +2904,65 @@ private slots:
         QCOMPARE(model->source(), QString(original));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void captionIsWrittenBelowTheImageAsItsTitle()
+    {
+        DesktopUi ui;
+        QImage image(400, 200, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        QVERIFY(image.save(ui.dir.filePath("pic.png")));
+        const QByteArray original("![A](pic.png 'Old \\'one\\'')\n<!-- foluma-image: width=300 -->\n\n![B](pic.png)\n");
+        QVERIFY2(ui.open(original, {1440, 960}), qPrintable(ui.warnings.join("\n")));
+        auto *model = ui.host.model();
+        auto *first = ui.item("imageCaption_b1");
+        auto *second = ui.item("imageCaption_b2");
+        auto *picture = ui.item("blockImage_b1");
+        QVERIFY(first && second && picture);
+        QTRY_COMPARE(picture->property("status").toInt(), 1);
+        QTRY_COMPARE(ui.item("blockImage_b2")->property("status").toInt(), 1);
+        QCOMPARE(first->property("text").toString(), QString("Old 'one'"));
+        QCOMPARE(first->width(), 300.0);
+        QCOMPARE(first->y(), picture->height() + 8);
+        // Without a caption nothing shows until the tool asks for one.
+        QVERIFY(!second->isVisible());
+        const auto select = [&] {
+            (void) ui.window->grabWindow();
+            QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier,
+                              ui.item("blockImage_b2")->mapToScene(QPointF(100, 150)).toPoint());
+        };
+        select();
+        QTRY_VERIFY(ui.shown("imageToolbar"));
+        QVERIFY(ui.click("imageCaptionTool"));
+        QTRY_VERIFY(second->hasActiveFocus() && second->isVisible());
+        // Delete in an empty caption leaves the image alone.
+        QTest::keyClick(ui.window, Qt::Key_Backspace);
+        QCOMPARE(model->source(), QString::fromUtf8(original));
+        for (const char key : QByteArray("a \"b\" \\c")) {
+            QTest::keyClick(ui.window, key);
+        }
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(model->source().endsWith("![B](pic.png \"a \\\"b\\\" \\\\c\")\n"));
+        QCOMPARE(second->property("text").toString(), QString("a \"b\" \\c"));
+        QVERIFY(!second->hasActiveFocus() && second->isVisible());
+        // The layout line stays, and an empty caption takes the title away.
+        QVERIFY(!model->blocks()->setImageCaption("missing", "x", model->revision()));
+        QVERIFY(model->blocks()->setImageCaption("b1", " ", model->revision()));
+        QTRY_VERIFY(model->source().startsWith("![A](pic.png)\n<!-- foluma-image: width=300 -->\n"));
+        QTRY_VERIFY(!first->isVisible());
+        QVERIFY(model->undo());
+        QVERIFY(model->undo());
+        QCOMPARE(model->source(), QString::fromUtf8(original));
+        QTRY_VERIFY(first->isVisible() && !second->isVisible());
+        // Saving takes typing that has not left the field yet.
+        select();
+        QTRY_VERIFY(ui.shown("imageToolbar"));
+        QVERIFY(ui.click("imageCaptionTool"));
+        QTest::keyClick(ui.window, 'z');
+        bool done = false;
+        QVERIFY(QMetaObject::invokeMethod(ui.item("documentScroll"), "commitActiveEdit", Q_RETURN_ARG(bool, done)));
+        QVERIFY(done);
+        QTRY_VERIFY(model->source().endsWith("![B](pic.png \"z\")\n"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void codeColoursKeepCategoriesWithRoleContrast()
     {
         DesktopUi ui;

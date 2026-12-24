@@ -18,6 +18,7 @@ BlockSweep {
     required property bool checked
     required property int imageWidth
     required property string imageAlign
+    required property string imageCaption
     readonly property DocumentView view: documentView
     readonly property bool hovered: pointer.hovered
     // What the block shows, without its gutter.
@@ -103,7 +104,12 @@ BlockSweep {
     function commitEdit(): bool {
         if (body.item?.table)
             return body.item.commitCell();
+        if (body.item?.caption)
+            return body.item.caption.commit();
         return !body.item || !body.item.editor || body.item.editor.commit();
+    }
+    function editCaption(): void {
+        body.item?.caption?.forceActiveFocus(Qt.OtherFocusReason);
     }
     function releaseEditorFocus(): void {
         body.item.editor.deselect();
@@ -319,6 +325,7 @@ BlockSweep {
             id: frame
             readonly property real firstLineCenter: 12
             readonly property Item editor: null
+            readonly property alias caption: caption
             readonly property bool selected: view.selectedImageId === block.blockId
             readonly property url url: view.resolveImage(block.markdown)
             readonly property size natural: view.imageSize(url)
@@ -341,7 +348,7 @@ BlockSweep {
                     return Math.min(width, block.imageWidth);
                 return Math.min(width, 520, 360 * ratio, natural.width || width);
             }
-            height: shown ? picture.height : fallback.implicitHeight
+            height: shown ? picture.height + (caption.visible ? 8 + caption.height : 0) : fallback.implicitHeight
             Image {
                 id: picture
                 objectName: "blockImage_" + block.blockId
@@ -428,6 +435,13 @@ BlockSweep {
                     anchors.margins: 8
                     onLoaded: item.block = block
                 }
+            }
+            ImageCaption {
+                id: caption
+                block: block
+                x: picture.x
+                y: picture.height + 8
+                width: picture.width
             }
             Text {
                 id: fallback

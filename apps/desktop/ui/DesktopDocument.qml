@@ -342,8 +342,8 @@ Item {
     // The toolbar opens with the first caret in the page. It stays open until Done or Escape,
     // so a click in another panel does not move it.
     property bool editing: false
-    // The note of a question is an answer, not text of the page.
-    readonly property bool typing: page.activeFocus && Window.activeFocusItem?.cursorPosition !== undefined && !Window.activeFocusItem.isAnswer
+    // The note of a question and the caption of an image take no tools for text.
+    readonly property bool typing: page.activeFocus && Window.activeFocusItem?.cursorPosition !== undefined && !Window.activeFocusItem.plainField
     onTypingChanged: if (typing)
         editing = true
 
@@ -855,6 +855,12 @@ Item {
                             active: !!imageBar.block && imageBar.block.imageAlign === modelData
                             onClicked: imageBar.layout(imageBar.block.imageWidth, modelData)
                         }
+                    }
+                    EditorTool {
+                        objectName: "imageCaptionTool"
+                        symbol: "subtitles"
+                        hint: qsTr("Caption")
+                        onClicked: imageBar.block.editCaption()
                     }
                     EditorTool {
                         objectName: "imageResetSize"

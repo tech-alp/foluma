@@ -357,6 +357,10 @@
         <translation>Orta</translation>
     </message>
     <message>
+        <source>Caption</source>
+        <translation>Açıklama</translation>
+    </message>
+    <message>
         <source>Original size</source>
         <translation>Özgün boyut</translation>
     </message>
@@ -1027,6 +1031,13 @@
     <message>
         <source>Markdown source text</source>
         <translation>Markdown kaynak metni</translation>
+    </message>
+</context>
+<context>
+    <name>ImageCaption</name>
+    <message>
+        <source>Write a caption</source>
+        <translation>Açıklama yaz</translation>
     </message>
 </context>
 <context>
