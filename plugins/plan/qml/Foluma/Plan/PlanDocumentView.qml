@@ -10,7 +10,6 @@ DocumentView {
     property list<ViewBlock> views
 
     signal selectTask(string taskId)
-    signal linkRequested(url target)
 
     session: sourceModel.document
     moveTask: (taskId, nearId, down) => {

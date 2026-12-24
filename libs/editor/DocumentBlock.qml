@@ -510,6 +510,26 @@ BlockSweep {
                 }
                 return end ? next : raw.length;
             }
+            // Link under a point of the text: its target, or its token in the rendering; empty without a link.
+            function linkUnder(item: Item, position: point): string {
+                const at = item.mapToItem(shown, position);
+                if (!live)
+                    return richText.linkAt(at.x, at.y);
+                // The nearest caret place can be on either side of the character that is under the point.
+                let index = edit.positionAt(at.x, at.y);
+                const line = edit.positionToRectangle(index);
+                if (at.y < line.y || at.y > line.y + line.height)
+                    return "";
+                const starts = place => {
+                    const mark = edit.positionToRectangle(place);
+                    return mark.y === line.y ? mark.x : NaN;
+                };
+                while (index > 0 && starts(index) > at.x && starts(index - 1) >= 0)
+                    --index;
+                while (index < edit.length && starts(index + 1) <= at.x)
+                    ++index;
+                return formatter.linkAt(index);
+            }
             // Raw range of the selection in this block, or null.
             function selectedRange(): var {
                 if (edit.selectionStart !== edit.selectionEnd) {
@@ -877,6 +897,7 @@ BlockSweep {
                 codeBackground: view.codeBackground
                 syntaxPalette: view.syntaxPalette
                 monospaceFamily: view.codeFont.family
+                onLinkRequested: target => view.linkRequested(target)
             }
             Rich.LiveMarkdown {
                 id: formatter
@@ -1388,6 +1409,30 @@ BlockSweep {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: point => area.annotate(richText, point.position)
+                }
+            }
+            // Ctrl+click opens a link and leaves the caret where it is. Every other press goes to the text below.
+            MouseArea {
+                id: linkArea
+                property string link
+                x: edit.x
+                width: edit.width
+                height: parent.height
+                enabled: !area.table && !area.code
+                cursorShape: Qt.IBeamCursor
+                onPressed: mouse => {
+                    link = mouse.modifiers === Qt.ControlModifier ? area.linkUnder(linkArea, Qt.point(mouse.x, mouse.y)) : "";
+                    mouse.accepted = !!link;
+                }
+                onClicked: {
+                    if (area.live)
+                        view.linkRequested(link);
+                    else if (!renderer.requestLink(link))
+                        view.linkRequested("");
+                }
+                HoverHandler {
+                    acceptedModifiers: Qt.ControlModifier
+                    cursorShape: hovered && area.linkUnder(linkArea, point.position) ? Qt.PointingHandCursor : Qt.IBeamCursor
                 }
             }
             Row {

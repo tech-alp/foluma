@@ -345,6 +345,8 @@ ListView {
     signal formatRequested(string format, string url)
     // Formats that all of the selected text has, in the same notation.
     property var selectionFormats: []
+    // Ctrl+click (Command on macOS) on a link. The host checks the target; an empty one is not allowed.
+    signal linkRequested(url target)
     signal annotateRequested(var anchor, point scenePoint)
     // A click on the head of a column asks for its menu; `area` is the column inside the table. The table
     // paints the column until its menuColumn is -1 again.

@@ -374,7 +374,8 @@ void LiveMarkdown::parse()
                         const int innerStart = first->second.first, innerEnd = last->second.second;
                         const int close = style == Link ? end : innerEnd + size;
                         bounds[node] = {innerStart - size, close};
-                        spans_.push_back({innerStart - size, close, innerStart, innerEnd, style});
+                        spans_.push_back({innerStart - size, close, innerStart, innerEnd, style,
+                                          style == Link ? QString::fromUtf8(cmark_node_get_url(node)) : QString{}});
                     }
                     shown = true;
                 }
@@ -529,6 +530,12 @@ bool LiveMarkdown::styled(int start, int end, unsigned char style) const
         found = true;
     }
     return found;
+}
+QString LiveMarkdown::linkAt(int position) const
+{
+    const auto found = std::ranges::find_if(
+        spans_, [&](const Span &span) { return span.style == Link && position >= span.start && position < span.end; });
+    return found == spans_.end() ? QString{} : found->target;
 }
 QStringList LiveMarkdown::formats(int start, int end) const
 {

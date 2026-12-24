@@ -2963,6 +2963,54 @@ private slots:
         QTRY_VERIFY(model->source().endsWith("![B](pic.png \"z\")\n"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void controlClickOpensALinkOfThePage()
+    {
+        DesktopUi ui;
+        // The entity makes the second paragraph a rendering; the first one is shown in place.
+        const QByteArray original("See [the **docs**](https://doc.qt.io/a) now\n\nA&nbsp;b [other](https://x.y/b)\n\n"
+                                  "[file](notes.md)\n");
+        QVERIFY2(ui.open(original, {1240, 800}), qPrintable(ui.warnings.join("\n")));
+        (void) ui.window->grabWindow();
+        const auto pending = [&] { return ui.host.pendingLink().toString(); };
+        auto *text = ui.item("blockEditor_b1");
+        auto *rich = ui.item("blockRich_b2");
+        QVERIFY(text && rich && rich->isVisible());
+        const auto onDocs = ui.at(text, 12);
+        const auto click = [&](Qt::KeyboardModifiers modifiers, QPoint point) {
+            QTest::mouseClick(ui.window, Qt::LeftButton, modifiers, point);
+        };
+        click(Qt::ControlModifier, onDocs);
+        QTRY_COMPARE(pending(), "https://doc.qt.io/a");
+        QVERIFY(!text->hasActiveFocus());
+        ui.host.cancelLink();
+        QTest::qWait(300);
+        click(Qt::ControlModifier, ui.at(rich, 6));
+        QTRY_COMPARE(pending(), "https://x.y/b");
+        ui.host.cancelLink();
+        QTest::qWait(300);
+        // The last character of the link opens it up to its right edge, and the space after it does not.
+        click(Qt::ControlModifier, ui.at(text, 15) + QPoint(2, 0));
+        QVERIFY(pending().isEmpty());
+        click(Qt::ControlModifier, ui.at(text, 15) - QPoint(2, 0));
+        QTRY_COMPARE(pending(), "https://doc.qt.io/a");
+        ui.host.cancelLink();
+        QTest::qWait(300);
+        // Beside the link, after the end of the line, and without the key nothing opens.
+        click(Qt::ControlModifier, ui.at(text, 1));
+        const auto line = ui.item("blockEditor_b3");
+        click(Qt::ControlModifier, line->mapToScene(QPointF(line->width() - 20, line->height() / 2)).toPoint());
+        QVERIFY(pending().isEmpty());
+        click(Qt::NoModifier, onDocs);
+        QTRY_VERIFY(text->hasActiveFocus());
+        QVERIFY(pending().isEmpty());
+        // A target the host does not open is refused with a message.
+        QSignalSpy refused(&ui.host, &ViewerController::errorChanged);
+        click(Qt::ControlModifier, ui.at(line, 3));
+        QTRY_COMPARE(refused.count(), 1);
+        QVERIFY(pending().isEmpty());
+        QCOMPARE(ui.host.model()->source(), QString::fromUtf8(original));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void codeColoursKeepCategoriesWithRoleContrast()
     {
         DesktopUi ui;

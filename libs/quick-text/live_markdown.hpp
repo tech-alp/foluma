@@ -59,6 +59,8 @@ public:
     Q_INVOKABLE QString toSource(const QString &text) const;
     // The whole editor text to save. Joins the lines when typing made one of them start another block.
     Q_INVOKABLE QString source();
+    // Target of the link that is written around a position, or an empty string.
+    Q_INVOKABLE QString linkAt(int position) const;
     // Formats that all of the text between two positions has: "**", "*", "~~", "`" or "link".
     Q_INVOKABLE QStringList formats(int start, int end) const;
     // Adds one of these formats to the text, or takes it away when all of it has it, as one undo step.
@@ -103,6 +105,7 @@ private:
     {
         int start, end, innerStart, innerEnd;
         unsigned char style;
+        QString target = {};
     };
     void attach(QTextDocument *);
     void parse();
