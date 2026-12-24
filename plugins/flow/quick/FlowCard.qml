@@ -10,66 +10,88 @@ Controls.AbstractButton {
     required property int number
     property bool current: false
     property bool passed: false
+    // The agent wants to change this step.
+    property bool suggested: false
     readonly property color ink: current ? theme.currentContent : theme.contentPrimary
-    leftPadding: 14
-    rightPadding: 14
-    topPadding: 10
-    bottomPadding: 8
-    Accessible.name: qsTr("Step %1, %2, by %3, gives %4").arg(number).arg(step.title).arg(step.by).arg(step.gives)
+    leftPadding: 10
+    rightPadding: 10
+    Accessible.name: qsTr("Step %1, %2, by %3, gives %4").arg(number).arg(step.title).arg(step.by).arg(step.gives) + (suggested ? ", " + qsTr("Suggested") : "")
     Accessible.selected: current
-    contentItem: Column {
-        Item {
-            width: parent.width
-            height: 16
+    Keys.onReturnPressed: click()
+    Keys.onEnterPressed: click()
+    contentItem: Item {
+        Rectangle {
+            id: mark
+            readonly property bool lit: root.current || root.passed
+            width: 24
+            height: 24
+            radius: 12
+            anchors.verticalCenter: parent.verticalCenter
+            color: lit ? root.theme.actionPrimary : root.theme.surfaceRaised
             Text {
-                anchors.left: parent.left
-                anchors.right: place.left
-                anchors.rightMargin: 6
-                text: root.step.by
+                anchors.centerIn: parent
+                text: root.number
+                font.family: root.font.family
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+                color: mark.lit ? root.theme.actionForeground : root.theme.contentBody
+            }
+        }
+        Column {
+            anchors.left: mark.right
+            anchors.leftMargin: 8
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            Text {
+                width: parent.width
+                height: 20
+                verticalAlignment: Text.AlignVCenter
+                text: root.step.title
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                font.family: root.font.family
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                color: root.ink
+            }
+            Text {
+                width: parent.width
+                height: 16
+                verticalAlignment: Text.AlignVCenter
+                text: qsTr("%1, gives %2").arg(root.step.by).arg(root.step.gives)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 font.family: root.font.family
                 font.pixelSize: 12
-                font.weight: Font.Medium
                 color: root.current ? root.ink : root.theme.contentSecondary
             }
-            Text {
-                id: place
-                anchors.right: parent.right
-                text: root.number
-                font.family: root.font.family
-                font.pixelSize: 12
-                font.weight: Font.Medium
-                color: root.current ? root.ink : root.theme.contentSecondary
-            }
-        }
-        Text {
-            width: parent.width
-            height: 25
-            verticalAlignment: Text.AlignVCenter
-            text: root.step.title
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            font.family: root.font.family
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
-            color: root.ink
-        }
-        Text {
-            width: parent.width
-            text: qsTr("gives %1").arg(root.step.gives)
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            font.family: root.font.family
-            font.pixelSize: 12
-            color: root.ink
         }
     }
     background: Rectangle {
         radius: root.theme.radius
-        color: root.current ? root.theme.currentContainer : root.hovered ? root.theme.surfaceContainer : root.theme.surfaceRaised
-        border.width: 2
-        border.color: root.current || root.passed ? root.theme.actionPrimary : root.theme.outlineSubtle
+        color: root.current ? root.theme.currentContainer : root.theme.surfaceCanvas
+        border.width: root.current ? 2 : root.hovered ? 1.5 : 0
+        border.color: root.current ? root.theme.actionPrimary : root.theme.connector
+        Rectangle {
+            objectName: "flowSuggested_" + root.step.id
+            visible: root.suggested
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            y: -height / 2
+            width: tag.implicitWidth + 16
+            height: 20
+            radius: root.theme.radiusExtraSmall
+            color: root.theme.actionPrimary
+            Text {
+                id: tag
+                anchors.centerIn: parent
+                text: qsTr("Suggested")
+                font.family: root.font.family
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+                color: root.theme.actionForeground
+            }
+        }
         Rectangle {
             anchors.fill: parent
             anchors.margins: -5

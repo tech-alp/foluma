@@ -21,20 +21,43 @@ Column {
     readonly property bool hasSamples: steps.some(step => step.inputs.length || step.output.length)
     signal linkRequested(url target)
 
-    // The way playback takes to a step; empty when it does not come there.
+    // Open suggestions of the agent: {id, changes: [{step, before, after}]}, with step ids.
+    property var suggestions: []
+    // The only way on from the current step, or -1 when it ends here, must be chosen or was taken before.
+    readonly property int onward: step?.links.length === 1 && step.links[0].to !== current && !trail.includes(step.links[0].to) ? 0 : -1
+    readonly property bool choosing: (step?.links.length ?? 0) > 1 && map.progress < 0
+    signal askRequested(string stepId, point scenePoint)
+    signal suggestionDecided(string id, bool accepted)
+
+    // The shortest way to a step; empty when no arrow leads there.
     function trailTo(index: int): var {
-        const found = [];
-        for (let at = 0; at !== undefined && !found.includes(at); at = steps[at]?.links[0]?.to) {
-            if (at === index)
-                return found;
-            found.push(at);
+        const before = {
+            0: -1
+        };
+        const found = [0];
+        for (const at of found) {
+            if (at === index) {
+                const way = [];
+                for (let step = before[at]; step >= 0; step = before[step])
+                    way.unshift(step);
+                return way;
+            }
+            for (const link of steps[at]?.links ?? []) {
+                if (!(link.to in before)) {
+                    before[link.to] = at;
+                    found.push(link.to);
+                }
+            }
         }
         return [];
     }
-    // The next step of playback, or -1 at the end and where the flow returns to a step that ran.
-    function following(): int {
-        const to = step?.links[0]?.to ?? -1;
-        return to === current || trail.includes(to) ? -1 : to;
+    function titleOf(id: string): string {
+        return steps.find(step => step.id === id)?.title ?? "";
+    }
+    function wayName(at: int): string {
+        const link = step?.links[at];
+        const to = steps[link?.to]?.title ?? "";
+        return link?.label ? qsTr("%1, to %2").arg(link.label).arg(to) : qsTr("To %1").arg(to);
     }
     function pick(index: int): void {
         stop();
@@ -48,28 +71,35 @@ Column {
         map.progress = -1;
     }
     function play(): void {
-        if (following() < 0)
+        if (onward < 0)
             pick(0);
+        if (onward < 0)
+            return;
         playing = true;
         wait.interval = 700;
         wait.start();
     }
-    function send(): void {
+    // Sends the data along an arrow of the current step and plays on from there.
+    function take(way: int): void {
+        stop();
+        playing = true;
+        map.way = way;
         if (reducedMotion)
             land();
         else
             travel.start();
     }
-    function land(): void {
-        const to = following();
-        map.progress = -1;
-        if (to < 0) {
-            stop();
-            return;
-        }
-        trail = [...trail, current];
+    function advance(): void {
+        const to = step.links[map.way].to;
+        const seen = trail.indexOf(to);
+        if (to !== current)
+            trail = seen < 0 ? [...trail, current] : trail.slice(0, seen);
         currentId = steps[to].id;
-        if (following() < 0) {
+    }
+    function land(): void {
+        map.progress = -1;
+        advance();
+        if (onward < 0) {
             stop();
             return;
         }
@@ -86,10 +116,12 @@ Column {
     FlowMapModel {
         id: model
         session: root.session
+        // As many as stay readable: a wider map is scaled down.
+        columns: root.width >= 658 ? 3 : root.width >= 436 ? 2 : 1
     }
     Timer {
         id: wait
-        onTriggered: root.send()
+        onTriggered: root.take(0)
     }
     NumberAnimation {
         id: travel
@@ -97,7 +129,7 @@ Column {
         property: "progress"
         from: 0
         to: 1
-        duration: 1100
+        duration: 900
         easing.type: Easing.InOutQuad
         onFinished: root.land()
     }
@@ -109,11 +141,14 @@ Column {
         steps: root.steps
         current: root.current
         trail: root.trail
+        choosing: root.choosing
+        suggested: root.suggestions.reduce((found, suggestion) => found.concat(suggestion.changes.map(change => change.step)), [])
         onPicked: index => root.pick(index)
+        onWayPicked: way => root.take(way)
     }
     Item {
         width: root.width
-        height: 52
+        height: 56
         Row {
             id: controls
             anchors.verticalCenter: parent.verticalCenter
@@ -123,8 +158,13 @@ Column {
                 text: qsTr("Previous step")
                 theme: root.theme
                 path: "M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"
-                enabled: root.current > 0
-                onClicked: root.pick(root.current - 1)
+                enabled: root.trail.length > 0
+                onClicked: {
+                    root.stop();
+                    const last = root.trail[root.trail.length - 1];
+                    root.trail = root.trail.slice(0, -1);
+                    root.currentId = root.steps[last].id;
+                }
             }
             FlowButton {
                 objectName: "flowPlay"
@@ -139,8 +179,12 @@ Column {
                 text: qsTr("Next step")
                 theme: root.theme
                 path: "M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"
-                enabled: root.current < root.steps.length - 1
-                onClicked: root.pick(root.current + 1)
+                enabled: root.onward >= 0
+                onClicked: {
+                    root.stop();
+                    map.way = 0;
+                    root.advance();
+                }
             }
         }
         Text {
@@ -149,7 +193,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: controls.right
             anchors.leftMargin: 12
-            width: Math.min(implicitWidth, Math.max(0, count.x - x - 10))
+            width: Math.min(implicitWidth, Math.max(0, ask.x - x - count.implicitWidth - 16))
             text: root.step?.title ?? ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -161,13 +205,73 @@ Column {
         Text {
             id: count
             objectName: "flowCount"
-            anchors.right: parent.right
+            anchors.left: title.right
+            anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: (root.hasSamples ? qsTr("Step %1 of %2, sample data") : qsTr("Step %1 of %2")).arg(root.current + 1).arg(root.steps.length)
+            text: qsTr("Step %1 of %2").arg(root.current + 1).arg(root.steps.length)
             font.family: root.theme.fontFamily
             font.pixelSize: 13
             color: root.theme.contentSecondary
         }
+        ViewButton {
+            id: ask
+            objectName: "flowAsk"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            theme: root.theme
+            role: ViewButton.Quiet
+            text: root.width >= 640 ? qsTr("Ask the agent about this step") : qsTr("Ask the agent")
+            Accessible.name: qsTr("Ask the agent about this step")
+            onClicked: root.askRequested(root.step.id, mapToItem(null, 0, height))
+        }
+    }
+    Rectangle {
+        objectName: "flowChoice"
+        visible: root.choosing
+        width: root.width
+        height: ways.height + 24
+        radius: root.theme.radius
+        color: root.theme.currentContainer
+        Accessible.role: Accessible.Grouping
+        Accessible.name: question.text
+        Column {
+            id: ways
+            x: 16
+            y: 12
+            width: parent.width - 32
+            spacing: 8
+            Text {
+                id: question
+                width: parent.width
+                text: qsTr("Which way should it go?")
+                wrapMode: Text.Wrap
+                font.family: root.theme.fontFamily
+                font.pixelSize: 14
+                font.weight: Font.DemiBold
+                color: root.theme.currentContent
+            }
+            Flow {
+                width: parent.width
+                spacing: 8
+                Repeater {
+                    model: root.step?.links.length ?? 0
+                    ViewButton {
+                        required property int index
+                        objectName: "flowWay_" + index
+                        width: Math.min(implicitWidth, ways.width)
+                        theme: root.theme
+                        role: ViewButton.Normal
+                        text: root.wayName(index)
+                        onClicked: root.take(index)
+                    }
+                }
+            }
+        }
+    }
+    Item {
+        visible: root.choosing
+        width: 1
+        height: 12
     }
     Rich.MarkdownView {
         objectName: "flowText"
@@ -214,5 +318,85 @@ Column {
             samples: root.step?.output ?? []
             theme: root.theme
         }
+    }
+    Repeater {
+        model: root.suggestions.length
+        Item {
+            id: suggestion
+            required property int index
+            readonly property var entry: root.suggestions[index] ?? ({
+                    id: "",
+                    changes: []
+                })
+            objectName: "flowSuggestion_" + index
+            width: root.width
+            height: card.height + 16
+            Rectangle {
+                id: card
+                y: 16
+                width: parent.width
+                height: words.height + 24
+                radius: root.theme.radius
+                color: root.theme.surfaceContainer
+                Column {
+                    id: words
+                    x: 16
+                    y: 12
+                    width: parent.width - 32
+                    spacing: 4
+                    Repeater {
+                        model: suggestion.entry.changes
+                        Column {
+                            id: change
+                            required property var modelData
+                            readonly property string place: root.titleOf(modelData.step)
+                            width: words.width
+                            spacing: 4
+                            Words {
+                                text: change.place ? qsTr("The agent suggests a change in %1").arg(change.place) : qsTr("The agent suggests a change in the document")
+                                font.weight: Font.DemiBold
+                                color: root.theme.contentPrimary
+                            }
+                            Words {
+                                text: change.modelData.before.trim()
+                                font.strikeout: true
+                                color: root.theme.contentSecondary
+                                Accessible.name: qsTr("Removed: %1").arg(text)
+                            }
+                            Words {
+                                text: change.modelData.after.trim()
+                                color: root.theme.actionPrimary
+                                Accessible.name: qsTr("Added: %1").arg(text)
+                            }
+                        }
+                    }
+                    Row {
+                        topPadding: 8
+                        spacing: 8
+                        ViewButton {
+                            objectName: "flowAccept_" + suggestion.index
+                            theme: root.theme
+                            role: ViewButton.Primary
+                            text: qsTr("Accept")
+                            onClicked: root.suggestionDecided(suggestion.entry.id, true)
+                        }
+                        ViewButton {
+                            objectName: "flowReject_" + suggestion.index
+                            theme: root.theme
+                            role: ViewButton.Quiet
+                            text: qsTr("Reject")
+                            onClicked: root.suggestionDecided(suggestion.entry.id, false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    component Words: Text {
+        width: parent.width
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.family: root.theme.fontFamily
+        font.pixelSize: 14
     }
 }

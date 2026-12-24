@@ -35,12 +35,21 @@ void FlowMapModel::setSession(DocumentSession *session)
     emit sessionChanged();
     update();
 }
+void FlowMapModel::setColumns(int columns)
+{
+    if (columns == columns_) {
+        return;
+    }
+    columns_ = columns;
+    emit columnsChanged();
+    update();
+}
 void FlowMapModel::update()
 {
     QVariantList next;
     if (session_ && session_->editable() && session_->session()->state().type == "foluma.flow") {
         const auto &model = flow(session_->session()->state());
-        const auto places = layoutFlow(model);
+        const auto places = layoutFlow(model, columns_);
         const auto indexOf = [&](const std::string &id) {
             return static_cast<int>(std::ranges::find(model.steps, id, &FlowStep::id) - model.steps.begin());
         };

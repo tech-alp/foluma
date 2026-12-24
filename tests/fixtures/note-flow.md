@@ -15,7 +15,7 @@ Oynat, verinin adımdan adıma nasıl geçtiğini izle.
     { "id": "send", "by": "Foluma", "gives": "request", "next": [{ "to": "draft" }] },
     { "id": "draft", "by": "Agent", "gives": "edits", "next": [{ "to": "show" }] },
     { "id": "show", "by": "Foluma", "gives": "suggestion", "next": [{ "to": "decide" }] },
-    { "id": "decide", "by": "You", "gives": "decision", "next": [{ "to": "save" }, { "to": "write", "label": "rejected" }] },
+    { "id": "decide", "by": "You", "gives": "decision", "next": [{ "to": "save", "label": "accepted" }, { "to": "write", "label": "rejected" }] },
     { "id": "save", "by": "Foluma", "gives": "saved text" }
   ]
 }
@@ -25,7 +25,7 @@ Oynat, verinin adımdan adıma nasıl geçtiğini izle.
 {{/flow}}
 
 ## Notu yaz
-<!-- foluma-step:write x=24 y=36 -->
+<!-- foluma-step:write -->
 
 Belgede bir yer seçip ne değişsin istediğini yazarsın.
 
@@ -41,7 +41,7 @@ Kararlar aşağıda, açık işler panoda.
 ```
 
 ## Notu ajana ver
-<!-- foluma-step:send x=276 y=36 -->
+<!-- foluma-step:send -->
 
 Foluma bekleyen notları ve ilgili blokları tek istekte toplar.
 
@@ -54,7 +54,7 @@ Foluma bekleyen notları ve ilgili blokları tek istekte toplar.
 ```
 
 ## Öneri hazırla
-<!-- foluma-step:draft x=528 y=36 -->
+<!-- foluma-step:draft -->
 
 Ajan bloğun yeni metnini yazar. Belgeye dokunmaz.
 
@@ -66,7 +66,7 @@ Ajan bloğun yeni metnini yazar. Belgeye dokunmaz.
 ```
 
 ## Öneriyi göster
-<!-- foluma-step:show x=528 y=210 -->
+<!-- foluma-step:show -->
 
 Foluma isteğin numarasını denetler, eski ve yeni metni yan yana koyar.
 
@@ -76,7 +76,7 @@ Foluma isteğin numarasını denetler, eski ve yeni metni yan yana koyar.
 ```
 
 ## Karar ver
-<!-- foluma-step:decide x=276 y=210 -->
+<!-- foluma-step:decide -->
 
 Kabul edersen belge değişir. Reddedersen yeni bir not yazarsın.
 
@@ -85,7 +85,7 @@ Accept
 ```
 
 ## Belgeye yaz
-<!-- foluma-step:save x=24 y=210 -->
+<!-- foluma-step:save -->
 
 Değişiklik belgeye tek adım olarak yazılır. ⌘Z hepsini geri alır.
 

@@ -1576,7 +1576,7 @@ private slots:
         // A step takes what the step before it gives.
         QVERIFY(ui.click("flowStep_draft"));
         QCOMPARE(title(), "Öneri hazırla");
-        QCOMPARE(ui.item("flowCount")->property("text").toString(), "Step 3 of 6, sample data");
+        QCOMPARE(ui.item("flowCount")->property("text").toString(), "Step 3 of 6");
         QCOMPARE(side("flowTakes"), "Takes, from Notu ajana ver");
         QCOMPARE(side("flowGives"), "Gives, to Öneriyi göster");
         QVERIFY(code("flowTakes").startsWith("```json\n"));
@@ -1584,18 +1584,24 @@ private slots:
         QVERIFY(ui.item("flowStep_write")->property("passed").toBool());
         QVERIFY(!ui.item("flowStep_show")->property("passed").toBool());
 
-        // Playback follows the first arrow, not the one back, and stops at the last step.
+        // Where the flow divides, the user chooses the way.
         QVERIFY(ui.click("flowNext"));
         QVERIFY(ui.click("flowNext"));
         QCOMPARE(title(), "Karar ver");
-        QVERIFY(ui.click("flowPlay"));
         auto *view = ui.item("documentFlow");
+        QVERIFY(!ui.item("flowNext")->isEnabled());
+        QVERIFY(ui.shown("flowChoice"));
+        QCOMPARE(ui.item("flowWay_1")->property("text").toString(), "rejected, to Notu yaz");
+        QVERIFY(ui.click("flowWay_1"));
+        QTRY_COMPARE(title(), "Notu yaz");
         QVERIFY(view->property("playing").toBool());
-        if (!view->property("reducedMotion").toBool()) {
-            QTRY_VERIFY(ui.shown("flowData"));
-        }
+        QVERIFY(!ui.item("flowStep_decide")->property("passed").toBool());
+        QVERIFY(ui.click("flowStep_decide"));
+        QVERIFY(ui.click("flowWay_0"));
+        QVERIFY(!ui.shown("flowChoice") || view->property("reducedMotion").toBool());
         QTRY_COMPARE(title(), "Belgeye yaz");
         QVERIFY(!view->property("playing").toBool());
+        QVERIFY(!ui.shown("flowChoice"));
         QVERIFY(!ui.item("flowNext")->isEnabled());
 
         // Playback starts again from the first step, and an edit elsewhere keeps the step shown.
@@ -1607,6 +1613,84 @@ private slots:
         auto *model = ui.host.model();
         QVERIFY(model->blocks()->setContent(model->blocks()->idAt(1), "New text", model->revision()));
         QCOMPARE(title(), "Notu ajana ver");
+        QVERIFY(model->undo());
+        QCOMPARE(model->source().toUtf8(), source);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+    void flowTakesQuestionsAndShowsSuggestedSteps()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        const auto source = sample.readAll();
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1440, 1000}));
+        const auto capture = [&](const QString &name) {
+            if (const auto folder = qEnvironmentVariable("FOLUMA_MAP_CAPTURE"); !folder.isEmpty()) {
+                QTest::qWait(300);
+                QVERIFY(ui.window->grabWindow().save(folder + "/flow-" + name + ".png"));
+            }
+        };
+        auto *review = ui.host.review();
+        auto *model = ui.host.model();
+        QVERIFY(review->startAgentBridge());
+        QTRY_VERIFY(ui.shown("flowStep_decide"));
+        QVERIFY(ui.click("flowStep_decide"));
+        capture("choice");
+        QVERIFY(ui.click("flowStep_show"));
+
+        // The question carries the whole step, so the agent may change any block of it.
+        QVERIFY(ui.click("flowAsk"));
+        QTRY_VERIFY(ui.item("annotationComment") && ui.item("annotationComment")->hasActiveFocus());
+        ui.typeText("Which text is old?");
+        capture("ask");
+        QVERIFY(ui.click("queueAnnotation"));
+        QCOMPARE(review->messages().size(), 1);
+        const auto anchor = review->messages()[0].toMap().value("anchor").toMap();
+        QCOMPARE(anchor.value("taskId").toString(), "show");
+        QVERIFY(anchor.value("quote").toString().startsWith("Öneriyi göster"));
+
+        for (const bool accept : {false, true}) {
+            QProcess poll;
+            poll.start(QStringLiteral(FOLUMA_CLI), {"poll", review->agentEndpoint()});
+            QVERIFY(poll.waitForStarted());
+            if (accept) {
+                QVERIFY(review->queueNote(anchor, "Again"));
+            }
+            bool sent = false;
+            QTRY_VERIFY(sent || (sent = review->sendQueuedNotes()));
+            QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+            const auto request = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+            QString paragraph;
+            for (const auto &block : request.value("blocks").toArray()) {
+                if (block.toObject().value("markdown").toString().startsWith("Foluma isteğin")) {
+                    paragraph = block.toObject().value("blockId").toString();
+                }
+            }
+            QCOMPARE(request.value("blocks").toArray().size(), 3);
+            QProcess reply;
+            reply.start(QStringLiteral(FOLUMA_CLI), {"reply", review->agentEndpoint()});
+            QVERIFY(reply.waitForStarted());
+            reply.write(
+                QJsonDocument(QJsonObject{{"requestId", request.value("requestId")},
+                                          {"edits", QJsonArray{QJsonObject{{"blockId", paragraph},
+                                                                           {"markdown", "Eski metin üstte durur."}}}}})
+                    .toJson());
+            reply.closeWriteChannel();
+            QTRY_COMPARE(reply.state(), QProcess::NotRunning);
+            QCOMPARE(reply.exitCode(), 0);
+            QTRY_VERIFY(ui.shown("flowSuggested_show"));
+            QVERIFY(!ui.shown("flowSuggested_send"));
+            QVERIFY(ui.shown("flowSuggestion_0"));
+            QCOMPARE(model->source().toUtf8(), source);
+            if (accept) {
+                capture("suggested");
+                ui.window->setProperty("darkTheme", !ui.window->property("darkTheme").toBool());
+                capture("suggested-other");
+            }
+            QVERIFY(QMetaObject::invokeMethod(ui.item(accept ? "flowAccept_0" : "flowReject_0"), "clicked"));
+            QTRY_VERIFY(!ui.shown("flowSuggested_show"));
+            QCOMPARE(model->source().contains("Eski metin üstte durur."), accept);
+        }
         QVERIFY(model->undo());
         QCOMPARE(model->source().toUtf8(), source);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));

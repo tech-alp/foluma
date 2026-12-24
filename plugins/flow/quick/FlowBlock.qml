@@ -8,7 +8,10 @@ ViewBlock {
     required property DocumentView host
     property bool reducedMotion: false
     property string currentId
+    // See FlowView.suggestions.
+    property var suggestions: []
     signal linkRequested(url target)
+    signal suggestionDecided(string id, bool accepted)
     documentType: "foluma.flow"
     type: "flow"
     title: qsTr("Flow map")
@@ -24,6 +27,9 @@ ViewBlock {
                 session: block.host.session
                 theme: block.host.viewTheme
                 reducedMotion: block.reducedMotion
+                suggestions: block.suggestions
+                onSuggestionDecided: (id, accepted) => block.suggestionDecided(id, accepted)
+                onAskRequested: (stepId, scenePoint) => block.host.annotateRequested(block.host.sectionAnchor(stepId), scenePoint)
                 onLinkRequested: target => block.linkRequested(target)
                 Component.onCompleted: {
                     if (block.currentId)

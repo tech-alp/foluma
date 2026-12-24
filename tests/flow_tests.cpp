@@ -16,7 +16,10 @@ std::shared_ptr<const Codec> flowCodec()
 std::string noteFlow()
 {
     std::ifstream file(std::string(FOLUMA_FIXTURES) + "/note-flow.md", std::ios::binary);
-    return {std::istreambuf_iterator<char>(file), {}};
+    std::string text{std::istreambuf_iterator<char>(file), {}};
+    // The sample leaves its layout to Foluma; here the user placed one step.
+    const std::string step = "foluma-step:send";
+    return text.insert(text.find(step) + step.size(), " x=276 y=36");
 }
 } // namespace
 TEST_CASE("a flow reads its steps, links, samples and positions from Markdown")
@@ -131,4 +134,9 @@ TEST_CASE("steps without a position fill free places on the map")
     // The rows turn: the fourth place is under the third.
     model.steps[2].position.reset();
     CHECK((layoutFlow(model)[3].x == layoutFlow(model)[2].x && layoutFlow(model)[3].y > layoutFlow(model)[2].y));
+    // A narrow map has shorter rows, unless the user placed a step.
+    CHECK((layoutFlow(model, 2)[2].x == layoutFlow(model, 2)[1].x &&
+           layoutFlow(model, 2)[2].y > layoutFlow(model, 2)[1].y));
+    model.steps[4].position = SectionPosition{24, 400};
+    CHECK(layoutFlow(model, 1)[1].x == layoutFlow(model)[1].x);
 }

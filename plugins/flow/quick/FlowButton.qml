@@ -9,10 +9,12 @@ Controls.Button {
     required property ViewTheme theme
     required property string path
     property bool filled: false
-    implicitWidth: 36
-    implicitHeight: 36
+    implicitWidth: 32
+    implicitHeight: 32
     padding: 0
     Accessible.name: text
+    Keys.onReturnPressed: click()
+    Keys.onEnterPressed: click()
     contentItem: Item {
         Shape {
             anchors.centerIn: parent

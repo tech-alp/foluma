@@ -1,6 +1,6 @@
 # Akış haritası biçimi (taslak)
 
-Durum: biçim 2026-12-23 tarihinde onaylandı, ayrıştırıcı ve `foluma check` hazır, harita görünümü yok.
+Durum: biçim 2026-12-23 tarihinde onaylandı, ayrıştırıcı, `foluma check` ve harita görünümü hazır.
 Örnek: [note-flow.md](../../../tests/fixtures/note-flow.md).
 
 ## Kurallar
@@ -12,12 +12,12 @@ Durum: biçim 2026-12-23 tarihinde onaylandı, ayrıştırıcı ve `foluma check
 3. Her adımın Markdown'da tam bir bölümü vardır: `#` ya da `##` başlık, hemen altında `<!-- foluma-step:ID -->`.
    Adımın adı yalnız başlıkta, açıklaması yalnız bölüm metninde durur. Adım numarası bölüm sırasından gelir.
 4. Elle dizilen konum aynı yorum satırındadır: `<!-- foluma-step:send x=276 y=36 -->`.
-   `x` ve `y` tam sayıdır ve birlikte yazılır. Konumu olmayan adımı Foluma dizer. `Tidy up` konumları siler.
+   `x` ve `y` tam sayıdır ve birlikte yazılır. Konumu olmayan adımı Foluma dizer. Hiçbir adımın konumu yoksa dar sayfada satırlar kısalır; konum varsa harita küçülerek sığar. `Tidy up` konumları siler.
 5. Örnek veri normal kod bloğudur. Dilden sonraki `out` çıktıyı, `in` girdiyi gösterir.
    Adımda en çok bir `in` ve bir `out` olur. İşaretsiz kod bloğu açıklamanın parçasıdır.
 6. `in` yoksa girdi, bu adıma ok veren önceki adımların `out` verisidir. Aynı veri iki kez yazılmaz.
 7. Harita `{{flow source="main"}}` ve `{{/flow}}` satırlarının yerinde görünür.
-8. Oynatma ilk bölümden başlar ve her adımda ilk `next` okunu izler.
+8. Oynatma ilk bölümden başlar ve tek `next` okunu izler. Birden çok ok varsa durur, yolu kullanıcı seçer.
 
 ## Neden böyle
 

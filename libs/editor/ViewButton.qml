@@ -17,6 +17,8 @@ SK.Button {
     readonly property list<string> styleNames: role === ViewButton.Primary ? theme.buttonPrimary : role === ViewButton.Quiet ? theme.buttonQuiet : theme.buttonNormal
 
     flat: role === ViewButton.Quiet
+    // The style brings its own face; the text of a view has the face of the document.
+    font.family: theme.fontFamily
     SK.StyleVariation.variations: styleNames
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()

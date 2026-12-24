@@ -24,10 +24,11 @@ struct FlowModel final : Model
     std::string title;
     std::vector<FlowStep> steps;
 };
-constexpr int flowStepWidth = 196, flowStepHeight = 84;
-// Where every step goes on the map. Steps without a position fill free places in rows of three that
-// turn at each end, so the first link of a step usually leads to its neighbour.
-std::vector<SectionPosition> layoutFlow(const FlowModel &);
+constexpr int flowStepWidth = 196, flowStepHeight = 56;
+// Where every step goes on the map. Steps without a position fill free places in rows that turn
+// at each end, so the first link of a step usually leads to its neighbour. Rows have `columns` places, or
+// three as soon as the user placed a step: such a map has one shape at every width.
+std::vector<SectionPosition> layoutFlow(const FlowModel &, int columns = 3);
 class FlowPlugin final : public Plugin
 {
 public:

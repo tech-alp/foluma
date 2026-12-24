@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import QtQuick.Shapes
 import Foluma.Editor
 
@@ -11,11 +12,16 @@ Item {
     // Where the label goes.
     required property point middle
     property string label
+    // The label stays right of this.
+    property real leftEdge: 0
+    // The label can be clicked to take this arrow.
+    property bool open: false
+    signal clicked
     property bool passed: false
     property bool back: false
     readonly property color lineColor: passed ? theme.actionPrimary : theme.connector
-    Accessible.ignored: true
     Shape {
+        Accessible.ignored: true
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -52,24 +58,37 @@ Item {
             }
         }
     }
-    Rectangle {
+    Controls.AbstractButton {
+        id: caption
         visible: !!root.label
-        x: root.middle.x - width / 2
+        enabled: root.open
+        x: Math.max(root.leftEdge, root.middle.x - width / 2)
         y: root.middle.y - height / 2
-        width: Math.min(caption.implicitWidth, 150) + 12
-        height: 18
-        color: root.theme.surfaceCanvas
-        Text {
-            id: caption
-            anchors.fill: parent
+        width: Math.min(implicitWidth, 150)
+        height: 24
+        leftPadding: 6
+        rightPadding: 6
+        text: root.label
+        Accessible.name: qsTr("Take the way %1").arg(text)
+        onClicked: root.clicked()
+        Keys.onReturnPressed: click()
+        Keys.onEnterPressed: click()
+        contentItem: Text {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            text: root.label
+            text: caption.text
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.family: root.theme.fontFamily
             font.pixelSize: 12
-            color: root.theme.contentSecondary
+            font.weight: Font.DemiBold
+            color: root.open ? root.theme.currentContent : root.theme.contentBody
+        }
+        background: Rectangle {
+            radius: root.theme.radiusSmall
+            color: root.open ? root.theme.currentContainer : root.theme.surfaceContainer
+            border.width: caption.visualFocus ? 2 : caption.hovered ? 1 : 0
+            border.color: root.theme.actionPrimary
         }
     }
 }

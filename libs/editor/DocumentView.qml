@@ -366,6 +366,16 @@ ListView {
             quote
         };
     }
+    // The heading of a marked section and all blocks below it, as one passage.
+    function sectionAnchor(taskId: string): var {
+        const rows = Array.from({
+            length: blocks.rowCount()
+        }, (_, row) => blocks.block(blocks.idAt(row))).filter(data => data.taskId === taskId);
+        const quote = rows.map((data, at) => at ? data.markdown.trim() : data.content).join("\n\n");
+        const anchor = anchorFor(rows[0].blockId, 0, quote.length, quote);
+        anchor.endBlockId = rows[rows.length - 1].blockId;
+        return anchor;
+    }
     function clearSelection(): void {
         selection = ({});
     }

@@ -738,6 +738,18 @@ Item {
             Flow.FlowBlock {
                 host: page
                 reducedMotion: doc.reducedMotion
+                suggestions: {
+                    const review = doc.controller.review;
+                    return review.messages.filter(message => message.fromAgent && message.status === "pending").map(message => ({
+                                id: message.id,
+                                changes: (review.proposal(message.id).changes ?? []).map(change => ({
+                                            step: doc.blocks.block(change.blockId).taskId || "",
+                                            before: change.before,
+                                            after: change.after
+                                        }))
+                            })).filter(suggestion => suggestion.changes.some(change => change.step));
+                }
+                onSuggestionDecided: (id, accepted) => accepted ? doc.controller.review.accept(id, "") : doc.controller.review.reject(id)
                 onLinkRequested: target => doc.controller.requestLink(target)
             }
         ]

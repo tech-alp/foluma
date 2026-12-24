@@ -827,8 +827,19 @@
         <translation>Adım %1, %2, yapan: %3, çıktı: %4</translation>
     </message>
     <message>
-        <source>gives %1</source>
-        <translation>çıktı: %1</translation>
+        <source>Suggested</source>
+        <translation>Öneri var</translation>
+    </message>
+    <message>
+        <source>%1, gives %2</source>
+        <translation>%1, çıktı: %2</translation>
+    </message>
+</context>
+<context>
+    <name>FlowLink</name>
+    <message>
+        <source>Take the way %1</source>
+        <translation>%1 yolundan git</translation>
     </message>
 </context>
 <context>
@@ -857,12 +868,28 @@
         <translation>Sonraki adım</translation>
     </message>
     <message>
-        <source>Step %1 of %2, sample data</source>
-        <translation>Adım %1 / %2, örnek veri</translation>
+        <source>%1, to %2</source>
+        <translation>%1, hedef: %2</translation>
+    </message>
+    <message>
+        <source>To %1</source>
+        <translation>Hedef: %1</translation>
     </message>
     <message>
         <source>Step %1 of %2</source>
         <translation>Adım %1 / %2</translation>
+    </message>
+    <message>
+        <source>Ask the agent about this step</source>
+        <translation>Bu adımı ajana sor</translation>
+    </message>
+    <message>
+        <source>Ask the agent</source>
+        <translation>Ajana sor</translation>
+    </message>
+    <message>
+        <source>Which way should it go?</source>
+        <translation>Hangi yoldan gitsin?</translation>
     </message>
     <message>
         <source>Takes, from %1</source>
@@ -879,6 +906,30 @@
     <message>
         <source>Gives</source>
         <translation>Verir</translation>
+    </message>
+    <message>
+        <source>The agent suggests a change in %1</source>
+        <translation>Ajan şurada değişiklik öneriyor: %1</translation>
+    </message>
+    <message>
+        <source>The agent suggests a change in the document</source>
+        <translation>Ajan belgede değişiklik öneriyor</translation>
+    </message>
+    <message>
+        <source>Removed: %1</source>
+        <translation>Çıkarılan: %1</translation>
+    </message>
+    <message>
+        <source>Added: %1</source>
+        <translation>Eklenen: %1</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Kabul et</translation>
+    </message>
+    <message>
+        <source>Reject</source>
+        <translation>Reddet</translation>
     </message>
 </context>
 <context>

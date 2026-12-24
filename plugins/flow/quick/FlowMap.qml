@@ -10,12 +10,18 @@ Rectangle {
     required property int current
     // Indices of the steps before the current one, in the order they ran.
     property var trail: []
-    // Place of the data on the first arrow of the current step, from 0 to 1; negative hides it.
+    // Place of the data on arrow `way` of the current step, from 0 to 1; negative hides it.
     property real progress: -1
+    property int way: 0
+    // The user has to choose an arrow of the current step.
+    property bool choosing: false
+    // Ids of the steps that the agent wants to change.
+    property var suggested: []
     signal picked(int index)
+    signal wayPicked(int way)
 
     readonly property int cardWidth: 196
-    readonly property int cardHeight: 84
+    readonly property int cardHeight: 56
     readonly property int margin: 24
     readonly property var bounds: {
         const xs = steps.map(step => step.x), ys = steps.map(step => step.y);
@@ -33,7 +39,7 @@ Rectangle {
                     from,
                     to: link.to,
                     label: link.label,
-                    first: at === 0,
+                    at,
                     curve: curveBetween(from, link.to)
                 })));
         return found;
@@ -72,10 +78,29 @@ Rectangle {
                 x2,
                 y2,
                 dx: right ? 1 : -1,
-                dy: 0
+                dy: 0,
+                // Above the boxes: the space between them is narrower than most labels.
+                label: Qt.point((x1 + x2) / 2, Math.min(a.y, b.y) - 14)
             };
         }
         const down = dy > 0;
+        if (steps.some((step, at) => at !== from && at !== to && Math.abs(step.x - a.x) < cardWidth && Math.abs(dx) < cardWidth && (step.y - a.y) * (step.y - b.y) < 0)) {
+            // Past the boxes between them, in the space on the left.
+            const y1 = a.y + cardHeight / 2, y2 = b.y + cardHeight / 2, side = Math.min(a.x, b.x) - 24;
+            return {
+                x1: a.x,
+                y1,
+                cx1: side,
+                cy1: y1,
+                cx2: side,
+                cy2: y2,
+                x2: b.x - 2,
+                y2,
+                dx: 1,
+                dy: 0,
+                label: Qt.point(a.x + 24, down ? a.y + cardHeight + 28 : a.y - 28)
+            };
+        }
         // An arrow back keeps clear of the arrow forward between the same boxes.
         const aside = to < from && Math.abs(dx) <= cardWidth ? 32 : 0;
         const x1 = a.x + middle + aside, x2 = b.x + middle + aside;
@@ -105,14 +130,14 @@ Rectangle {
 
     implicitHeight: bounds.height * map.scale
     radius: theme.radius
-    color: theme.surfaceCanvas
+    color: theme.surfaceContainer
     Item {
         id: map
         width: root.bounds.width
         height: root.bounds.height
         x: Math.max(0, (root.width - width * scale) / 2)
         transformOrigin: Item.TopLeft
-        scale: Math.min(1, root.width / width, 1200 / height)
+        scale: Math.min(1, root.width / width)
         Item {
             x: -root.bounds.left
             y: -root.bounds.top
@@ -121,8 +146,11 @@ Rectangle {
                 FlowLink {
                     required property var modelData
                     theme: root.theme
+                    leftEdge: root.bounds.left + 4
                     curve: modelData.curve
-                    middle: root.pointOn(modelData.curve, 0.5)
+                    middle: modelData.curve.label ?? root.pointOn(modelData.curve, 0.5)
+                    open: root.choosing && modelData.from === root.current
+                    onClicked: root.wayPicked(modelData.at)
                     label: modelData.label
                     back: modelData.to <= modelData.from
                     passed: root.ran(modelData.from, modelData.to)
@@ -143,6 +171,7 @@ Rectangle {
                     number: index + 1
                     current: root.current === index
                     passed: root.trail.includes(index)
+                    suggested: root.suggested.includes(modelData.id)
                     font.family: root.theme.fontFamily
                     onClicked: root.picked(index)
                 }
@@ -150,27 +179,27 @@ Rectangle {
             Rectangle {
                 id: data
                 objectName: "flowData"
-                readonly property var arrow: root.links.find(link => link.first && link.from === root.current)
+                readonly property var arrow: root.links.find(link => link.at === root.way && link.from === root.current)
                 readonly property point place: arrow ? root.pointOn(arrow.curve, Math.max(0, root.progress)) : Qt.point(0, 0)
                 visible: root.progress >= 0
-                x: place.x - width / 2
+                x: Math.max(root.bounds.left + 4, place.x - width / 2)
                 y: place.y - height / 2
                 width: Math.min(name.implicitWidth, 170) + 24
-                height: 28
-                radius: 14
+                height: 24
+                radius: root.theme.radiusSmall
                 color: root.theme.actionPrimary
                 Accessible.ignored: true
                 Text {
                     id: name
                     anchors.fill: parent
-                    anchors.margins: 6
+                    anchors.margins: 4
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     text: root.steps[root.current]?.gives ?? ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.family: root.theme.fontFamily
-                    font.pixelSize: 13
+                    font.pixelSize: 12
                     font.weight: Font.DemiBold
                     color: root.theme.actionForeground
                 }

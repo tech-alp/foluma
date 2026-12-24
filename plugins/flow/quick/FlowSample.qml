@@ -39,7 +39,7 @@ Item {
         y: heading.height + 4
         width: root.width
         // One height for every step, so the document below does not move during playback.
-        height: 220
+        height: 132
         radius: root.theme.radius
         color: root.theme.surfaceContainer
         Flickable {

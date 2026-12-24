@@ -231,7 +231,7 @@ Eklenti ne istediğini söyler, nasıl çizileceğine host karar verir. Görün�
 2. **Rolü olmayan denetim** (menü, anahtar, metin alanı): StyleKit denetimini tarif adı yazmadan kullanır; host'un stili çizer.
 3. **Rolü olan denetim**: `Foluma.Editor` bileşenini kullanır ve yalnız rolü söyler. Bugün bu bileşen `ViewButton`'dır.
 
-Haritada renk durumu söyler: şimdi başlayabilen ya da sırada olan öğe `currentContainer`, kullanıcının seçtiği öğe `selectionContainer` alır. Seçim yapılınca onun yolunda olmayan öğeler solar. Harita sayfaya sığar; kendi kaydırması ve yakınlaştırması yoktur.
+Haritada renk durumu söyler: şimdi başlayabilen ya da sırada olan öğe `currentContainer`, kullanıcının seçtiği öğe `selectionContainer` alır. Seçim yapılınca onun yolunda olmayan öğeler solar. Harita sayfaya sığar; kendi kaydırması ve yakınlaştırması yoktur. Harita zemini `surfaceContainer`, üstündeki kart `surfaceCanvas` rengindedir. Ajanın değiştirmek istediği adım `actionPrimary` etiket taşır.
 
 Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler.
 

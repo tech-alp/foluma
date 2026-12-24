@@ -87,15 +87,16 @@ State FlowPlugin::decode(const Input &input) const
     }
     return {input.source, json["documentId"], json["blockId"], type(), model, {}};
 }
-std::vector<SectionPosition> layoutFlow(const FlowModel &model)
+std::vector<SectionPosition> layoutFlow(const FlowModel &model, int columns)
 {
-    constexpr int columns = 3, stepX = flowStepWidth + 56, stepY = flowStepHeight + 90;
+    constexpr int stepX = flowStepWidth + 56, stepY = flowStepHeight + 96;
     std::vector<SectionPosition> result(model.steps.size()), taken;
     for (std::size_t i = 0; i < model.steps.size(); ++i) {
         if (model.steps[i].position) {
             taken.push_back(result[i] = *model.steps[i].position);
         }
     }
+    columns = taken.empty() ? std::max(1, columns) : 3;
     int slot = 0;
     for (std::size_t i = 0; i < model.steps.size(); ++i) {
         if (model.steps[i].position) {
