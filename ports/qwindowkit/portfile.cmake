@@ -1,8 +1,10 @@
 # Keep Qt from the existing Foluma/Cforgo SDK rather than pulling a second Qt from vcpkg.
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 # Use the same Qt SDK as the application, including Qt Creator kit overrides.
+# vcpkg does not know which Qt built this package. Name the new version below when Qt changes,
+# or the cache returns a build for the old one.
 if(NOT EXISTS "$ENV{Qt6_ROOT}/lib/cmake/Qt6/Qt6Config.cmake")
-    message(FATAL_ERROR "QWindowKit requires Qt6_ROOT pointing to the Qt 6.12 SDK")
+    message(FATAL_ERROR "QWindowKit requires Qt6_ROOT pointing to the Qt 6.12.1 SDK")
 endif()
 
 vcpkg_from_github(

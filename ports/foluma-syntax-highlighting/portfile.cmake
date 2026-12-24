@@ -1,6 +1,8 @@
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
+# vcpkg does not know which Qt built this package. Name the new version below when Qt changes,
+# or the cache returns a build for the old one.
 if(NOT EXISTS "$ENV{Qt6_ROOT}/lib/cmake/Qt6/Qt6Config.cmake")
-    message(FATAL_ERROR "Foluma syntax highlighting requires Qt6_ROOT pointing to the Qt SDK")
+    message(FATAL_ERROR "Foluma syntax highlighting requires Qt6_ROOT pointing to the Qt 6.12.1 SDK")
 endif()
 vcpkg_download_distfile(
     ARCHIVE

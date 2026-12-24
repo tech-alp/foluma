@@ -6,7 +6,7 @@ Foluma, yapılandırılmış Markdown planlarını aynı belge oturumuna bağlı
 
 ## Derleme ve çalıştırma
 
-Gerekenler: Cforgo 0.3.0, CMake 3.30+, Ninja ve masaüstü için Qt 6.12 SDK.
+Gerekenler: Cforgo 0.3.0, CMake 3.30+, Ninja ve masaüstü için Qt 6.12.1 SDK.
 Ortak preset’ler Cforgo’nun Mac ve Linux kataloglarından türetilir. Cforgo,
 `vcpkg.json` manifestini algılar; ayrı bir vcpkg toolchain tanımlanmaz.
 

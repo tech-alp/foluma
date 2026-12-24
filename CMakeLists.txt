@@ -34,7 +34,7 @@ add_subdirectory(plugins/plan/domain)
 add_subdirectory(plugins/flow/domain)
 
 if(FOLUMA_BUILD_QUICK)
-    find_package(Qt6 6.12 REQUIRED COMPONENTS Core Network Qml Quick QuickControls2)
+    find_package(Qt6 6.12.1 REQUIRED COMPONENTS Core Network Qml Quick QuickControls2)
     if(FEATURE_SYNTAX_HIGHLIGHTING)
         find_package(KF6SyntaxHighlighting 6.33 CONFIG REQUIRED)
     endif()
