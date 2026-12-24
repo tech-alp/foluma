@@ -33,7 +33,7 @@ Bu yaprak projenin gerçek geçmişi. Her damar bir commit, uzunluğu değişen 
     { "id": "corner", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "sharp", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "card", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
-    { "id": "leak", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
+    { "id": "leak", "status": "done", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
     { "id": "qraft", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
     { "id": "fab", "status": "todo", "note": "", "reviewed": false, "stage": "upstream", "dependsOn": [] },
     { "id": "unpatch", "status": "todo", "note": "", "reviewed": false, "stage": "upstream", "dependsOn": ["fab"] }
@@ -104,7 +104,7 @@ Görevde görsel varsa kart, görselin ayar satırını düz yazı olarak basıy
 ## Seçim kutusu sızıntısı
 <!-- foluma-task:leak -->
 
-Kapanan seçim kutusu arkasında bir `StyleReader` bırakıyor. Kaynağı Qt mi Qavsi mi, önce bu ayrılacak.
+Kaynak Qavsi çıktı. Silinen kutu eski listesini yeniden dolduruyordu ve satırlar silinmeyi beklerken ikinci QML motoru çöküyordu. Qavsi düzeldi, Foluma'daki geçici önlem silindi.
 
 ## qraft'ın Qt yolu
 <!-- foluma-task:qraft -->

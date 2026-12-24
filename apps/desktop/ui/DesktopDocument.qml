@@ -1111,27 +1111,18 @@ Item {
             anchors.centerIn: parent
             visible: !selectionBar.linking
             spacing: 1
-            // A closed combobox leaves a StyleKit reader behind, and the next engine in the process
-            // crashes on it (Qt 6.12; only tests open a second one). So it is made only when shown.
-            Loader {
+            SK.ComboBox {
                 id: typeTool
+                objectName: "selectionType"
                 visible: !!selectionBar.typeName
-                property bool used: false
-                active: used
-                onVisibleChanged: if (visible)
-                    used = true
                 Layout.preferredWidth: 150
-                sourceComponent: SK.ComboBox {
-                    objectName: "selectionType"
-                    SK.StyleVariation.variations: ["comboBoxExtraSmall"]
-                    // Set here because StyleKit gives a control created later the wrong font until the theme changes.
-                    font: doc.theme.uiStrongFont
-                    model: doc.textTypes
-                    textRole: "label"
-                    currentIndex: doc.textTypes.findIndex(type => type.label === selectionBar.typeName)
-                    Accessible.name: qsTr("Turn into")
-                    onActivated: index => doc.turnInto(selectionBar.anchor.blockId, doc.textTypes[index].prefix)
-                }
+                SK.StyleVariation.variations: ["comboBoxExtraSmall"]
+                font: doc.theme.uiStrongFont
+                model: doc.textTypes
+                textRole: "label"
+                currentIndex: doc.textTypes.findIndex(type => type.label === selectionBar.typeName)
+                Accessible.name: qsTr("Turn into")
+                onActivated: index => doc.turnInto(selectionBar.anchor.blockId, doc.textTypes[index].prefix)
             }
             SelectionDivider {
                 visible: typeTool.visible
