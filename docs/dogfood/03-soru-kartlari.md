@@ -1,13 +1,13 @@
 # Soru kartlarıyla karar vermek
 
-Ajan soruyu belgeye yazar, sen kartı seçersin. Yapılan seçim dosyada `[x]` olarak durur. Aşağıdaki ilk iki soru gerçekten açık, sonrakiler bu eklentinin kendi kararları.
+Ajan soruyu belgeye yazar, sen kartı seçersin. Yapılan seçim dosyada `[x]` olarak durur. Ekleme sorusu gerçekten açık, ötekiler bu eklentinin kendi kararları.
 
 ## Sırada hangi iş olsun?
-<!-- foluma-question:next suggest=1 -->
+<!-- foluma-question:next suggest=1 answered -->
 
 Üçü de [kalan işler](01-kalan-isler.md) listesinde bekliyor.
 
-- [ ] **Keskin görsel** PNG görseller tam genişlikte bulanık çıkıyor.
+- [x] **Keskin görsel** PNG görseller tam genişlikte bulanık çıkıyor.
   ![Bulanık ve keskin biçim](sorular/is-keskin.svg)
 - [ ] **Seçim kutusu sızıntısı** Kapanan her kutu arkada bir `StyleReader` bırakıyor.
   ![Arkada kalan kutular](sorular/is-sizinti.svg)

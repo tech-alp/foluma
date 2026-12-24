@@ -125,7 +125,7 @@ SK.Popup {
                     width: Math.max(0, Math.min(room.width, room.height * ratio, limit))
                     height: width / ratio
                     source: root.option.picture ?? ""
-                    sourceSize: Qt.size(Math.ceil(width), Math.ceil(height))
+                    sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
                     // Without a gap between two options.
                     retainWhileLoading: true
                     asynchronous: true
@@ -206,7 +206,7 @@ SK.Popup {
                         onClicked: root.current = index
                         contentItem: Image {
                             source: thumb.option.picture ?? ""
-                            sourceSize: Qt.size(74, 42)
+                            sourceSize: Qt.size(74 * Screen.devicePixelRatio, 42 * Screen.devicePixelRatio)
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                         }

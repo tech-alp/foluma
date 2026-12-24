@@ -31,7 +31,7 @@ Bu yaprak projenin gerçek geçmişi. Her damar bir commit, uzunluğu değişen 
     { "id": "wide", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "board", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "corner", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
-    { "id": "sharp", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "sharp", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "card", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "leak", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
     { "id": "qraft", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
@@ -91,7 +91,7 @@ Ortadaki seçildi: dış köşe 4 px, iç köşe 2 px. Karar [soru kartlarında]
 ## Keskin görsel
 <!-- foluma-task:sharp -->
 
-SVG çizimler Retina ekranda keskin. PNG görseller 1040 pikselde çözüldüğü için tam genişlikte bulanık. Bu belge hazırlanırken ölçüldü.
+Görseller en çok 1040 pikselde çözüldüğü için Retina ekranda bulanıktı. Şimdi sütunun ekran pikseli kadar çözülüyor; fotoğraf kendi boyunu aşmıyor.
 
 ## Karttaki ham yorum
 <!-- foluma-task:card -->

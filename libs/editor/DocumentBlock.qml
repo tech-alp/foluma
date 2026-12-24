@@ -322,8 +322,15 @@ BlockSweep {
             readonly property bool selected: view.selectedImageId === block.blockId
             readonly property url url: view.resolveImage(block.markdown)
             readonly property size natural: view.imageSize(url)
-            // Decoded no larger than needed: the natural size, capped at 1040 px wide.
-            readonly property real decodeWidth: natural.width > 0 ? Math.min(1040, natural.width) : 1040
+            // A picture of known size keeps its place while it is decoded again for a wider column.
+            readonly property bool shown: picture.status === Image.Ready || (picture.status === Image.Loading && natural.width > 0)
+            readonly property bool drawing: String(url).toLowerCase().endsWith(".svg")
+            // As many pixels as the screen can show in the whole column, and no more than a photo has.
+            // The column counts in steps, so a window that is resized does not decode at every pixel.
+            readonly property real decodeWidth: {
+                const column = Math.ceil(Math.max(1, frame.width) / 512) * 512 * Screen.devicePixelRatio;
+                return natural.width > 0 && !drawing ? Math.min(column, natural.width) : column;
+            }
             readonly property real ratio: natural.width > 0 && natural.height > 0 ? natural.width / natural.height : picture.implicitWidth / Math.max(1, picture.implicitHeight)
             // Width while a handle is dragged; -1 shows the stored width.
             property real dragWidth: -1
@@ -332,20 +339,21 @@ BlockSweep {
                     return dragWidth;
                 if (block.imageWidth > 0)
                     return Math.min(width, block.imageWidth);
-                return Math.min(width, 520, 360 * ratio, decodeWidth);
+                return Math.min(width, 520, 360 * ratio, natural.width || width);
             }
-            height: picture.status === Image.Ready ? picture.height : fallback.implicitHeight
+            height: shown ? picture.height : fallback.implicitHeight
             Image {
                 id: picture
                 objectName: "blockImage_" + block.blockId
                 source: frame.url
                 x: block.imageAlign === "center" ? (frame.width - width) / 2 : block.imageAlign === "right" ? frame.width - width : 0
                 width: frame.shownWidth
-                height: status === Image.Ready ? width / frame.ratio : 0
+                height: frame.shown ? width / frame.ratio : 0
                 sourceSize.width: frame.decodeWidth
                 sourceSize.height: frame.decodeWidth / Math.max(0.01, frame.ratio)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
+                retainWhileLoading: true
                 // A click selects the image; keyboard Delete and Escape then act on it through the view.
                 TapHandler {
                     enabled: view.blocks.editable
@@ -369,7 +377,7 @@ BlockSweep {
                 }
                 Repeater {
                     // Corner handles; the left one grows the image to the left, the right one to the right.
-                    model: frame.selected && picture.status === Image.Ready ? [-1, 1] : []
+                    model: frame.selected && frame.shown ? [-1, 1] : []
                     delegate: Rectangle {
                         id: handle
                         required property int modelData
@@ -423,7 +431,7 @@ BlockSweep {
             }
             Text {
                 id: fallback
-                visible: picture.status !== Image.Ready
+                visible: !frame.shown
                 width: parent.width
                 text: block.markdown
                 textFormat: Text.PlainText

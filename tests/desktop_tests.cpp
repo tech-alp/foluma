@@ -2807,6 +2807,30 @@ private slots:
         QCOMPARE(ui.host.model()->source(), QString::fromUtf8(source));
     }
 
+    void widePictureIsDecodedForItsWidthWithoutAJump()
+    {
+        DesktopUi ui;
+        QImage photo(3000, 300, QImage::Format_RGB32);
+        photo.fill(Qt::darkGreen);
+        QVERIFY(photo.save(ui.dir.filePath("photo.png")));
+        QVERIFY(ui.open("# Photo\n\n![photo](photo.png)\n<!-- foluma-image: width=3000 -->\n", {900, 700}));
+        QTRY_VERIFY(ui.item("blockImage_b2") && ui.item("blockImage_b2")->property("status").toInt() == 1);
+        auto *picture = ui.item("blockImage_b2");
+        const auto enough = [&] {
+            const auto pixels = picture->property("sourceSize").toSize().width();
+            return pixels >= picture->width() * ui.window->devicePixelRatio() && pixels <= photo.width();
+        };
+        QVERIFY(enough());
+        const auto before = picture->property("sourceSize").toSize().width();
+        qreal lowest = picture->height();
+        connect(picture, &QQuickItem::heightChanged, picture,
+                [&lowest, picture] { lowest = std::min(lowest, picture->height()); });
+        ui.window->resize(2600, 700);
+        QTRY_VERIFY(picture->property("sourceSize").toSize().width() > before);
+        QTRY_COMPARE(picture->property("status").toInt(), 1);
+        QVERIFY(enough());
+        QVERIFY(lowest > 0);
+    }
     void selectedImageResizesAlignsAndDeletes()
     {
         DesktopUi ui;

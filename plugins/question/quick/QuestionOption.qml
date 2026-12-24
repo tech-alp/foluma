@@ -74,7 +74,7 @@ Controls.AbstractButton {
                 width: Math.min(parent.width, parent.height * frame.ratio, root.pictureSize.width || parent.width)
                 height: width / frame.ratio
                 source: root.picture
-                sourceSize: Qt.size(Math.ceil(width), Math.ceil(height))
+                sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
                 asynchronous: true
                 Accessible.ignored: true
             }
