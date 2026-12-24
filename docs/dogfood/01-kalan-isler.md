@@ -1,0 +1,127 @@
+# Foluma'yı Foluma'da bitirmek
+
+Bu yaprak projenin gerçek geçmişi. Her damar bir commit, uzunluğu değişen satır, ucundaki nokta dokunulan dosya sayısı. Uçtaki dört tomurcuk henüz açılmadı.
+
+![Her damarı bir commit olan yaprak, ucunda dört tomurcuk](yaprak.svg)
+<!-- foluma-image: width=1040 -->
+
+```foluma
+{
+  "schemaVersion": 1,
+  "documentId": "foluma-kalan-isler",
+  "blockId": "main",
+  "type": "foluma.plan",
+  "title": "Kalan işler",
+  "stages": [
+    { "id": "touch", "title": "1. Haritayı elle tut" },
+    { "id": "polish", "title": "2. Kusurları kapat" },
+    { "id": "debt", "title": "3. Borcu öde" },
+    { "id": "upstream", "title": "4. Rengi kaynağa ver" }
+  ],
+  "tasks": [
+    { "id": "drag", "status": "todo", "note": "", "reviewed": false, "stage": "touch", "dependsOn": [],
+      "subtasks": [
+        { "id": "command", "title": "Konumu dosyaya yazan komut", "done": false },
+        { "id": "pointer", "title": "Fareyle sürükleme ve hizalama", "done": false },
+        { "id": "keys", "title": "Ok tuşlarıyla taşıma", "done": false },
+        { "id": "undo", "title": "Tek adımda geri alma", "done": false }
+      ] },
+    { "id": "tidy", "status": "todo", "note": "", "reviewed": false, "stage": "touch", "dependsOn": ["drag"] },
+    { "id": "links", "status": "todo", "note": "", "reviewed": false, "stage": "touch", "dependsOn": [] },
+    { "id": "wide", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "board", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "corner", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "sharp", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "card", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "leak", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
+    { "id": "qraft", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
+    { "id": "fab", "status": "todo", "note": "", "reviewed": false, "stage": "upstream", "dependsOn": [] },
+    { "id": "unpatch", "status": "todo", "note": "", "reviewed": false, "stage": "upstream", "dependsOn": ["fab"] }
+  ]
+}
+```
+
+{{plan-map source="main"}}
+{{/plan-map}}
+
+## Kutuyu sürükle
+<!-- foluma-task:drag -->
+
+Harita bir resim gibi durmasın, elinle dizebilesin. Aşağıdaki üç an hedeflenen davranışın çizimi.
+
+![Üç an: kutuyu tut, sürükle, bırak](surukleme.svg)
+<!-- foluma-image: width=1040 -->
+
+Aynı davranışı adım adım oynatmak için `02-kutu-surukleme.md` dosyasını aç.
+
+## Tidy up
+<!-- foluma-task:tidy -->
+
+Elle verilen bütün konumları tek adımda siler, haritayı yeniden Foluma dizer.
+
+## Okları kutudan ayır
+<!-- foluma-task:links -->
+
+Elle dizilen haritada geri dönen ok kutunun arkasında kalıyor, `Escape` yazısı da onunla kayboluyor. Sürükleme gelince herkes bunu görecek.
+
+![Foluma'dan alınan gerçek görüntü: ok ikinci kutunun arkasından geçiyor](ok-kanit.png)
+<!-- foluma-image: width=1040 -->
+
+## Geniş görsel
+<!-- foluma-task:wide -->
+
+Yukarıdaki yaprak 1040 piksel istiyor ve sütuna sığıyor. Kusur zaten kapanmış, liste eskiymiş.
+
+## Panonun son kartı
+<!-- foluma-task:board -->
+
+En alttaki uzun sütun son kartına kadar tam görünüyor. Bu kusur da kapanmış.
+
+## Onay kutusu köşesi
+<!-- foluma-task:corner -->
+
+Kutunun içi keskin, çevresindeki her şey yuvarlak. Kutular dokuz kat büyütüldü.
+
+![Üç köşe seçeneği: bugün, öneri, daha yumuşak](onay-kutusu.svg)
+<!-- foluma-image: width=1040 -->
+
+## Keskin görsel
+<!-- foluma-task:sharp -->
+
+SVG çizimler Retina ekranda keskin. PNG görseller 1040 pikselde çözüldüğü için tam genişlikte bulanık. Bu belge hazırlanırken ölçüldü.
+
+## Karttaki ham yorum
+<!-- foluma-task:card -->
+
+Görevde görsel varsa kart, görselin ayar satırını düz yazı olarak basıyor. Kart da gereğinden uzun oluyor.
+
+![Foluma'dan alınan gerçek görüntü: kartta foluma-image yorumu görünüyor](kart-kanit.png)
+<!-- foluma-image: width=215 -->
+
+## Seçim kutusu sızıntısı
+<!-- foluma-task:leak -->
+
+Kapanan seçim kutusu arkasında bir `StyleReader` bırakıyor. Kaynağı Qt mi Qavsi mi, önce bu ayrılacak.
+
+## qraft'ın Qt yolu
+<!-- foluma-task:qraft -->
+
+`tools/configure.sh` silinmiş olan Qt 6.12.0 klasörünü gösteriyor.
+
+## Kalemin rengi
+<!-- foluma-task:fab -->
+
+Sonradan oluşan düğme simge rengini okuyamıyor. Düzeltme Qavsi'nin kendi kodunda yapılacak.
+
+![Renk yolu: bugün elle veriliyor, hedefte StyleReader okuyor](fab-rengi.svg)
+<!-- foluma-image: width=1040 -->
+
+## Renk yamasını sil
+<!-- foluma-task:unpatch -->
+
+Qavsi düzelince `DesktopFab.qml` içindeki renk satırı silinir.
+
+## Pano
+
+{{kanban source="main"}}
+{{/kanban}}
