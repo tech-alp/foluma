@@ -28,8 +28,8 @@ Uzun metin hücrenin içinde alt satıra geçer, satır ona göre uzar.
 
 | Karar | Gerekçe |
 | --- | --- |
-| Çizgiler yatay | Dikey çizgi olmayınca satır soldan sağa rahat okunur ve tablo sayfadaki metnin parçası gibi durur. Çerçeve de yoktur; tabloyu başlık satırı ve boşluk ayırır, böylece uzun bir belgede kutular birikmez. |
-| Başlık küçük ve gri | Göz önce veriye gider, başlığa gerekince bakar. |
+| Çerçeve ve sütun çizgisi | Tablonun nerede başlayıp bittiği hemen görünür. Sütunlar da birbirinden ayrılır, böylece yan yana duran uzun metinler karışmaz. |
+| Zeminli başlık | Başlık satırı verinin üstünde ayrı bir bant olarak durur. |
 
 ## Çok sütun
 

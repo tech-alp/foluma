@@ -1260,9 +1260,7 @@ BlockSweep {
             Loader {
                 id: tablePreview
                 active: area.table
-                // The text of the first column stands in line with the text of the page.
-                x: -14
-                width: area.width + 28
+                width: area.width
                 sourceComponent: DocumentTable {
                     objectName: "blockTable_" + block.blockId
                     view: block.view

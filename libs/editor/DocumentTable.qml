@@ -173,6 +173,12 @@ TableView {
             height: 1
             color: table.view.ruleColor
         }
+        Rectangle {
+            visible: cell.column > 0
+            width: 1
+            height: parent.height
+            color: table.view.ruleColor
+        }
         Text {
             anchors.fill: parent
             anchors.leftMargin: table.sidePadding
@@ -202,6 +208,26 @@ TableView {
         }
     }
 
+    // The surface of the header and the frame stay in place while the cells scroll sideways.
+    Rectangle {
+        parent: table
+        z: -1
+        y: -table.contentY
+        width: table.width
+        height: table.sizes.rows[0] ?? 0
+        topLeftRadius: table.view.viewTheme.radius
+        topRightRadius: table.view.viewTheme.radius
+        color: table.view.viewTheme.surfaceContainer
+    }
+    Rectangle {
+        parent: table
+        z: 1
+        width: table.width
+        height: table.height
+        radius: table.view.viewTheme.radius
+        color: "transparent"
+        border.color: table.view.ruleColor
+    }
     Rectangle {
         parent: table.contentItem
         z: -1

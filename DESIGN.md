@@ -220,6 +220,7 @@ Bir denetimin rengini, köşesini ve durumlarını Qavsi Material3 tarifi verir;
 - **Araç** (`DesktopTool`): Boyu 28 px; satır içinde 24, yüzen araç çubuğunda 32 px. Sessiz simge düğmesidir; zemini yalnız üzerine gelince ya da etkinken görünür. İpucu aracın adını ve kısayolunu söyler. Menü açan araç bunu okla gösterir.
 - **Menü satırı** (`MenuRow`, yerel menüde `DesktopMenuItem`): İçeriğini `MenuRowContent` çizer. Simge, ad ve kısayol sırasıyla dizilir.
 - **Simge** (`DesktopGlyph`): Phosphor adını alır ve rengini rol adından boyar.
+- **Tablo** (`DocumentTable`): Çerçevesi `radiusMedium` köşeli, satır ve sütun çizgileri `outlineVariant` rengindedir. Başlık satırı `surfaceContainerHigh` üzerinde durur ve sütununun hizasını alır.
 - **Bildirim** (`DesktopToasts`): `inverseSurface` üzerinde kısa mesajdır; geri alma önerisi bir sonraki düzenlemeyle kapanır.
 
 ### Eklenti görünümleri
