@@ -119,6 +119,12 @@ Item {
             symbol: "code",
             markdown: "```text\n" + qsTr("Code") + "\n```"
         });
+        // Empty, because the caret goes to the first cell.
+        entries.push({
+            label: qsTr("Table"),
+            symbol: "table",
+            markdown: "|  |  |\n| --- | --- |\n|  |  |\n|  |  |"
+        });
         const session = page.session;
         if (session.blockId && !(blocks.block(insertTarget).taskId || "")) {
             for (const view of page.views) {

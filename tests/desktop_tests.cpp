@@ -1993,6 +1993,39 @@ private slots:
         QVERIFY(ui.shown("toolbarEdit") && !ui.shown("toolbarMain"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void toolbarAddsATableToTypeIn()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Before\n\nAfter\n", {1080, 700}));
+        const auto capture = [&](const QString &name) {
+            const auto folder = qEnvironmentVariable("FOLUMA_TABLE_CAPTURE");
+            QTest::qWait(folder.isEmpty() ? 0 : 300);
+            return folder.isEmpty() || ui.window->grabWindow().save(folder + "/" + name + ".png");
+        };
+        QVERIFY(ui.click("toolbarEdit"));
+        QTRY_VERIFY(ui.shown("toolbarMain"));
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(ui.editor("Before"), 2));
+        QVERIFY(ui.click("toolbarMain"));
+        QTRY_VERIFY(ui.shown("toolbarBlock_2"));
+        QCOMPARE(ui.item("toolbarBlock_2")->property("text").toString(), "Table");
+        QVERIFY(capture("table-1"));
+        QVERIFY(ui.click("toolbarBlock_2"));
+        // The caret waits in the first cell, and Tab goes on.
+        QTRY_VERIFY(ui.window->activeFocusItem() &&
+                    ui.window->activeFocusItem()->objectName().startsWith("tableCell_"));
+        QVERIFY(capture("table-2"));
+        ui.typeText("Name");
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        ui.typeText("Use");
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        ui.typeText("Pen");
+        QTest::keyClick(ui.window, Qt::Key_Tab);
+        const auto source = [&] { return ui.host.model()->source().simplified().remove(' '); };
+        QTRY_VERIFY2(source().startsWith("Before|Name|Use||---|---||Pen||"), qPrintable(ui.host.model()->source()));
+        QVERIFY(source().endsWith("After"));
+        QVERIFY(capture("table-3"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void headingMenuChangesTheBlockWithTheCaret()
     {
         DesktopUi ui;

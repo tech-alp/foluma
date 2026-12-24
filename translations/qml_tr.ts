@@ -237,6 +237,10 @@
         <translation>Kod</translation>
     </message>
     <message>
+        <source>Table</source>
+        <translation>Tablo</translation>
+    </message>
+    <message>
         <source>New plan</source>
         <translation>Yeni plan</translation>
     </message>

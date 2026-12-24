@@ -1,6 +1,6 @@
 # Tablolar
 
-Tablolar standart Markdown olarak saklanır. Denemek için sayfanın altındaki kalemle düzenlemeyi aç ve bir hücreye tıkla.
+Tablolar standart Markdown olarak saklanır. Denemek için sayfanın altındaki kalemle düzenlemeyi aç ve bir hücreye tıkla. Yeni tabloyu araç çubuğundaki **+** menüsünden eklersin.
 
 ## Basit tablo
 
