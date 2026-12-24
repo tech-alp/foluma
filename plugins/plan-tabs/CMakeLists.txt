@@ -14,6 +14,5 @@ qt_add_qml_module(
     TARGET
     foluma_text_quick
     QML_FILES
-    PlanView.qml
-    PlanMapNavigation.qml)
+    PlanView.qml)
 target_link_libraries(foluma_plan_tabs PUBLIC foluma_kanban_quick foluma_kanban_quickplugin Qt6::Qml Qt6::Quick)

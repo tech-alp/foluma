@@ -102,11 +102,6 @@ if(FOLUMA_BUILD_DESKTOP)
     # The application engine finds the .qm next to DesktopMain.qml. The source texts are English.
     # English needs its own file too: the engine keeps the last language when the next one has none.
     find_package(Qt6 6.12 REQUIRED COMPONENTS LinguistTools)
-    set(foluma_unbuilt_sources)
-    if(NOT FOLUMA_BUILD_QANAVA)
-        # Keep these texts in the .ts files when this build leaves them out.
-        set(foluma_unbuilt_sources "${PROJECT_SOURCE_DIR}/plugins/plan/qml/Foluma/Plan/PlanMapQanava.qml")
-    endif()
     qt_add_translations(
         TARGETS
         foluma_desktop_ui
@@ -123,8 +118,6 @@ if(FOLUMA_BUILD_DESKTOP)
         "${PROJECT_SOURCE_DIR}/translations/qml_tr.ts"
         PLURALS_TS_FILE
         "${PROJECT_SOURCE_DIR}/translations/qml_en.ts"
-        SOURCES
-        ${foluma_unbuilt_sources}
         RESOURCE_PREFIX
         /qt/qml/Foluma/Desktop/i18n
         LUPDATE_OPTIONS

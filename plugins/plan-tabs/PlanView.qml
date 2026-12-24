@@ -2,6 +2,7 @@ import QtQuick
 import Foluma.Text as Rich
 import QtQuick.Controls
 import QtQuick.Layouts
+import Foluma.Editor
 import Foluma.Kanban
 import Foluma.Plan
 
@@ -18,10 +19,9 @@ ColumnLayout {
     SystemPalette {
         id: sourcePalette
     }
-    spacing: root.activeTab === 2 ? 0 : 12
+    spacing: 12
 
     RowLayout {
-        visible: root.activeTab !== 2
         TabBar {
             id: tabs
             Layout.fillWidth: true
@@ -50,12 +50,6 @@ ColumnLayout {
             enabled: root.sourceModel.canRedo && !root.sourceModel.hasDrafts
             onClicked: root.sourceModel.redo()
         }
-    }
-    PlanMapNavigation {
-        Layout.fillWidth: true
-        visible: root.activeTab === 2
-        sourceModel: root.sourceModel
-        onTabRequested: index => root.activeTab = index
     }
     Label {
         visible: root.sourceModel.diagnostic.length > 0
@@ -93,11 +87,43 @@ ColumnLayout {
                 root.activeTab = 0;
             }
         }
-        PlanMapView {
-            sourceModel: root.sourceModel
-            selectedId: root.selectedId
-            onSelectTask: id => root.selectedId = id
-            onLinkRequested: target => root.linkRequested(target)
+        Rectangle {
+            id: mapPage
+            readonly property ViewTheme theme: ViewTheme {}
+            color: theme.surfaceCanvas
+            radius: theme.radius
+            Flickable {
+                id: mapPageScroll
+                anchors.fill: parent
+                contentHeight: map.height + 32
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {}
+                PlanNextView {
+                    id: map
+                    objectName: "planViewMap"
+                    x: 16
+                    y: 16
+                    width: mapPageScroll.width - 32
+                    sourceModel: root.sourceModel
+                    mapTheme: mapPage.theme
+                    Component.onCompleted: selectedId = root.selectedId
+                    // Clearing the map shows its suggestions; the other tabs keep their task.
+                    onSelectedIdChanged: if (selectedId)
+                        root.selectedId = selectedId
+                    onSelectTask: id => {
+                        root.selectedId = id;
+                        root.activeTab = 0;
+                    }
+                    onLinkRequested: target => root.linkRequested(target)
+                    Connections {
+                        target: root
+                        function onSelectedIdChanged(): void {
+                            map.selectedId = root.selectedId;
+                        }
+                    }
+                }
+            }
         }
         Flickable {
             id: sourceScroll

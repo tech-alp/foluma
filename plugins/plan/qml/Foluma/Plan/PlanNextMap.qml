@@ -71,13 +71,16 @@ Rectangle {
         };
     }
     function cardX(index: int): real {
-        return firstX + places[index].column * (cardWidth + columnGap);
+        return firstX + (places[index]?.column ?? 0) * (cardWidth + columnGap);
     }
     function cardY(index: int): real {
-        return margin + places[index].row * (cardHeight + rowGap);
+        return margin + (places[index]?.row ?? 0) * (cardHeight + rowGap);
     }
     function line(from: int, to: int): string {
         const a = places[from], b = places[to];
+        // The places follow the tasks a moment later.
+        if (!a || !b)
+            return "";
         const x1 = cardX(from) + cardWidth / 2, y1 = cardY(from) + cardHeight;
         // The line ends inside the head, so its blunt end does not show at the tip.
         const x2 = cardX(to) + cardWidth / 2, y2 = cardY(to) - 8;
@@ -129,6 +132,15 @@ Rectangle {
         ink: root.theme.actionPrimary
         stroke: 2
     }
+    // What a card shows until the repeater removes it, when another document has fewer tasks.
+    readonly property var gone: ({
+            id: "",
+            title: "",
+            status: "",
+            waits: [],
+            unlocks: 0,
+            ready: false
+        })
     Repeater {
         id: cards
         // A count: the cards keep the focus when a status changes.
@@ -140,7 +152,7 @@ Rectangle {
             width: root.cardWidth
             height: root.cardHeight
             theme: root.theme
-            task: root.tasks[index]
+            task: root.tasks[index] ?? root.gone
             selected: root.current === index
             dimmed: root.current >= 0 && !root.chain.includes(index)
             onClicked: root.picked(index)

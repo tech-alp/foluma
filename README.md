@@ -28,7 +28,7 @@ Linux’taki karşılık `user-linux-dev`; Qt’siz çekirdek için
 Linux preset’leri mevcut ancak bu doğrulama macOS’ta yapıldı.
 
 QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’ine
-`FEATURE_QWINDOWKIT: true` ekleyin. QuickQanava, `FOLUMA_BUILD_QANAVA` ile seçilir.
+`FEATURE_QWINDOWKIT: true` ekleyin.
 
 ## Kaynak ağacı
 
@@ -122,10 +122,6 @@ Geçersiz, desteklenmeyen veya Foluma bloğu içermeyen Markdown kaynak görün�
 - Masaüstü görünümü Qavsi Material 3 ve Qavsi Icons kullanır. Ortak `Foluma.Plan` ve sade örnek tema paketine bağımlı değildir.
 - AI, Runmark/OLY host adaptörleri, kurulu SDK/export paketi ve dağıtım hazırlığı kapsam dışıdır. Proje lisansı henüz seçilmedi; dağıtım öncesinde bağımlılık bildirimleri ve Qt koşulları ayrıca ele alınmalıdır.
 
-
-## QuickQanava Plan Haritası
-
-Bu bölüm yalnız `Foluma.PlanTabs` içindeki sekmeli harita içindir; belgedeki harita `PlanNextView` ile çizilir. Sekmeli harita, isteğe bağlı `FOLUMA_BUILD_QANAVA=ON` QuickQanava sunumu kullanabilir. Varsayılan OFF'tur. Mevcut kart/tema/DAG düzeni korunur; hafif aşama çerçeveleri, yerel kart sürükleme, bağlantı portları ve detayda ilişki silme eklenir. Çizim seçicisinden Shapes'e dönülebilir. Bağlantılar Session undo/redo ve Markdown kaydından geçer; konumlar yalnız görünüm örneğinde tutulur.
 
 ### Connect an existing agent session
 

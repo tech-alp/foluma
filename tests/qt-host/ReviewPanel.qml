@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import Foluma.Desktop
-import Foluma.Plan as Plan
 import QtQuick.Layouts
 import Foluma.Editor
 
@@ -74,8 +73,8 @@ Drawer {
                     font.pixelSize: 20
                     Layout.fillWidth: true
                 }
-                Plan.PlanMapButton {
-                    mapTheme: root.mapTheme
+                ViewButton {
+                    theme: root.mapTheme
                     implicitWidth: 38
                     objectName: "closeReview"
                     text: "×"
@@ -140,8 +139,8 @@ Drawer {
                         text: qsTr("Yorum taslakları bellekte tutulur. Öneri isteyerek kuyruğa alın; Kaydet yorumları belgeye yazmaz.")
                         wrapMode: Text.Wrap
                     }
-                    Plan.PlanMapButton {
-                        mapTheme: root.mapTheme
+                    ViewButton {
+                        theme: root.mapTheme
                         objectName: "requestProposal"
                         text: qsTr("Örnek öneri oluştur")
                         enabled: comment.text.trim().length > 0 && comment.text.length <= 4096
@@ -241,22 +240,22 @@ Drawer {
                 }
             }
             RowLayout {
-                Plan.PlanMapButton {
-                    mapTheme: root.mapTheme
+                ViewButton {
+                    theme: root.mapTheme
                     objectName: "acceptProposal"
                     text: qsTr("Onayla")
                     enabled: root.current.status === "pending" && !root.controller.model.hasDrafts
                     onClicked: root.controller.review.accept(root.requestId, root.taskId)
                 }
-                Plan.PlanMapButton {
-                    mapTheme: root.mapTheme
+                ViewButton {
+                    theme: root.mapTheme
                     objectName: "rejectProposal"
                     text: qsTr("Reddet")
                     enabled: root.current.status === "pending" || root.current.status === "stale"
                     onClicked: root.controller.review.reject(root.requestId)
                 }
-                Plan.PlanMapButton {
-                    mapTheme: root.mapTheme
+                ViewButton {
+                    theme: root.mapTheme
                     objectName: "reviewUndo"
                     text: qsTr("Geri al")
                     enabled: root.controller.model.canUndo && !root.controller.model.hasDrafts

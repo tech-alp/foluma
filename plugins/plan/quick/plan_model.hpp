@@ -17,7 +17,6 @@ class PlanListModel final : public QAbstractListModel
     Q_PROPERTY(int completedTaskCount READ completedTaskCount NOTIFY sessionChanged)
     QML_ELEMENT
     QML_UNCREATABLE("The host supplies a shared document Session")
-    Q_PROPERTY(bool qanavaAvailable READ qanavaAvailable CONSTANT)
     Q_PROPERTY(QVariantMap graph READ graph NOTIFY sessionChanged)
     Q_PROPERTY(QString planBlockId READ planBlockId NOTIFY sessionChanged)
     Q_PROPERTY(bool editable READ editable NOTIFY sessionChanged)
@@ -66,14 +65,6 @@ public:
     DocumentBlocks *blocks() { return document_.blocks(); }
     // A direct command must retain the Session if a signal deletes this model.
     std::shared_ptr<Session> session() const { return session_; }
-    bool qanavaAvailable() const
-    {
-#ifdef FOLUMA_WITH_QANAVA
-        return true;
-#else
-        return false;
-#endif
-    }
     QVariantMap graph() const;
     Q_INVOKABLE bool setDependency(const QString &from, const QString &to, bool connected, qulonglong expected);
     Q_INVOKABLE QVariantMap task(const QString &id) const;

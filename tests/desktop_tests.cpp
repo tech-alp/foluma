@@ -2130,7 +2130,7 @@ private slots:
             QTRY_VERIFY(ui.item("settingsLanguage_tr")->property("checked").toBool());
             QCOMPARE(agent(), "Ajan 1");
             // Text from a plugin module is in the same file.
-            QCOMPARE(QCoreApplication::translate("PlanStatus", "Done"), "Bitti");
+            QCOMPARE(QCoreApplication::translate("PlanNextCard", "Done"), "Bitti");
             if (const auto capture = qEnvironmentVariable("FOLUMA_SETTINGS_CAPTURE"); !capture.isEmpty()) {
                 QVERIFY(ui.window->grabWindow().save(QDir(capture).filePath("language-tr.png")));
             }

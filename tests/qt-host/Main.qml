@@ -8,7 +8,6 @@ import Foluma.PlanTabs
 ApplicationWindow {
     id: window
     required property ViewerController controller
-    property bool mapMode: planView.activeTab === 2
     property bool allowClose: false
     property string pendingAction: ""
     property url pendingUrl
@@ -48,61 +47,47 @@ ApplicationWindow {
         sequences: [StandardKey.Save]
         onActivated: window.controller.save()
     }
-    header: Item {
-        implicitHeight: window.mapMode ? 50 : legacyToolbar.implicitHeight
-        ToolBar {
-            id: legacyToolbar
+    header: ToolBar {
+        RowLayout {
             anchors.fill: parent
-            visible: !window.mapMode
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                Label {
-                    text: "Foluma"
-                    font.bold: true
-                    font.pixelSize: 20
-                }
-                Button {
-                    text: qsTr("Aç…")
-                    onClicked: openDialog.open()
-                }
-                Button {
-                    text: qsTr("Save")
-                    enabled: window.controller.path.length > 0
-                    onClicked: window.controller.save()
-                }
-                Button {
-                    text: qsTr("Farklı kaydet…")
-                    onClicked: saveDialog.open()
-                }
-                Button {
-                    text: qsTr("Yeniden yükle")
-                    enabled: window.controller.path.length > 0
-                    onClicked: window.requestAction("reload", "")
-                }
-                Item {
-                    Layout.fillWidth: true
-                }
-                Label {
-                    text: window.controller.pendingChanges ? qsTr("Kaydedilmedi") : qsTr("Kaydedildi")
-                    textFormat: Text.PlainText
-                }
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            Label {
+                text: "Foluma"
+                font.bold: true
+                font.pixelSize: 20
             }
-        }
-        PlanMapHeader {
-            anchors.fill: parent
-            visible: window.mapMode
-            controller: window.controller
-            onOpenRequested: openDialog.open()
-            onSaveAsRequested: saveDialog.open()
-            onReloadRequested: window.requestAction("reload", "")
+            Button {
+                text: qsTr("Aç…")
+                onClicked: openDialog.open()
+            }
+            Button {
+                text: qsTr("Save")
+                enabled: window.controller.path.length > 0
+                onClicked: window.controller.save()
+            }
+            Button {
+                text: qsTr("Farklı kaydet…")
+                onClicked: saveDialog.open()
+            }
+            Button {
+                text: qsTr("Yeniden yükle")
+                enabled: window.controller.path.length > 0
+                onClicked: window.requestAction("reload", "")
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            Label {
+                text: window.controller.pendingChanges ? qsTr("Kaydedilmedi") : qsTr("Kaydedildi")
+                textFormat: Text.PlainText
+            }
         }
     }
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: window.mapMode ? 0 : 16
+        anchors.margins: 16
         Label {
             Layout.fillWidth: true
             visible: window.controller.error.length > 0

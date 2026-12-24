@@ -101,16 +101,11 @@ private slots:
     void selectionChangeApprovesOnlyTheVisibleTask_data()
     {
         QTest::addColumn<QString>("component");
-        QTest::addColumn<bool>("qanava");
-#ifdef FOLUMA_WITH_QANAVA
-        QTest::newRow("basic-qanava") << QString("Main") << true;
-#endif
-        QTest::newRow("basic-shapes") << QString("Main") << false;
+        QTest::newRow("basic") << QString("Main");
     }
     void selectionChangeApprovesOnlyTheVisibleTask()
     {
         QFETCH(QString, component);
-        QFETCH(bool, qanava);
         QTemporaryDir dir;
         QFile input(QStringLiteral(FOLUMA_FIXTURES "/plan-map-demo.md"));
         QVERIFY(input.open(QIODevice::ReadOnly));
@@ -150,9 +145,7 @@ private slots:
         auto view = item("planView");
         QVERIFY(view);
         view->setProperty("activeTab", 2);
-        QTRY_VERIFY(item("mapViewport"));
-        item("mapViewport")->setProperty("qanavaEnabled", qanava);
-        QTRY_COMPARE(item("qanavaGraph") != nullptr, qanava);
+        QTRY_VERIFY(item("planNext_drag"));
         view->setProperty("selectedId", "drag");
         host.review()->setDraft("drag", "Drag feedback");
         QVERIFY(host.review()->propose("drag"));
@@ -167,10 +160,7 @@ private slots:
         QVERIFY(panel);
         QTRY_COMPARE(panel->property("position").toReal(), 1.0);
         QTRY_COMPARE(panel->property("requestId").toString(), "2");
-        auto keyboardCard = item("map-task-keyboard");
-        QVERIFY(keyboardCard);
-        keyboardCard->forceActiveFocus(Qt::TabFocusReason);
-        QTest::keyClick(window, Qt::Key_Left);
+        QVERIFY(click("planNext_drag"));
         QTRY_COMPARE(view->property("selectedId").toString(), "drag");
         QTRY_COMPARE(panel->property("requestId").toString(), "1");
         QCOMPARE(item("reviewBefore")->property("text").toString(), dragProposal["before"].toString());
@@ -185,8 +175,8 @@ private slots:
         panel->setProperty("requestId", "1");
         QTRY_VERIFY(item("acceptProposal")->isEnabled());
         const auto shownTask = host.review()->proposal(panel->property("requestId").toString())["taskId"].toString();
-        qInfo() << "selection approval" << component << "qanava" << qanava << "selected" << view->property("selectedId")
-                << "proposalTask" << shownTask;
+        qInfo() << "selection approval" << component << "selected" << view->property("selectedId") << "proposalTask"
+                << shownTask;
         QVERIFY(click("acceptProposal"));
         QTRY_COMPARE(host.model()->revision(), 1);
         const auto dragAfter = host.model()->task("drag")["description"].toString();
@@ -251,9 +241,9 @@ private slots:
         auto view = item("planView");
         QVERIFY(view);
         view->setProperty("activeTab", 2);
-        QTRY_VERIFY(item("map-task-drag"));
+        QTRY_VERIFY(item("planNext_drag"));
         QTest::qWait(150);
-        QVERIFY(click("map-task-drag"));
+        QVERIFY(click("planNext_drag"));
         QTRY_COMPARE(view->property("selectedId").toString(), "drag");
         auto original = host.model()->source();
         QVERIFY(click("openReview"));

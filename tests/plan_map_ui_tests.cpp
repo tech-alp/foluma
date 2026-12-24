@@ -84,17 +84,12 @@ struct MapUi
                           i->mapToScene(QPointF(i->width() / 2, i->height() / 2)).toPoint());
         QTest::qWait(30);
     }
-    void capture(const QString &name)
-    {
-        QDir().mkpath("test-artifacts");
-        window.grabWindow().save("test-artifacts/" + name + "-" + QString(FOLUMA_UI_MODULE).replace('.', '-') + ".png");
-    }
 };
 class PlanMapUiTests : public QObject
 {
     Q_OBJECT
 private slots:
-    void referenceLayoutSelectionKeyboardAndStages()
+    void mapSharesItsSelectionWithTheOtherTabs()
     {
         MapUi ui;
         QVERIFY2(ui.root, qPrintable(ui.warnings.join("\n")));
@@ -102,27 +97,21 @@ private slots:
         QCOMPARE(ui.model.graph()["completed"].toInt(), 2);
         QCOMPARE(ui.model.graph()["edges"].toList().size(), 6);
         QCOMPARE(ui.model.graph()["stages"].toList().size(), 4);
-        auto map = ui.item("planMapView"), viewport = ui.item("mapViewport"), details = ui.item("mapDetails");
-        QVERIFY(map && viewport && details);
-        QVERIFY(map->isVisible());
-        QVERIFY(viewport->width() > 700);
-        QVERIFY(details->width() >= 390);
-        auto drag = ui.item("map-task-drag");
-        QVERIFY(drag);
-        drag->forceActiveFocus();
-        QTest::keyClick(&ui.window, Qt::Key_Right);
+        auto map = ui.item("planViewMap");
+        QVERIFY(map && map->isVisible());
+        QTRY_COMPARE(map->property("selectedId").toString(), "drag");
+        ui.click("planNext_keyboard");
         QTRY_COMPARE(ui.root->property("selectedId").toString(), "keyboard");
-        QTest::keyClick(&ui.window, Qt::Key_Down);
-        QTRY_COMPARE(ui.root->property("selectedId").toString(), "tests");
-        ui.click("map-stage-interaction");
-        QTRY_COMPARE(ui.root->property("selectedId").toString(), "drag");
-        ui.click("map-link-before-card");
-        QTRY_COMPARE(ui.root->property("selectedId").toString(), "card");
-        ui.root->setProperty("selectedId", "drag");
-        ui.click("mapFit");
-        ui.item("map-task-drag")->forceActiveFocus();
-        QTest::qWait(100);
-        ui.capture("plan-map-reference");
+        // An empty selection belongs to the map alone.
+        ui.item("planNext_keyboard")->forceActiveFocus();
+        QTest::keyClick(&ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(map->property("selectedId").toString().isEmpty());
+        QCOMPARE(ui.root->property("selectedId").toString(), "keyboard");
+        ui.click("planNext_drag");
+        QTRY_VERIFY(ui.item("planNextGoTo")->isVisible());
+        ui.click("planNextGoTo");
+        QTRY_COMPARE(ui.root->property("activeTab").toInt(), 0);
+        QCOMPARE(ui.root->property("selectedId").toString(), "drag");
         QCOMPARE(ui.model.revision(), 0);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
@@ -130,26 +119,18 @@ private slots:
     {
         MapUi ui;
         QVERIFY2(ui.root, qPrintable(ui.warnings.join("\n")));
-        QVERIFY(ui.item("map-subtask-scroll"));
-        ui.click("map-subtask-scroll");
-        QTRY_VERIFY(ui.model.task("drag")["subtasks"].toList()[2].toMap()["done"].toBool());
+        QVERIFY(ui.model.setSubtask("drag", "scroll", true, 0));
+        QVERIFY(ui.model.task("drag")["subtasks"].toList()[2].toMap()["done"].toBool());
         QCOMPARE(ui.model.revision(), 1);
-        QTRY_VERIFY(ui.item("map-subtask-scroll")->hasActiveFocus());
         QVERIFY(ui.model.undo());
         QVERIFY(!ui.model.task("drag")["subtasks"].toList()[2].toMap()["done"].toBool());
         QVERIFY(ui.model.redo());
-        auto status = ui.item("mapStatus");
-        QVERIFY(status);
-        status->forceActiveFocus();
-        QTest::keyClick(&ui.window, Qt::Key_Down);
+        ui.click("planNextAction");
         QTRY_COMPARE(ui.model.task("drag")["status"].toString(), "done");
         QCOMPARE(ui.model.graph()["completed"].toInt(), 3);
         QCOMPARE(ui.model.revision(), 4);
-        auto note = ui.item("mapNote");
-        QVERIFY(note);
-        note->forceActiveFocus();
-        QTest::keyClick(&ui.window, Qt::Key_N);
-        QTRY_VERIFY(ui.model.hasDrafts());
+        ui.model.setNoteDraft("drag", "A new note");
+        QVERIFY(ui.model.hasDrafts());
         QVERIFY(ui.model.applyAllNotes());
         QTemporaryDir dir;
         const auto path = dir.filePath("plan.md");
@@ -169,35 +150,6 @@ private slots:
         QCOMPARE(focus->property("currentTask").toMap()["status"].toString(), "done");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
-    void panZoomFitAndMinimap()
-    {
-        MapUi ui;
-        QVERIFY2(ui.root, qPrintable(ui.warnings.join("\n")));
-        auto viewport = ui.item("mapViewport");
-        QVERIFY(viewport);
-        const auto initial = viewport->property("zoom").toReal();
-        ui.click("mapZoomIn");
-        ui.click("mapZoomIn");
-        QVERIFY(viewport->property("zoom").toReal() > initial);
-        const auto before = viewport->property("viewY").toReal();
-        const auto start = viewport->mapToScene(QPointF(30, viewport->height() / 2)).toPoint();
-        QTest::mousePress(&ui.window, Qt::LeftButton, Qt::NoModifier, start);
-        QTest::mouseMove(&ui.window, start - QPoint(0, 22), 20);
-        QTest::mouseMove(&ui.window, start - QPoint(0, 100), 20);
-        QTest::mouseRelease(&ui.window, Qt::LeftButton, Qt::NoModifier, start - QPoint(0, 100));
-        QTRY_VERIFY(viewport->property("viewY").toReal() > before + 20);
-        auto mini = ui.item("mapMinimap");
-        QVERIFY(mini);
-        const auto top = mini->mapToScene(QPointF(mini->width() / 2, 12)).toPoint();
-        QTest::mouseClick(&ui.window, Qt::LeftButton, Qt::NoModifier, top);
-        QTRY_VERIFY(viewport->property("viewY").toReal() < before);
-        ui.capture("plan-map-zoom");
-        ui.click("mapFit");
-        QTRY_VERIFY(viewport->property("zoom").toReal() <= 1);
-        QCOMPARE(viewport->property("viewY").toReal(), 0.0);
-        QCOMPARE(ui.model.revision(), 0);
-        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
-    }
     void oldDocumentModelReplacementAndFourTabs()
     {
         MapUi ui;
@@ -206,8 +158,8 @@ private slots:
         ui.root->setProperty("sourceModel", QVariant::fromValue(&old));
         QTRY_COMPARE(ui.root->property("selectedId").toString(), "a");
         QCOMPARE(old.graph()["edges"].toList().size(), 0);
-        QTRY_VERIFY(ui.item("map-task-a"));
-        QVERIFY(!ui.item("map-task-drag"));
+        QTRY_VERIFY(ui.item("planNext_a"));
+        QVERIFY(!ui.item("planNext_drag"));
         for (int tab = 0; tab < 4; ++tab) {
             ui.root->setProperty("activeTab", tab);
             QTest::qWait(20);
@@ -216,9 +168,9 @@ private slots:
         ui.root->setProperty("activeTab", 2);
         PlanListModel invalid(std::make_shared<Session>(planCodec(), "# Ordinary Markdown\n"));
         ui.root->setProperty("sourceModel", QVariant::fromValue(&invalid));
-        QTRY_VERIFY(!ui.item("map-task-a"));
+        QTRY_VERIFY(!ui.item("planNext_a"));
         QCOMPARE(invalid.graph()["total"].toInt(), 0);
-        QVERIFY(!ui.item("mapComplete")->isEnabled());
+        QVERIFY(!ui.item("planNextAction")->isVisible());
         QCOMPARE(ui.model.revision(), 0);
         QCOMPARE(old.revision(), 0);
         ui.root->setProperty("sourceModel", QVariant::fromValue(&ui.model));

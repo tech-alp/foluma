@@ -15,7 +15,6 @@ qt_add_qml_module(
     foluma_plan_tabs
     QML_FILES
     Main.qml
-    PlanMapHeader.qml
     ReviewPanel.qml)
 target_link_libraries(
     foluma_test_host
