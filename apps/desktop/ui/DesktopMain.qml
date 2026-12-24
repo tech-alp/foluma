@@ -258,11 +258,12 @@ SK.ApplicationWindow {
         height: window.chromeTop + 44
         Item {
             // main.cpp centres the macOS traffic lights here; the API is not invokable from QML.
+            // One more than the header: the kit rounds the centre of an even height up by a pixel.
             objectName: "trafficLights"
             x: 10
             y: window.chromeTop
             width: 58
-            height: 44
+            height: 45
         }
         // Fallback when QWindowKit is off: Qt's expanded client area still needs a move handle.
         DragHandler {

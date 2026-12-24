@@ -90,11 +90,15 @@ int main(int argc, char **argv)
             }
         };
 #ifdef Q_OS_MACOS
-        // AppKit lays the traffic lights out again on the first frame, so apply the area after it.
+        // AppKit lays the traffic lights out again on the first frame and with every new title, so apply the
+        // area after those. The agent ignores an area it already has.
         if (auto *area = window->findChild<QQuickItem *>(QStringLiteral("trafficLights"))) {
-            QObject::connect(
-                window, &QQuickWindow::frameSwapped, agent, [agent, area] { agent->setSystemButtonArea(area); },
-                Qt::SingleShotConnection);
+            const auto place = [agent, area] {
+                agent->setSystemButtonArea(nullptr);
+                agent->setSystemButtonArea(area);
+            };
+            QObject::connect(window, &QQuickWindow::frameSwapped, agent, place, Qt::SingleShotConnection);
+            QObject::connect(window, &QWindow::windowTitleChanged, agent, place, Qt::QueuedConnection);
         }
 #endif
         if (platform != "cocoa") {
