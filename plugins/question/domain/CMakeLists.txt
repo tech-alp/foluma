@@ -1,0 +1,5 @@
+add_library(foluma_question STATIC question.cpp)
+add_library(Foluma::Question ALIAS foluma_question)
+target_include_directories(foluma_question PUBLIC include)
+target_link_libraries(foluma_question PUBLIC foluma_markdown)
+foluma_enable_warnings(foluma_question)

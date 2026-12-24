@@ -58,6 +58,8 @@ qt_add_qml_module(
     foluma_kanban_quick
     TARGET
     foluma_plan_quick
+    TARGET
+    foluma_question_quick
     ${desktop_import_path}
     SOURCES
     review_controller.hpp
@@ -79,6 +81,8 @@ target_link_libraries(
         foluma_kanban_quickplugin
         foluma_flow_quick
         foluma_flow_quickplugin
+        foluma_question_quick
+        foluma_question_quickplugin
         foluma_local_store
         Qt6::QuickControls2
     PRIVATE foluma_agent_bridge)
@@ -113,6 +117,7 @@ if(FOLUMA_BUILD_DESKTOP)
         foluma_plan_tabs
         foluma_kanban_quick
         foluma_flow_quick
+        foluma_question_quick
         TS_FILES
         "${PROJECT_SOURCE_DIR}/translations/qml_tr.ts"
         PLURALS_TS_FILE

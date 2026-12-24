@@ -7,8 +7,9 @@ add_executable(
     render_tests.cpp
     plan_map_tests.cpp
     review_tests.cpp
-    flow_tests.cpp)
-target_link_libraries(foluma_tests PRIVATE foluma_plan foluma_flow Catch2::Catch2WithMain)
+    flow_tests.cpp
+    question_tests.cpp)
+target_link_libraries(foluma_tests PRIVATE foluma_plan foluma_flow foluma_question Catch2::Catch2WithMain)
 target_compile_definitions(foluma_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 add_test(NAME foluma_headless COMMAND foluma_tests)
 
@@ -83,7 +84,8 @@ add_test(
         check
         "${CMAKE_CURRENT_SOURCE_DIR}/../skills/foluma-plan/references/website-relaunch-example.md"
         "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/explicit-plan-views.md"
-        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/note-flow.md")
+        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/note-flow.md"
+        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/questions.md")
 add_test(NAME foluma_cli_check_rejects_plain_markdown COMMAND foluma_cli check "${CMAKE_CURRENT_SOURCE_DIR}/../README.md")
 set_tests_properties(foluma_cli_check_rejects_plain_markdown PROPERTIES WILL_FAIL TRUE)
 set(cli_home "${CMAKE_CURRENT_BINARY_DIR}/cli-home")

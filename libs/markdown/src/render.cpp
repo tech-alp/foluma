@@ -35,14 +35,15 @@ std::string literal(cmark_node *node)
     const auto value = cmark_node_get_literal(node);
     return value ? escaped(value) : std::string{};
 }
-// The layout line under an image belongs to the editor. Any other comment stays visible.
-bool isImageMarker(std::string_view html)
+// The line under an image or a question belongs to the editor. Any other comment stays visible.
+bool isEditorMarker(std::string_view html)
 {
     while (!html.empty() && (html.back() == '\n' || html.back() == '\r' || html.back() == ' ' || html.back() == '\t')) {
         html.remove_suffix(1);
     }
     html.remove_prefix(std::min(html.find_first_not_of(" \t"), html.size()));
-    return html.starts_with("<!-- foluma-image:") && html.find("-->") == html.size() - 3;
+    return (html.starts_with("<!-- foluma-image:") || html.starts_with("<!-- foluma-question:")) &&
+           html.find("-->") == html.size() - 3;
 }
 void appendPlain(cmark_node *node, std::string &out, unsigned depth = 0)
 {
@@ -161,7 +162,7 @@ void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool pre
         result.html += literal(node);
         break;
     case CMARK_NODE_HTML_BLOCK:
-        if (const auto value = cmark_node_get_literal(node); !value || !isImageMarker(value)) {
+        if (const auto value = cmark_node_get_literal(node); !value || !isEditorMarker(value)) {
             result.html += "<pre>" + literal(node) + "</pre>";
         }
         break;

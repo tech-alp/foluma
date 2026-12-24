@@ -518,6 +518,21 @@ void ReviewController::removeQueuedNote(int index)
     emit draftsChanged();
     notify();
 }
+bool ReviewController::sendText(const QString &comment)
+{
+    Message message{comment, {}, std::nullopt};
+    if (messages_.size() >= 100) {
+        return failConversation(tr("This conversation has reached its limit of 100 messages."));
+    }
+    if (!deliver(message)) {
+        return false;
+    }
+    messages_.push_back(std::move(message));
+    conversationError_.clear();
+    emit draftsChanged();
+    notify();
+    return true;
+}
 bool ReviewController::sendMessage()
 {
     Message message{conversationDraft_, anchor_, std::nullopt};

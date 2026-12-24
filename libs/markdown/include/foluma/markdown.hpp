@@ -66,10 +66,20 @@ public:
     // `ids` are the task ids of the removed headings; the text below a heading stays in the document.
     virtual Removal removeHeadings(const State &, const std::vector<std::string> &ids) const;
 };
+// Part of any document that a view shows as one block of type `name`: a heading with the comment
+// <!-- foluma-NAME:ID --> below it, the text up to its checklist, and a quote right after that.
+struct SectionBlock
+{
+    std::string name;
+    // A text that it refuses stays ordinary Markdown.
+    std::function<bool(const std::string &markdown)> accepts;
+};
 class Registry
 {
 public:
     void add(std::shared_ptr<const Plugin>);
+    void add(SectionBlock block) { sectionBlocks_.push_back(std::move(block)); }
+    const std::vector<SectionBlock> &sectionBlocks() const { return sectionBlocks_; }
     // Null for a type that no plugin owns; get() throws instead.
     std::shared_ptr<const Plugin> find(const std::string &) const;
     std::shared_ptr<const Plugin> get(const std::string &) const;
@@ -77,6 +87,7 @@ public:
 
 private:
     std::map<std::string, std::shared_ptr<const Plugin>> plugins_;
+    std::vector<SectionBlock> sectionBlocks_;
 };
 class MarkdownCodec final : public Codec
 {

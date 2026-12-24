@@ -16,6 +16,7 @@
 #include <QUuid>
 #include <algorithm>
 #include <foluma/flow.hpp>
+#include <foluma/question.hpp>
 #include <markdown_renderer.hpp>
 
 namespace foluma::desktop
@@ -26,6 +27,7 @@ std::shared_ptr<const Codec> documentCodec()
 {
     auto plugins = builtInPlugins();
     plugins.add(std::make_shared<FlowPlugin>());
+    plugins.add(questionBlock());
     return std::make_shared<MarkdownCodec>(std::move(plugins));
 }
 } // namespace

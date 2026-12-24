@@ -17,4 +17,6 @@ See the [worked website relaunch example](website-relaunch-example.md).
    `{{kanban source="main"}}` then `{{/kanban}}`. `source` is the plan's `blockId`. Put views
    outside task sections, separated from other text by blank lines. Views read the same tasks;
    never repeat task data in them.
-7. Other Markdown (paragraphs, lists, tables, code, images) may go anywhere outside the fence.
+7. To ask the user to choose, write a [question](question-format.md). It may stand in a task
+   section, with a `###` heading, or outside the fence.
+8. Other Markdown (paragraphs, lists, tables, code, images) may go anywhere outside the fence.

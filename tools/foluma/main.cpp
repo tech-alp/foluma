@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <foluma/flow.hpp>
 #include <foluma/plan.hpp>
+#include <foluma/question.hpp>
 
 int foluma::cli::writeJson(const QJsonObject &object)
 {
@@ -76,7 +77,13 @@ int main(int argc, char **argv)
             }
             plugins.append(QJsonObject{{"id", QString::fromStdString(plugin->type())}, {"blocks", blocks}});
         }
-        return writeJson({{"plugins", plugins}});
+        // Works in every document, also in one without a Foluma block.
+        const QJsonObject question{{"type", QString::fromStdString(foluma::questionBlock().name)},
+                                   {"version", 1},
+                                   {"example", "## Which one?\n<!-- foluma-question:which suggest=1 -->\n\nWhy it "
+                                               "matters.\n\n- [ ] **First** What it means.\n  "
+                                               "![](first.svg)\n- [ ] **Second** What it means.\n"}};
+        return writeJson({{"plugins", plugins}, {"sections", QJsonArray{question}}});
     }
     if (parser.isSet(jsonOption) || args.size() != 2 || args[1].isEmpty() ||
         (args[0] != "poll" && args[0] != "reply")) {

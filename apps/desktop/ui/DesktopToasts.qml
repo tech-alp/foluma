@@ -20,6 +20,14 @@ Toastify {
         dismiss(undoToast);
         undoToast = null;
     }
+    function say(message: string): void {
+        info(message, {
+            position: Toastify.BottomCenter,
+            autoClose: theme.snackbarTimeout,
+            hideProgressBar: true
+        });
+        Accessible.announce(message, Accessible.Polite);
+    }
     // Undo takes back the last step only, so the offer ends with the next edit.
     function offerUndo(message: string): void {
         undoRevision = controller.model.revision;

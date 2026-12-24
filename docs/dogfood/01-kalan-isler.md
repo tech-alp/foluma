@@ -30,7 +30,7 @@ Bu yaprak projenin gerçek geçmişi. Her damar bir commit, uzunluğu değişen 
     { "id": "links", "status": "done", "note": "", "reviewed": false, "stage": "touch", "dependsOn": [] },
     { "id": "wide", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "board", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
-    { "id": "corner", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
+    { "id": "corner", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "sharp", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "card", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "leak", "status": "todo", "note": "", "reviewed": false, "stage": "debt", "dependsOn": [] },
@@ -83,7 +83,7 @@ En alttaki uzun sütun son kartına kadar tam görünüyor. Bu kusur da kapanmı
 ## Onay kutusu köşesi
 <!-- foluma-task:corner -->
 
-Kutunun içi keskin, çevresindeki her şey yuvarlak. Kutular dokuz kat büyütüldü.
+Ortadaki seçildi: dış köşe 4 px, iç köşe 2 px. Karar [soru kartlarında](03-soru-kartlari.md) duruyor. Kutular dokuz kat büyütüldü.
 
 ![Üç köşe seçeneği: bugün, öneri, daha yumuşak](onay-kutusu.svg)
 <!-- foluma-image: width=1040 -->

@@ -199,6 +199,9 @@ BlockSweep {
             if (block.blockType === "view-source") {
                 item.sourceMarkdown = Qt.binding(() => block.markdown);
             }
+            // A view that reads its own text has `property DocumentBlock block: null`.
+            if (item.block === null)
+                item.block = block;
         }
     }
     Loader {

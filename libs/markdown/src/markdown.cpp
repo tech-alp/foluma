@@ -90,8 +90,33 @@ bool checklist(const std::vector<int> &items, const Lines &lines)
 {
     return std::ranges::all_of(items, [&](int line) { return std::regex_search(lines.line(line), checkItem); });
 }
+// Last node of the section block that begins with this heading, or null.
+cmark_node *sectionBlockEnd(cmark_node *heading, const Lines &lines, const std::string &name, cmark_node *metadata)
+{
+    auto node = cmark_node_next(heading);
+    const int markerLine = cmark_node_get_start_line(heading) + 1;
+    if (!node || cmark_node_get_type(node) != CMARK_NODE_HTML_BLOCK || cmark_node_get_start_line(node) != markerLine ||
+        lines.line(markerLine).find("<!-- foluma-" + name + ":") == std::string::npos) {
+        return nullptr;
+    }
+    for (; node && node != metadata && cmark_node_get_type(node) != CMARK_NODE_HEADING; node = cmark_node_next(node)) {
+        if (cmark_node_get_type(node) != CMARK_NODE_LIST) {
+            continue;
+        }
+        std::vector<int> items;
+        for (auto item = cmark_node_first_child(node); item; item = cmark_node_next(item)) {
+            items.push_back(cmark_node_get_start_line(item));
+        }
+        if (checklist(items, lines)) {
+            const auto quote = cmark_node_next(node);
+            return quote && cmark_node_get_type(quote) == CMARK_NODE_BLOCK_QUOTE ? quote : node;
+        }
+    }
+    return nullptr;
+}
 std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::vector<Section> &sections,
-                               cmark_node *metadata, const Plugin *plugin = nullptr, const State *state = nullptr)
+                               cmark_node *metadata, const std::vector<SectionBlock> &sectionBlocks,
+                               const Plugin *plugin = nullptr, const State *state = nullptr)
 {
     std::vector<Block> blocks;
     const auto views = plugin ? plugin->viewBlocks() : std::vector<ViewBlockSpec>{};
@@ -126,6 +151,25 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
         place(block);
         blocks.push_back(std::move(block));
     };
+    const auto addSectionBlock = [&](cmark_node *heading) -> cmark_node * {
+        for (const auto &[name, accepts] : sectionBlocks) {
+            const auto end = sectionBlockEnd(heading, lines, name, metadata);
+            if (!end) {
+                continue;
+            }
+            const auto next = cmark_node_next(end);
+            const int first = cmark_node_get_start_line(heading);
+            int last = next ? cmark_node_get_start_line(next) - 1 : lines.count();
+            while (blank(lines.line(last))) {
+                --last;
+            }
+            if (accepts(lines.source.substr(lines.offset(first), lines.lineEnd(last) - lines.offset(first)))) {
+                add(first, last, name, 0);
+                return end;
+            }
+        }
+        return nullptr;
+    };
     for (auto node = cmark_node_first_child(root); node; node = cmark_node_next(node)) {
         const int first = cmark_node_get_start_line(node);
         // cmark-gfm can report an HTML block's end line before its start line.
@@ -153,6 +197,10 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
         const auto text = lines.line(first);
         if (type == CMARK_NODE_HEADING && text.find_first_not_of(' ') != std::string::npos &&
             text[text.find_first_not_of(' ')] == '#') {
+            if (const auto end = addSectionBlock(node)) {
+                node = end;
+                continue;
+            }
             add(first, last, "heading", cmark_node_get_heading_level(node));
         }
         else if (type == CMARK_NODE_PARAGRAPH) {
@@ -352,7 +400,9 @@ State MarkdownCodec::parse(std::string source) const
         }
     }
     if (!metadata) {
-        State plain{source, {}, {}, "markdown", nullptr, splitBlocks(root.get(), lines, {}, nullptr), 1};
+        State plain{source,     {},      {},
+                    "markdown", nullptr, splitBlocks(root.get(), lines, {}, nullptr, registry_.sectionBlocks()),
+                    1};
         plain.nextBlockId = plain.blocks.size() + 1;
         return plain;
     }
@@ -399,7 +449,13 @@ State MarkdownCodec::parse(std::string source) const
     const auto plugin = registry_.find(type);
     if (!plugin) {
         // A newer Foluma or another program owns this block: show it as text and keep it.
-        State plain{input.source, {}, {}, type, nullptr, splitBlocks(root.get(), owned, {}, nullptr), 1};
+        State plain{input.source,
+                    {},
+                    {},
+                    type,
+                    nullptr,
+                    splitBlocks(root.get(), owned, {}, nullptr, registry_.sectionBlocks()),
+                    1};
         plain.nextBlockId = plain.blocks.size() + 1;
         return plain;
     }
@@ -455,7 +511,8 @@ State MarkdownCodec::parse(std::string source) const
             {id, headingText, input.source.substr(begin, end - begin), begin, end, owned.offset(line), position});
     }
     auto state = plugin->decode(input);
-    state.blocks = splitBlocks(root.get(), owned, input.sections, metadata, plugin.get(), &state);
+    state.blocks =
+        splitBlocks(root.get(), owned, input.sections, metadata, registry_.sectionBlocks(), plugin.get(), &state);
     state.nextBlockId = state.blocks.size() + 1;
     return state;
 }

@@ -374,6 +374,7 @@ SK.ApplicationWindow {
                         onReloadRequested: window.requestAction("reload", "")
                         conversationOpen: window.showConversation
                         onToggleConversation: window.showConversation = !window.showConversation
+                        onNotice: message => toasts.say(message)
                         onNoteQueued: {
                             window.showConversation = true;
                             conversation.showLatest();
@@ -412,6 +413,7 @@ SK.ApplicationWindow {
         }
     }
     DesktopToasts {
+        id: toasts
         parent: document
         controller: window.controller
         theme: window.theme

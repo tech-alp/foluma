@@ -1617,6 +1617,66 @@ private slots:
         QCOMPARE(model->source().toUtf8(), source);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void questionsAreAnsweredTogether()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/questions.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        const auto source = sample.readAll();
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1440, 1000}));
+        auto *model = ui.host.model();
+        QTRY_VERIFY(ui.shown("questionOption_look_2"));
+        QVERIFY(!ui.shown("answersBar"));
+        // Pictures stand side by side; a question without them is a list.
+        const auto top = [&](const QString &name) { return ui.item(name)->mapToScene(QPointF()).y(); };
+        QCOMPARE(top("questionOption_look_0"), top("questionOption_look_2"));
+        QVERIFY(top("questionOption_send_0") < top("questionOption_send_1"));
+
+        QVERIFY(ui.click("questionOption_look_1"));
+        QVERIFY(model->source().contains("- [x] **In rows**"));
+        QTest::keyClick(ui.window, Qt::Key_Right);
+        QVERIFY(model->source().contains("- [ ] **In rows**"));
+        QVERIFY(model->source().contains("- [x] **One by one**"));
+        QTest::keyClick(ui.window, Qt::Key_1);
+        QVERIFY(model->source().contains("- [x] **Side by side**"));
+        QTRY_COMPARE(ui.item("answersCount")->property("text").toString(), "1 of 2 answered");
+
+        // A note is an answer too, and one that is still being typed goes with the others.
+        QVERIFY(ui.click("questionNote_send"));
+        ui.typeText("Ask me first");
+        QVERIFY(ui.click("answersSend"));
+        const QString report =
+            "How should the cards stand?\nSide by side\n\nWhen does the answer go?\nNote: Ask me first";
+        QCOMPARE(QGuiApplication::clipboard()->text(), report);
+        QVERIFY(model->source().contains("foluma-question:look suggest=1 answered -->"));
+        QVERIFY(model->source().contains("- [ ] Each on its own\n\n> Ask me first\n\nThe end."));
+        QTRY_VERIFY(!ui.shown("answersBar"));
+        QTRY_VERIFY(!ui.shown("questionOption_look_0"));
+        QVERIFY(ui.click("questionChange"));
+        QTRY_VERIFY(ui.shown("questionOption_look_0"));
+        QTRY_VERIFY(ui.shown("answersBar"));
+
+        // With an agent the same button sends the text, and the message box stays as it was.
+        auto *review = ui.host.review();
+        QVERIFY(review->startAgentBridge());
+        review->setConversationDraft("My draft");
+        QProcess poll;
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", review->agentEndpoint()});
+        QTRY_VERIFY(review->agentReady());
+        QVERIFY(ui.click("answersSend"));
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        const auto request = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+        QCOMPARE(request.value("comment").toString(), "How should the cards stand?\nSide by side");
+        QCOMPARE(review->conversationDraft(), "My draft");
+        // The edit that marks the answers must not cancel the request that carries them.
+        QCOMPARE(review->messages().last().toMap().value("status").toString(), "waiting");
+        QCOMPARE(ui.warnings, QStringList{});
+
+        while (model->canUndo()) {
+            model->undo();
+        }
+        QCOMPARE(model->source().toUtf8(), source);
+    }
     void flowStepsMoveAndTidyUp()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));

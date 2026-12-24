@@ -436,6 +436,30 @@
         <source>Task</source>
         <translation>Görev</translation>
     </message>
+    <message>
+        <source>Note: %1</source>
+        <translation>Not: %1</translation>
+    </message>
+    <message>
+        <source>Answers copied</source>
+        <translation>Cevaplar kopyalandı</translation>
+    </message>
+    <message>
+        <source>Answers sent</source>
+        <translation>Cevaplar ajana gitti</translation>
+    </message>
+    <message>
+        <source>%1 of %2 answered</source>
+        <translation>%1 / %2 cevaplandı</translation>
+    </message>
+    <message>
+        <source>Send to agent</source>
+        <translation>Ajana gönder</translation>
+    </message>
+    <message>
+        <source>Copy answers</source>
+        <translation>Cevapları kopyala</translation>
+    </message>
 </context>
 <context>
     <name>DesktopHeader</name>
@@ -828,7 +852,7 @@
     </message>
     <message>
         <source>Suggested</source>
-        <translation>Öneri var</translation>
+        <translation>Öneri</translation>
     </message>
     <message>
         <source>%1, gives %2</source>
@@ -1697,6 +1721,31 @@
     <message>
         <source>A note draft is not applied yet. Save applies all drafts in one step.</source>
         <translation>Uygulanmamış not taslağı var. Kaydet, taslakları tek işlemde uygular.</translation>
+    </message>
+</context>
+<context>
+    <name>QuestionBlock</name>
+    <message>
+        <source>Question</source>
+        <translation>Soru</translation>
+    </message>
+</context>
+<context>
+    <name>QuestionOption</name>
+    <message>
+        <source>Suggested</source>
+        <translation>Öneri</translation>
+    </message>
+</context>
+<context>
+    <name>QuestionView</name>
+    <message>
+        <source>Change</source>
+        <translation>Değiştir</translation>
+    </message>
+    <message>
+        <source>Add a note, or suggest something else</source>
+        <translation>Not ekle ya da başka bir şey öner</translation>
     </message>
 </context>
 <context>

@@ -233,6 +233,8 @@ Eklenti ne istediğini söyler, nasıl çizileceğine host karar verir. Görün�
 
 Haritada renk durumu söyler: şimdi başlayabilen ya da sırada olan öğe `currentContainer`, kullanıcının seçtiği öğe `selectionContainer` alır. Seçim yapılınca onun yolunda olmayan öğeler solar. Harita sayfaya sığar; kendi kaydırması ve yakınlaştırması yoktur. Akış haritasında kutu sürüklenir: eski yeri kesik çizgiyle kalır, başka kutuyla hizalanınca `actionPrimary` kılavuz çizgisi görünür ve kutu oraya oturur. Ok, kutunun üstünden geçmez. Harita zemini `surfaceContainer`, üstündeki kart `surfaceCanvas` rengindedir. Ajanın değiştirmek istediği adım `actionPrimary` etiket taşır.
 
+Soru kartında kutu `surfaceContainer`, seçenek `surfaceCanvas` ve `radiusSmall` alır. Seçilen kart `currentContainer` zemin ve 2 px `actionPrimary` çerçeveyle ayrılır; `Öneri` etiketi seçim değildir. Seçmek göndermez: cevaplar sayfanın altındaki tek çubukta birikir ve birlikte gider. Gönderilen soru tek satıra iner. Görselli seçenekler 560 px'ten geniş yerde yan yana, ötekiler alt alta durur.
+
 Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler.
 
 ## Do's and Don'ts

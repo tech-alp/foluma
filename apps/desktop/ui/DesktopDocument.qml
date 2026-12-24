@@ -8,6 +8,7 @@ import Foluma.Editor as Editor
 import Foluma.Flow as Flow
 import Foluma.Kanban as Kanban
 import Foluma.Plan as Plan
+import Foluma.Question as Question
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 
@@ -79,6 +80,7 @@ Item {
     signal reloadRequested
     signal noteRequested(var anchor)
     signal noteQueued
+    signal notice(string message)
 
     function navigate(taskId: string): void {
         page.clearSelection();
@@ -720,7 +722,7 @@ Item {
             // Not "square" yet: the add button of the board keeps the look it had.
             buttonQuiet: ["buttonSmall", "ghost"]
         }
-        bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
+        bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 + (answers.visible ? answers.height + 12 : 0) : 0
         onEditingEnded: doc.editing = false
         bodyFont: doc.theme.face(doc.bodySize, 450, doc.textFamily || doc.theme.fontFamily)
         // Each level is smaller than the one above and larger than the text, at every text size.
@@ -750,6 +752,11 @@ Item {
                             })).filter(suggestion => suggestion.changes.some(change => change.step));
                 }
                 onSuggestionDecided: (id, accepted) => accepted ? doc.controller.review.accept(id, "") : doc.controller.review.reject(id)
+                onLinkRequested: target => doc.controller.requestLink(target)
+            },
+            Question.QuestionBlock {
+                id: questionBlock
+                host: page
                 onLinkRequested: target => doc.controller.requestLink(target)
             }
         ]
@@ -1296,6 +1303,64 @@ Item {
         }
         onMenuAboutToOpen: doc.insertTarget = page.activeBlockId
         onInsertRequested: entry => doc.addBlock(entry)
+    }
+    // Answers to the questions of the document wait here, so they go to the agent together.
+    RaisedCard {
+        id: answers
+        objectName: "answersBar"
+        readonly property Question.QuestionModel questions: questionBlock.questions
+        // An agent that still works on a request takes no new one, and an edit would cancel that request.
+        readonly property bool busy: doc.controller.review.agentBusy
+        readonly property bool connected: busy || doc.controller.review.agentReady
+        function report(): string {
+            return questions.ready.map(item => [item.title, item.answer, item.note ? qsTr("Note: %1").arg(item.note) : ""].filter(line => line).join("\n")).join("\n\n");
+        }
+        function send(): void {
+            if (!page.commitActiveEdit())
+                return;
+            const text = report();
+            // The mark is an edit, and an edit ends open requests: it goes first.
+            if (!text || !questions.markSent())
+                return;
+            if (!connected) {
+                page.copyText(text);
+                doc.notice(qsTr("Answers copied"));
+            } else if (doc.controller.review.sendText(text)) {
+                doc.notice(qsTr("Answers sent"));
+            } else {
+                doc.controller.model.undo();
+                doc.notice(doc.controller.review.conversationError);
+            }
+        }
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: toolbar.top
+        anchors.bottomMargin: 12
+        theme: doc.theme
+        visible: toolbar.visible && questions.ready.length > 0
+        width: answersRow.implicitWidth + 24
+        height: 48
+        MouseArea {
+            anchors.fill: parent
+        }
+        RowLayout {
+            id: answersRow
+            x: 16
+            height: parent.height
+            spacing: 16
+            Text {
+                objectName: "answersCount"
+                text: qsTr("%1 of %2 answered").arg(answers.questions.ready.length).arg(answers.questions.open)
+                font: doc.theme.uiFont
+                color: doc.theme.surfaceForeground
+            }
+            DesktopButton {
+                objectName: "answersSend"
+                key: true
+                enabled: !answers.busy
+                text: answers.connected ? qsTr("Send to agent") : qsTr("Copy answers")
+                onClicked: answers.send()
+            }
+        }
     }
     // This menu has no focus, so it cannot see Escape itself.
     Shortcut {
