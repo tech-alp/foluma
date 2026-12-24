@@ -143,6 +143,12 @@ Column {
         trail: root.trail
         choosing: root.choosing
         suggested: root.suggestions.reduce((found, suggestion) => found.concat(suggestion.changes.map(change => change.step)), [])
+        movable: root.session.editable
+        reducedMotion: root.reducedMotion
+        onMoved: (index, x, y) => {
+            if (!model.place(root.steps[index].id, x, y))
+                settle();
+        }
         onPicked: index => root.pick(index)
         onWayPicked: way => root.take(way)
     }
@@ -193,7 +199,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: controls.right
             anchors.leftMargin: 12
-            width: Math.min(implicitWidth, Math.max(0, ask.x - x - count.implicitWidth - 16))
+            width: Math.min(implicitWidth, Math.max(0, actions.x - x - count.implicitWidth - 16))
             text: root.step?.title ?? ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -208,21 +214,33 @@ Column {
             anchors.left: title.right
             anchors.leftMargin: 8
             anchors.verticalCenter: parent.verticalCenter
+            visible: x + implicitWidth <= actions.x
             text: qsTr("Step %1 of %2").arg(root.current + 1).arg(root.steps.length)
             font.family: root.theme.fontFamily
             font.pixelSize: 13
             color: root.theme.contentSecondary
         }
-        ViewButton {
-            id: ask
-            objectName: "flowAsk"
+        Row {
+            id: actions
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            theme: root.theme
-            role: ViewButton.Quiet
-            text: root.width >= 640 ? qsTr("Ask the agent about this step") : qsTr("Ask the agent")
-            Accessible.name: qsTr("Ask the agent about this step")
-            onClicked: root.askRequested(root.step.id, mapToItem(null, 0, height))
+            ViewButton {
+                objectName: "flowTidy"
+                visible: model.placed && root.session.editable
+                theme: root.theme
+                role: ViewButton.Quiet
+                text: qsTr("Tidy up")
+                Accessible.description: qsTr("Lets Foluma lay out the map again")
+                onClicked: model.tidy()
+            }
+            ViewButton {
+                objectName: "flowAsk"
+                theme: root.theme
+                role: ViewButton.Quiet
+                text: root.width >= (model.placed ? 760 : 640) ? qsTr("Ask the agent about this step") : qsTr("Ask the agent")
+                Accessible.name: qsTr("Ask the agent about this step")
+                onClicked: root.askRequested(root.step.id, mapToItem(null, 0, height))
+            }
         }
     }
     Rectangle {

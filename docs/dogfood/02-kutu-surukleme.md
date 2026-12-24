@@ -1,6 +1,6 @@
 # Bir kutuyu taşımak
 
-Yeni özelliği yazmadan önce burada oynatıyoruz. Oynat düğmesine bas; bıraktığın anda harita sana hangi yolu istediğini sorar.
+Bu akış özellik yazılmadan önce çizildi. Şimdi oynatabilir ya da doğrudan bir kutuyu tutup sürükleyebilirsin.
 
 ```foluma
 {
@@ -24,7 +24,7 @@ Yeni özelliği yazmadan önce burada oynatıyoruz. Oynat düğmesine bas; bıra
 {{flow source="main"}}
 {{/flow}}
 
-Bu haritadaki kutuların yeri de elle verildi. Bugün bunun için dosyaya sayı yazmak gerekiyor, sürükleme tam bunu kaldıracak.
+Klavyeyle taşımak için bir kutuya gel, `Alt` ve ok tuşuna bas. `Tidy up` haritayı yeniden Foluma'ya dizdirir, ⌘Z senin dizilimini geri getirir.
 
 ## Kutuyu tut
 <!-- foluma-step:hold x=0 y=90 -->

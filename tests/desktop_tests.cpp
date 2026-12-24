@@ -1617,6 +1617,84 @@ private slots:
         QCOMPARE(model->source().toUtf8(), source);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void flowStepsMoveAndTidyUp()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        const auto source = sample.readAll();
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1440, 1000}));
+        QTRY_VERIFY(ui.shown("flowStep_save"));
+        auto *model = ui.host.model();
+        auto *map = ui.item("flowMap");
+        const auto held = [&] { return map->property("held").toInt(); };
+        const auto marker = [&](const QString &id) {
+            const auto text = model->source();
+            const auto begin = text.indexOf("<!-- foluma-step:" + id);
+            return text.mid(begin, text.indexOf("-->", begin) - begin);
+        };
+        QVERIFY(!ui.shown("flowTidy"));
+        const auto release = [&](QPoint at) { QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, at); };
+        const auto drag = [&](const QString &name, QPoint by) {
+            auto *card = ui.item(name);
+            const auto finish = card->mapToScene(card->boundingRect().center()).toPoint() + by;
+            ui.drag(card, finish);
+            return finish;
+        };
+
+        // Escape puts the box back and the document stays as it is.
+        const auto start = ui.item("flowStep_show")->position();
+        auto finish = drag("flowStep_show", {-40, 150});
+        QCOMPARE(held(), 3);
+        QVERIFY(ui.shown("flowHome"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QCOMPARE(held(), -1);
+        release(finish);
+        QTRY_COMPARE(ui.item("flowStep_show")->position(), start);
+        QCOMPARE(model->source().toUtf8(), source);
+
+        // A drop near the column of another box lines up with it and writes one line.
+        finish = drag("flowStep_show", {5, 150});
+        QVERIFY(ui.shown("flowGuideX"));
+        release(finish);
+        QVERIFY(marker("show").startsWith("<!-- foluma-step:show x=528 y="));
+        QVERIFY(!ui.shown("flowGuideX"));
+        QCOMPARE(model->source().count(" x="), 1);
+        QCOMPARE(ui.item("flowTitle")->property("text").toString(), "Notu yaz");
+
+        // Alt and an arrow key move the box; letting go is one step to undo.
+        auto *card = ui.item("flowStep_send");
+        card->forceActiveFocus();
+        QTest::keyPress(ui.window, Qt::Key_Down, Qt::AltModifier);
+        QTest::keyPress(ui.window, Qt::Key_Down, Qt::AltModifier);
+        QVERIFY(!marker("send").contains("x="));
+        QTest::keyRelease(ui.window, Qt::Key_Down, Qt::AltModifier);
+        QCOMPARE(marker("send"), "<!-- foluma-step:send x=276 y=60 ");
+        QVERIFY(card->hasActiveFocus());
+        QVERIFY(model->undo());
+        QVERIFY(!marker("send").contains("x="));
+
+        QVERIFY(ui.click("flowTidy"));
+        QCOMPARE(model->source().toUtf8(), source);
+        QTRY_COMPARE(ui.item("flowStep_show")->position(), start);
+        QVERIFY(!ui.shown("flowTidy"));
+        QVERIFY(model->undo());
+        QVERIFY(marker("show").contains("x=528"));
+        QVERIFY(model->undo());
+
+        // A narrow map keeps its shape: every step gets the place it has on the screen.
+        ui.window->resize(1080, 1000);
+        const QPointF draft(276, 188);
+        QTRY_COMPARE(ui.item("flowStep_draft")->position(), draft);
+        ui.item("flowStep_send")->forceActiveFocus();
+        QTest::keyClick(ui.window, Qt::Key_Down, Qt::AltModifier);
+        QCOMPARE(model->source().count(" x="), 6);
+        QTest::qWait(400);
+        QCOMPARE(ui.item("flowStep_draft")->position(), draft);
+        QVERIFY(model->undo());
+        QCOMPARE(model->source().toUtf8(), source);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void flowTakesQuestionsAndShowsSuggestedSteps()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));

@@ -19,15 +19,15 @@ Bu yaprak projenin gerçek geçmişi. Her damar bir commit, uzunluğu değişen 
     { "id": "upstream", "title": "4. Rengi kaynağa ver" }
   ],
   "tasks": [
-    { "id": "drag", "status": "todo", "note": "", "reviewed": false, "stage": "touch", "dependsOn": [],
+    { "id": "drag", "status": "done", "note": "", "reviewed": false, "stage": "touch", "dependsOn": [],
       "subtasks": [
-        { "id": "command", "title": "Konumu dosyaya yazan komut", "done": false },
-        { "id": "pointer", "title": "Fareyle sürükleme ve hizalama", "done": false },
-        { "id": "keys", "title": "Ok tuşlarıyla taşıma", "done": false },
-        { "id": "undo", "title": "Tek adımda geri alma", "done": false }
+        { "id": "command", "title": "Konumu dosyaya yazan komut", "done": true },
+        { "id": "pointer", "title": "Fareyle sürükleme ve hizalama", "done": true },
+        { "id": "keys", "title": "Ok tuşlarıyla taşıma", "done": true },
+        { "id": "undo", "title": "Tek adımda geri alma", "done": true }
       ] },
-    { "id": "tidy", "status": "todo", "note": "", "reviewed": false, "stage": "touch", "dependsOn": ["drag"] },
-    { "id": "links", "status": "todo", "note": "", "reviewed": false, "stage": "touch", "dependsOn": [] },
+    { "id": "tidy", "status": "done", "note": "", "reviewed": false, "stage": "touch", "dependsOn": ["drag"] },
+    { "id": "links", "status": "done", "note": "", "reviewed": false, "stage": "touch", "dependsOn": [] },
     { "id": "wide", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "board", "status": "done", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
     { "id": "corner", "status": "todo", "note": "", "reviewed": false, "stage": "polish", "dependsOn": [] },
@@ -47,12 +47,12 @@ Bu yaprak projenin gerçek geçmişi. Her damar bir commit, uzunluğu değişen 
 ## Kutuyu sürükle
 <!-- foluma-task:drag -->
 
-Harita bir resim gibi durmasın, elinle dizebilesin. Aşağıdaki üç an hedeflenen davranışın çizimi.
+Harita artık resim gibi durmuyor, elinle diziyorsun. Aşağıdaki üç an önce çizildi, sonra aynen yapıldı.
 
 ![Üç an: kutuyu tut, sürükle, bırak](surukleme.svg)
 <!-- foluma-image: width=1040 -->
 
-Aynı davranışı adım adım oynatmak için `02-kutu-surukleme.md` dosyasını aç.
+Denemek için `02-kutu-surukleme.md` dosyasını aç ve bir kutuyu tut.
 
 ## Tidy up
 <!-- foluma-task:tidy -->
@@ -62,9 +62,12 @@ Elle verilen bütün konumları tek adımda siler, haritayı yeniden Foluma dize
 ## Okları kutudan ayır
 <!-- foluma-task:links -->
 
-Elle dizilen haritada geri dönen ok kutunun arkasında kalıyor, `Escape` yazısı da onunla kayboluyor. Sürükleme gelince herkes bunu görecek.
+Elle dizilen haritada geri dönen ok kutunun arkasında kalıyordu, `Escape` yazısı da onunla kayboluyordu. Ok artık kutunun çevresinden geçiyor. Önce ve sonra:
 
-![Foluma'dan alınan gerçek görüntü: ok ikinci kutunun arkasından geçiyor](ok-kanit.png)
+![Önce: ok ikinci kutunun arkasından geçiyor](ok-kanit.png)
+<!-- foluma-image: width=1040 -->
+
+![Sonra: ok kutunun altından geçiyor ve yazısı okunuyor](ok-sonra.png)
 <!-- foluma-image: width=1040 -->
 
 ## Geniş görsel

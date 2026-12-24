@@ -12,6 +12,7 @@ Item {
     // Where the label goes.
     required property point middle
     property string label
+    readonly property real labelWidth: caption.width
     // The label stays right of this.
     property real leftEdge: 0
     // The label can be clicked to take this arrow.

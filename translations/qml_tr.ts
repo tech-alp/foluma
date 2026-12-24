@@ -843,6 +843,13 @@
     </message>
 </context>
 <context>
+    <name>FlowMap</name>
+    <message>
+        <source>Drag to move, or press Alt and an arrow key</source>
+        <translation>Taşımak için sürükle ya da Alt ve ok tuşuna bas</translation>
+    </message>
+</context>
+<context>
     <name>FlowSample</name>
     <message>
         <source>No sample data</source>
@@ -878,6 +885,14 @@
     <message>
         <source>Step %1 of %2</source>
         <translation>Adım %1 / %2</translation>
+    </message>
+    <message>
+        <source>Tidy up</source>
+        <translation>Topla</translation>
+    </message>
+    <message>
+        <source>Lets Foluma lay out the map again</source>
+        <translation>Haritayı yeniden Foluma dizer</translation>
     </message>
     <message>
         <source>Ask the agent about this step</source>

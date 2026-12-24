@@ -44,9 +44,39 @@ void FlowMapModel::setColumns(int columns)
     emit columnsChanged();
     update();
 }
+bool FlowMapModel::place(const QString &id, int x, int y)
+{
+    if (!session_) {
+        return false;
+    }
+    const auto revision = session_->revision();
+    const auto &state = session_->session()->state();
+    const auto edit = [&](const QString &step, int left, int top) {
+        const auto text =
+            QStringLiteral("%1 %2").arg(std::clamp(left, -99999, 99999)).arg(std::clamp(top, -99999, 99999));
+        return Edit{state.documentId, step.toStdString(), "placeStep", text.toStdString()};
+    };
+    std::vector<Edit> edits;
+    // A placed step gives the map rows of three. A narrower map keeps the shape on the screen
+    // only when every step gets its position.
+    if (!placed_ && columns_ < 3) {
+        for (const auto &item : std::as_const(steps_)) {
+            const auto step = item.toMap();
+            edits.push_back(edit(step["id"].toString(), step["x"].toInt(), step["y"].toInt()));
+        }
+    }
+    edits.push_back(edit(id, x, y));
+    return session_->submit(edits, revision);
+}
+bool FlowMapModel::tidy()
+{
+    return session_ && session_->submit({{session_->session()->state().documentId, "", "tidySteps", std::string()}},
+                                        session_->revision());
+}
 void FlowMapModel::update()
 {
     QVariantList next;
+    bool placed = false;
     if (session_ && session_->editable() && session_->session()->state().type == "foluma.flow") {
         const auto &model = flow(session_->session()->state());
         const auto places = layoutFlow(model, columns_);
@@ -55,6 +85,7 @@ void FlowMapModel::update()
         };
         for (std::size_t i = 0; i < model.steps.size(); ++i) {
             const auto &step = model.steps[i];
+            placed = placed || step.position;
             QVariantList links, inputs;
             for (const auto &link : step.next) {
                 links.push_back(QVariantMap{{"to", indexOf(link.to)}, {"label", QString::fromStdString(link.label)}});
@@ -84,7 +115,8 @@ void FlowMapModel::update()
         }
     }
     // Most edits leave the flow as it is; the view then keeps its items and its playback.
-    if (next != steps_) {
+    if (next != steps_ || placed != placed_) {
+        placed_ = placed;
         steps_ = std::move(next);
         emit stepsChanged();
     }

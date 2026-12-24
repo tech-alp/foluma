@@ -140,3 +140,48 @@ TEST_CASE("steps without a position fill free places on the map")
     model.steps[4].position = SectionPosition{24, 400};
     CHECK(layoutFlow(model, 1)[1].x == layoutFlow(model)[1].x);
 }
+TEST_CASE("placing a step changes one line and tidying removes every position")
+{
+    for (const std::string eol : {"\n", "\r\n"}) {
+        auto source = replaced(noteFlow(), " x=276 y=36", "");
+        if (eol != "\n") {
+            for (std::size_t at = 0; (at = source.find('\n', at)) != std::string::npos; at += 2) {
+                source.replace(at, 1, eol);
+            }
+        }
+        Session session(flowCodec(), source);
+        const auto place = [](const std::string &id, const std::string &at) {
+            return Edit{"note-flow", id, "placeStep", at};
+        };
+        REQUIRE(session.execute({place("send", "300 -40")}, 0));
+        CHECK(session.state().source == replaced(source, "foluma-step:send", "foluma-step:send x=300 y=-40"));
+        REQUIRE(session.execute({place("send", "1 2"), place("save", "3 4")}, 1));
+        CHECK(flow(session.state()).steps[1].position->x == 1);
+        CHECK(flow(session.state()).steps[5].position->y == 4);
+        REQUIRE(session.execute({{"note-flow", "", "tidySteps", std::string()}}, 2));
+        CHECK(session.state().source == source);
+        REQUIRE(session.undo(3));
+        CHECK(flow(session.state()).steps[5].position);
+        for (const auto &bad : {place("send", "1"), place("send", "1.5 2"), place("send", "123456 2"),
+                                place("missing", "1 2"), Edit{"note-flow", "send", "status", std::string("done")}}) {
+            CHECK_FALSE(session.execute({bad}, 4));
+        }
+    }
+}
+TEST_CASE("moving one step leaves the others in place")
+{
+    FlowModel model;
+    model.steps.resize(6);
+    const auto before = layoutFlow(model);
+    const auto same = [](const SectionPosition &a, const SectionPosition &b) { return a.x == b.x && a.y == b.y; };
+    model.steps[1].position = SectionPosition{276, 500};
+    auto after = layoutFlow(model);
+    for (const std::size_t i : {0, 2, 3, 4, 5}) {
+        CHECK(same(after[i], before[i]));
+    }
+    // Dropped on another step, the two change places.
+    model.steps[1].position = before[3];
+    after = layoutFlow(model);
+    CHECK(same(after[3], before[1]));
+    CHECK(same(after[4], before[4]));
+}

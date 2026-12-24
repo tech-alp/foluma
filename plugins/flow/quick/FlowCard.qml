@@ -10,6 +10,8 @@ Controls.AbstractButton {
     required property int number
     property bool current: false
     property bool passed: false
+    // The user is moving this step.
+    property bool lifted: false
     // The agent wants to change this step.
     property bool suggested: false
     readonly property color ink: current ? theme.currentContent : theme.contentPrimary
@@ -70,8 +72,8 @@ Controls.AbstractButton {
     background: Rectangle {
         radius: root.theme.radius
         color: root.current ? root.theme.currentContainer : root.theme.surfaceCanvas
-        border.width: root.current ? 2 : root.hovered ? 1.5 : 0
-        border.color: root.current ? root.theme.actionPrimary : root.theme.connector
+        border.width: root.current || root.lifted ? 2 : root.hovered ? 1.5 : 0
+        border.color: root.current || root.lifted ? root.theme.actionPrimary : root.theme.connector
         Rectangle {
             objectName: "flowSuggested_" + root.step.id
             visible: root.suggested

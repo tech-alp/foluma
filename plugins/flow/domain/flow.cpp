@@ -5,6 +5,7 @@
 #include <map>
 #include <nlohmann/json-schema.hpp>
 #include <nlohmann/json.hpp>
+#include <regex>
 #include <set>
 
 namespace foluma
@@ -79,6 +80,7 @@ State FlowPlugin::decode(const Input &input) const
         steps.erase(it);
         step.title = section.title;
         step.position = section.position;
+        step.markerBegin = input.source.find('\n', section.headingBegin) + 1;
         readSection(step, section.description);
         model->steps.push_back(std::move(step));
     }
@@ -90,37 +92,86 @@ State FlowPlugin::decode(const Input &input) const
 std::vector<SectionPosition> layoutFlow(const FlowModel &model, int columns)
 {
     constexpr int stepX = flowStepWidth + 56, stepY = flowStepHeight + 96;
-    std::vector<SectionPosition> result(model.steps.size()), taken;
-    for (std::size_t i = 0; i < model.steps.size(); ++i) {
+    const auto count = model.steps.size();
+    std::vector<SectionPosition> result(count), taken;
+    for (std::size_t i = 0; i < count; ++i) {
         if (model.steps[i].position) {
             taken.push_back(result[i] = *model.steps[i].position);
         }
     }
     columns = taken.empty() ? std::max(1, columns) : 3;
-    int slot = 0;
-    for (std::size_t i = 0; i < model.steps.size(); ++i) {
+    const auto place = [&](std::size_t slot) {
+        const int row = static_cast<int>(slot) / columns, column = static_cast<int>(slot) % columns;
+        return SectionPosition{24 + (row % 2 ? columns - 1 - column : column) * stepX, 36 + row * stepY};
+    };
+    const auto clear = [&](std::size_t slot) {
+        return std::ranges::none_of(taken, [at = place(slot)](const SectionPosition &other) {
+            return std::abs(other.x - at.x) < flowStepWidth + 24 && std::abs(other.y - at.y) < flowStepHeight + 24;
+        });
+    };
+    std::set<std::size_t> used;
+    std::vector<std::size_t> covered;
+    for (std::size_t i = 0; i < count; ++i) {
         if (model.steps[i].position) {
             continue;
         }
-        const auto free = [&] {
-            const int row = slot / columns, column = slot % columns;
-            result[i] = {24 + (row % 2 ? columns - 1 - column : column) * stepX, 36 + row * stepY};
-            return std::ranges::none_of(taken, [&](const SectionPosition &other) {
-                return std::abs(other.x - result[i].x) < flowStepWidth + 24 &&
-                       std::abs(other.y - result[i].y) < flowStepHeight + 24;
-            });
-        };
-        while (!free()) {
+        if (clear(i)) {
+            result[i] = place(i);
+            used.insert(i);
+        }
+        else {
+            covered.push_back(i);
+        }
+    }
+    std::size_t slot = 0;
+    for (const auto i : covered) {
+        while (used.contains(slot) || !clear(slot)) {
             ++slot;
         }
-        ++slot;
+        result[i] = place(slot++);
     }
     return result;
 }
-Rewrite FlowPlugin::rewrite(const State &, const std::vector<Edit> &) const
+Rewrite FlowPlugin::rewrite(const State &state, const std::vector<Edit> &edits) const
 {
-    // shortcut: a flow has block edits only, add step commands with the flow map.
-    throw std::runtime_error("Flow steps can only be edited as text");
+    const auto &steps = flow(state).steps;
+    std::map<std::string, std::optional<SectionPosition>> wanted;
+    for (const auto &edit : edits) {
+        const auto *value = std::get_if<std::string>(&edit.value);
+        static const std::regex numbers("(-?[0-9]{1,5}) (-?[0-9]{1,5})");
+        std::smatch place;
+        if (edit.documentId != state.documentId || !value) {
+            throw std::runtime_error("Invalid step command");
+        }
+        if (edit.operation == "tidySteps") {
+            for (const auto &step : steps) {
+                wanted[step.id] = std::nullopt;
+            }
+        }
+        else if (edit.operation == "placeStep" && std::ranges::contains(steps, edit.targetId, &FlowStep::id) &&
+                 std::regex_match(*value, place, numbers)) {
+            wanted[edit.targetId] = SectionPosition{std::stoi(place[1]), std::stoi(place[2])};
+        }
+        else {
+            throw std::runtime_error("Invalid step command");
+        }
+    }
+    auto source = state.source;
+    // From the last section to the first, so the earlier offsets stay valid.
+    for (auto step = steps.rbegin(); step != steps.rend(); ++step) {
+        const auto change = wanted.find(step->id);
+        if (change == wanted.end()) {
+            continue;
+        }
+        const auto begin = source.find("<!--", step->markerBegin);
+        const auto end = source.find("-->", begin) + 3;
+        auto marker = "<!-- foluma-step:" + step->id;
+        if (const auto &at = change->second) {
+            marker += " x=" + std::to_string(at->x) + " y=" + std::to_string(at->y);
+        }
+        source.replace(begin, end - begin, marker + " -->");
+    }
+    return {std::move(source)};
 }
 std::vector<ViewBlockSpec> FlowPlugin::viewBlocks() const
 {
