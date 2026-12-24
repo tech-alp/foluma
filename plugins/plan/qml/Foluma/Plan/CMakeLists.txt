@@ -42,7 +42,14 @@ qt_add_qml_module(
     PlanMapViewport.qml
     PlanMapDetails.qml
     PlanMapView.qml
-    TaskButton.qml)
+    PlanNextCard.qml
+    PlanNextMap.qml
+    PlanNextView.qml
+    TaskButton.qml
+    RESOURCES
+    icons/check-circle-fill.svg
+    icons/circle-half-fill.svg
+    icons/circle.svg)
 target_include_directories(foluma_plan_quick PUBLIC ../../../quick)
 target_link_libraries(
     foluma_plan_quick

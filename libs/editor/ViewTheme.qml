@@ -30,6 +30,9 @@ QtObject {
     // The one step or item a view is at.
     property color currentContainer: "#d6e3ff"
     property color currentContent: "#001b3e"
+    // The item the user picked on a map, beside items in currentContainer.
+    property color selectionContainer: "#adc8ff"
+    property color selectionContent: "#001b3e"
     property color statusSuccess: "#218b59"
     property color statusSuccessContainer: "#e2f3ea"
     property color statusSuccessContent: "#176b43"

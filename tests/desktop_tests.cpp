@@ -313,6 +313,85 @@ private slots:
         QVERIFY(ui.item("documentKanban")->mapToScene(QPointF{}).y() <
                 ui.item("documentPlanMap")->mapToScene(QPointF{}).y());
     }
+    void planMapSaysWhatCanStartNow()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/plan-next.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY2(ui.open(sample.readAll(), {1586, 1000}), qPrintable(ui.warnings.join("\n")));
+        QTRY_VERIFY(ui.shown("planNextMap"));
+        const auto text = [&](const QString &name) { return ui.item(name)->property("text").toString(); };
+        const auto note = [&](const QString &id) { return ui.item("planNext_" + id)->property("note").toString(); };
+        const auto status = [&](const QString &id) { return ui.host.model()->task(id)["status"].toString(); };
+        const auto capture = [&](const QString &name) {
+            const auto folder = qEnvironmentVariable("FOLUMA_MAP_CAPTURE");
+            QTest::qWait(folder.isEmpty() ? 0 : 300);
+            return folder.isEmpty() || ui.window->grabWindow().save(folder + "/" + name + ".png");
+        };
+        QCOMPARE(text("planNextHeadline"), "3 tasks can start now");
+        QCOMPARE(text("planNextProgress"), "1 of 10 done");
+        QCOMPARE(note("align"), "Ready, unlocks 4");
+        QCOMPARE(note("keys"), "Waits for 2 tasks");
+        QCOMPARE(note("move"), "Waits for 1 task");
+        // The task that opens the most is offered first.
+        QCOMPARE(text("planNextStart_0"), "Sütun hizası");
+        // Cards stay inside the map, apart from each other and below what they wait for.
+        const auto cardsFit = [&] {
+            auto *map = ui.item("planNextMap");
+            QList<QRectF> places;
+            for (const auto &node : ui.host.model()->graph()["nodes"].toList()) {
+                auto *card = ui.item("planNext_" + node.toMap()["id"].toString());
+                const QRectF place(card->position(), card->size());
+                if (!map->boundingRect().contains(place) ||
+                    std::ranges::any_of(places, [&](const QRectF &other) { return other.intersects(place); })) {
+                    return false;
+                }
+                places << place;
+            }
+            return std::ranges::all_of(ui.host.model()->graph()["edges"].toList(), [&](const QVariant &edge) {
+                return ui.item("planNext_" + edge.toMap()["from"].toString())->y() <
+                       ui.item("planNext_" + edge.toMap()["to"].toString())->y();
+            });
+        };
+        QVERIFY(cardsFit());
+        QVERIFY(capture("plan-1"));
+
+        QVERIFY(ui.click("planNext_align"));
+        QTRY_VERIFY(ui.shown("planNextDetails"));
+        QVERIFY(!ui.shown("planNextStart_0"));
+        QVERIFY(!ui.item("planNext_release")->property("dimmed").toBool());
+        QVERIFY(!ui.item("planNext_table")->property("dimmed").toBool());
+        QVERIFY(ui.item("planNext_write")->property("dimmed").toBool());
+        QVERIFY(ui.shown("planNextLink_export"));
+        QVERIFY(capture("plan-2"));
+        QCOMPARE(text("planNextAction"), "Start");
+        QVERIFY(ui.click("planNextAction"));
+        QTRY_COMPARE(status("align"), "doing");
+        QCOMPARE(text("planNextAction"), "Mark done");
+        QVERIFY(ui.click("planNextAction"));
+        QTRY_COMPARE(status("align"), "done");
+        // Done frees the next tasks, and the focus is back on the card.
+        QTRY_COMPARE(note("export"), "Ready");
+        QCOMPARE(text("planNextProgress"), "2 of 10 done");
+        QVERIFY(!ui.shown("planNextDetails"));
+        QTRY_VERIFY(ui.item("planNext_align")->hasActiveFocus());
+
+        QTest::keyClick(ui.window, Qt::Key_Down);
+        QTRY_VERIFY(!ui.item("planNext_align")->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.shown("planNextDetails"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("planNextDetails"));
+
+        ui.window->setProperty("darkTheme", !ui.window->property("darkTheme").toBool());
+        QVERIFY(ui.click("planNext_audit"));
+        QVERIFY(capture("plan-3"));
+        ui.window->resize(1080, 1000);
+        QTRY_VERIFY(ui.item("planNextMap")->width() < 600);
+        QVERIFY(capture("plan-4"));
+        QTRY_VERIFY(cardsFit());
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
     void heldCardKeepsItsColourInBothThemes()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../examples/editor-gallery/05-kanban-daino.md"));

@@ -3,20 +3,24 @@ import QtQuick
 
 PlanViewBlock {
     id: block
+    property string selectedId
     type: "plan-map"
     title: qsTr("Plan Map")
     view: Component {
         Item {
-            readonly property real firstLineCenter: 12
+            readonly property real firstLineCenter: 20
             readonly property Item editor: null
-            height: 560
-            PlanMapView {
+            height: map.height
+            PlanNextView {
+                id: map
                 objectName: "documentPlanMap"
-                anchors.fill: parent
+                width: parent.width
                 sourceModel: block.host.sourceModel
                 mapTheme: block.host.viewTheme
                 onSelectTask: taskId => block.host.selectTask(taskId)
                 onLinkRequested: target => block.host.linkRequested(target)
+                Component.onCompleted: selectedId = block.selectedId
+                onSelectedIdChanged: block.selectedId = selectedId
             }
         }
     }

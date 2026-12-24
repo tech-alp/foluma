@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="tr" sourcelanguage="en">
 <context>
     <name>AnnotationPopup</name>
@@ -13,7 +12,7 @@
     </message>
     <message>
         <source>Waits in Conversation until you send it</source>
-        <translation>Sen gönderene kadar Konuşma&apos;da bekler</translation>
+        <translation>Sen gönderene kadar Konuşma'da bekler</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -548,7 +547,7 @@
     </message>
     <message>
         <source>%1 of %2 done</source>
-        <translation>%2 görevden %1 tanesi bitti</translation>
+        <translation>%1 / %2 bitti</translation>
     </message>
     <message>
         <source>%1 waiting for you</source>
@@ -1024,7 +1023,7 @@
     </message>
     <message>
         <source>Moving %1. Drop it on a column, or press Esc to cancel.</source>
-        <translation>%1 taşınıyor. Bir sütuna bırak ya da iptal için Esc&apos;e bas.</translation>
+        <translation>%1 taşınıyor. Bir sütuna bırak ya da iptal için Esc'e bas.</translation>
     </message>
     <message>
         <source>Move cancelled.</source>
@@ -1130,7 +1129,7 @@
     </message>
     <message>
         <source>Drop on a column, or press Esc to cancel</source>
-        <translation>Bir sütuna bırak ya da iptal için Esc&apos;e bas</translation>
+        <translation>Bir sütuna bırak ya da iptal için Esc'e bas</translation>
     </message>
 </context>
 <context>
@@ -1485,6 +1484,94 @@
     <message>
         <source>This document has no tasks to show.</source>
         <translation>Bu belgede gösterilecek görev yok.</translation>
+    </message>
+</context>
+<context>
+    <name>PlanNextCard</name>
+    <message>
+        <source>Done</source>
+        <translation>Bitti</translation>
+    </message>
+    <message>
+        <source>In progress</source>
+        <translation>Yapılıyor</translation>
+    </message>
+    <message numerus="yes">
+        <source>Waits for %n task(s)</source>
+        <translation>
+            <numerusform>%n görevi bekliyor</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Ready, unlocks %1</source>
+        <translation>Hazır, %1 görev açar</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Hazır</translation>
+    </message>
+</context>
+<context>
+    <name>PlanNextView</name>
+    <message>
+        <source>This document has no tasks to show.</source>
+        <translation>Bu belgede gösterilecek görev yok.</translation>
+    </message>
+    <message>
+        <source>All tasks are done</source>
+        <translation>Bütün görevler bitti</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n task(s) can start now</source>
+        <translation>
+            <numerusform>Şimdi %n görev başlayabilir</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Finish what is in progress to open the next task</source>
+        <translation>Sıradaki görevi açmak için yapılanı bitir</translation>
+    </message>
+    <message>
+        <source>%1 of %2 done</source>
+        <translation>%1 / %2 bitti</translation>
+    </message>
+    <message>
+        <source>Start with</source>
+        <translation>Şununla başla</translation>
+    </message>
+    <message numerus="yes">
+        <source>Unlocks %n task(s)</source>
+        <translation>
+            <numerusform>%n görev açar</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Nothing waits for it</source>
+        <translation>Bunu bekleyen görev yok</translation>
+    </message>
+    <message>
+        <source>Go to text</source>
+        <translation>Metne git</translation>
+    </message>
+    <message>
+        <source>Reopen</source>
+        <translation>Yeniden aç</translation>
+    </message>
+    <message>
+        <source>Mark done</source>
+        <translation>Bitti olarak işaretle</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <translation>Başlat</translation>
+    </message>
+    <message>
+        <source>Waits for</source>
+        <translation>Beklediği</translation>
+    </message>
+    <message>
+        <source>Then</source>
+        <translation>Sonrası</translation>
     </message>
 </context>
 <context>

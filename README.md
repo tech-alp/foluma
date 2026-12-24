@@ -124,7 +124,7 @@ Geçersiz, desteklenmeyen veya Foluma bloğu içermeyen Markdown kaynak görün�
 
 ## QuickQanava Plan Haritası
 
-Mevcut Plan Haritası, isteğe bağlı `FOLUMA_BUILD_QANAVA=ON` QuickQanava sunumu kullanabilir. Varsayılan OFF'tur. Mevcut kart/tema/DAG düzeni korunur; hafif aşama çerçeveleri, yerel kart sürükleme, bağlantı portları ve detayda ilişki silme eklenir. Çizim seçicisinden Shapes'e dönülebilir. Bağlantılar Session undo/redo ve Markdown kaydından geçer; konumlar yalnız görünüm örneğinde tutulur.
+Bu bölüm yalnız `Foluma.PlanTabs` içindeki sekmeli harita içindir; belgedeki harita `PlanNextView` ile çizilir. Sekmeli harita, isteğe bağlı `FOLUMA_BUILD_QANAVA=ON` QuickQanava sunumu kullanabilir. Varsayılan OFF'tur. Mevcut kart/tema/DAG düzeni korunur; hafif aşama çerçeveleri, yerel kart sürükleme, bağlantı portları ve detayda ilişki silme eklenir. Çizim seçicisinden Shapes'e dönülebilir. Bağlantılar Session undo/redo ve Markdown kaydından geçer; konumlar yalnız görünüm örneğinde tutulur.
 
 ### Connect an existing agent session
 

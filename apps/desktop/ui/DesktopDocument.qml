@@ -699,6 +699,8 @@ Item {
             actionContent: doc.theme.secondaryContainerForeground
             currentContainer: doc.theme.accentTint
             currentContent: doc.theme.accentTintForeground
+            selectionContainer: doc.theme.primaryContainer
+            selectionContent: doc.theme.primaryContainerForeground
             statusSuccess: doc.theme.primary
             statusSuccessContainer: doc.theme.accentTint
             statusSuccessContent: doc.theme.accentTintForeground
