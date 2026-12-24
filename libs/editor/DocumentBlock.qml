@@ -739,7 +739,8 @@ BlockSweep {
                 }
                 return true;
             }
-            // The next line of a list or quote gets its own marker; Enter on an empty item ends the list.
+            // The next line of a list or quote gets its own marker. Enter on an empty item ends the list; with
+            // more lines below, a nested item goes one level up and another one becomes an empty line there.
             function continueList(): bool {
                 const start = lineStart(edit.cursorPosition);
                 const rest = edit.text.indexOf("\n", start);
@@ -751,9 +752,18 @@ BlockSweep {
                 if (!line.substring(marker[0].length).trim()) {
                     if (start === 0)
                         return true;
-                    edit.remove(start - 1, end);
-                    if (rest < 0 && edit.commit())
-                        view.draftAfterId = block.blockId;
+                    if (rest < 0) {
+                        edit.remove(start - 1, end);
+                        if (edit.commit())
+                            view.draftAfterId = block.blockId;
+                    } else if (!indentItem(false)) {
+                        const row = block.index;
+                        // The extra blank lines are the empty line; without them the two lists are one.
+                        if (view.blocks.setContent(block.blockId, edit.text.substring(0, start - 1) + "\n\n\n\n" + edit.text.substring(end + 1), view.session.revision)) {
+                            edit.loadModelText();
+                            view.focusTextAt(view.blocks.idAt(row + 1), 0);
+                        }
+                    }
                     return true;
                 }
                 const at = Math.max(edit.cursorPosition, start + marker[0].length);
@@ -1103,6 +1113,8 @@ BlockSweep {
                         cursorPosition = start;
                 }
                 onCursorPositionChanged: leaveMarker()
+                // An edit can put a marker around a caret that does not move, and undo places its caret last.
+                onTextChanged: Qt.callLater(leaveMarker)
                 onCursorRectangleChanged: {
                     if (activeFocus && !press.active)
                         view.showCaret(edit);

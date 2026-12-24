@@ -2120,6 +2120,48 @@ private slots:
         QCOMPARE(ui.item("emptyHint_" + id)->property("text").toString(), QString("Bulleted list"));
     }
 
+    void enterOnAnEmptyItemInsideAListOpensALineThere()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# T\n\n- one\n- \n- \n- two\n\nEnd.\n", {960, 640}));
+        auto *model = ui.host.model();
+        auto *list = ui.editor("- one");
+        QVERIFY(list);
+        list->forceActiveFocus();
+        list->setProperty("cursorPosition", 8);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QCOMPARE(model->source(), QString("# T\n\n- one\n\n\n\n- \n- two\n\nEnd.\n"));
+        ui.typeText("between");
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QCOMPARE(model->source(), QString("# T\n\n- one\n\nbetween\n\n- \n- two\n\nEnd.\n"));
+    }
+    void enterOnAnEmptyNestedItemTakesItOneLevelUp()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("- one\n  - \n  - two\n", {960, 640}));
+        auto *list = ui.editor("- one");
+        QVERIFY(list);
+        list->forceActiveFocus();
+        list->setProperty("cursorPosition", 10);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QCOMPARE(list->property("text").toString(), QString("- one\n- \n  - two"));
+        QCOMPARE(list->property("cursorPosition").toInt(), 8);
+    }
+    // The caret inside the hidden "- " showed the raw marker below the hint and took the bullet away.
+    void deletingNeverLeavesTheCaretInsideAMarker()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# T\n\n- one\n- \n- \n- two\n\nEnd.\n", {960, 640}));
+        auto *list = ui.editor("- one");
+        QVERIFY(list);
+        list->forceActiveFocus();
+        list->setProperty("cursorPosition", 8);
+        for (const auto key : {Qt::Key_Delete, Qt::Key_Backspace, Qt::Key_Delete}) {
+            QTest::keyClick(ui.window, key);
+        }
+        QCOMPARE(list->property("text").toString(), QString("- one\n- \n- two"));
+        QTRY_COMPARE(list->property("cursorPosition").toInt(), 8);
+    }
     void aSecondListBelowAnEmptyLineStaysItsOwnBlock()
     {
         DesktopUi ui;
