@@ -1623,6 +1623,11 @@ private slots:
         QVERIFY(sample.open(QIODevice::ReadOnly));
         const auto source = sample.readAll();
         DesktopUi ui;
+        for (const char *name : {"look-cards.svg", "look-rows.svg", "look-steps.svg"}) {
+            QFile picture(ui.dir.filePath(name));
+            QVERIFY(picture.open(QIODevice::WriteOnly));
+            picture.write("<svg xmlns='http://www.w3.org/2000/svg' width='180' height='100'><circle r='40'/></svg>");
+        }
         QVERIFY(ui.open(source, {1440, 1000}));
         auto *model = ui.host.model();
         QTRY_VERIFY(ui.shown("questionOption_look_2"));
@@ -1632,7 +1637,10 @@ private slots:
         QCOMPARE(top("questionOption_look_0"), top("questionOption_look_2"));
         QVERIFY(top("questionOption_send_0") < top("questionOption_send_1"));
 
-        QVERIFY(ui.click("questionOption_look_1"));
+        // Below the picture, which has a press of its own.
+        const auto *rows = ui.item("questionOption_look_1");
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier,
+                          rows->mapToScene(QPointF(rows->width() / 2, rows->height() - 10)).toPoint());
         QVERIFY(model->source().contains("- [x] **In rows**"));
         QTest::keyClick(ui.window, Qt::Key_Right);
         QVERIFY(model->source().contains("- [ ] **In rows**"));
@@ -1640,6 +1648,39 @@ private slots:
         QTest::keyClick(ui.window, Qt::Key_1);
         QVERIFY(model->source().contains("- [x] **Side by side**"));
         QTRY_COMPARE(ui.item("answersCount")->property("text").toString(), "1 of 2 answered");
+
+        // The pen shares the row with the answers.
+        const auto box = [&](const QString &name) {
+            auto *item = ui.item(name);
+            return item->mapRectToScene(item->boundingRect());
+        };
+        QVERIFY(box("answersBar").contains(box("toolbarEdit")));
+
+        // The picture opens large; the arrows change it in place and only the button picks.
+        QVERIFY(ui.click("questionOption_look_1_enlarge"));
+        QTRY_VERIFY(ui.shown("questionStagePick"));
+        QTRY_COMPARE(ui.item("questionStageName")->property("text").toString(), "In rows");
+        QTRY_VERIFY(ui.item("questionStagePick")->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Right);
+        QCOMPARE(ui.item("questionStageName")->property("text").toString(), "One by one");
+        QVERIFY(model->source().contains("- [x] **Side by side**"));
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!ui.shown("questionStagePick"));
+        QVERIFY(model->source().contains("- [x] **One by one**"));
+        // An answer given while writing brings the row of answers back.
+        QVERIFY(ui.click("toolbarEdit"));
+        QTRY_VERIFY(!ui.shown("answersBar"));
+        QTest::keyClick(ui.window, Qt::Key_2);
+        QTRY_VERIFY(ui.shown("answersBar"));
+        QTest::keyClick(ui.window, Qt::Key_3);
+        QVERIFY(ui.click("questionOption_look_0_enlarge"));
+        QTRY_VERIFY(ui.shown("questionStagePick"));
+        QTRY_VERIFY(ui.item("questionStagePick")->hasActiveFocus());
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("questionStagePick"));
+        QVERIFY(model->source().contains("- [x] **One by one**"));
+        QTest::keyClick(ui.window, Qt::Key_1);
+        QVERIFY(model->source().contains("- [x] **Side by side**"));
 
         // A note is an answer too, and one that is still being typed goes with the others.
         QVERIFY(ui.click("questionNote_send"));

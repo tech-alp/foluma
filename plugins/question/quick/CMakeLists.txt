@@ -14,8 +14,10 @@ qt_add_qml_module(
     question_model.hpp
     question_model.cpp
     QML_FILES
+    PathButton.qml
     QuestionBlock.qml
     QuestionOption.qml
+    QuestionStage.qml
     QuestionView.qml)
 target_include_directories(foluma_question_quick PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # A view plugin on the editor; it never links the plan.

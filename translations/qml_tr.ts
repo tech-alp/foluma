@@ -852,7 +852,7 @@
     </message>
     <message>
         <source>Suggested</source>
-        <translation>Öneri</translation>
+        <translation>Öneri var</translation>
     </message>
     <message>
         <source>%1, gives %2</source>
@@ -1735,6 +1735,33 @@
     <message>
         <source>Suggested</source>
         <translation>Öneri</translation>
+    </message>
+    <message>
+        <source>Enlarge the picture of %1</source>
+        <translation>%1: resmi büyüt</translation>
+    </message>
+</context>
+<context>
+    <name>QuestionStage</name>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Previous option</source>
+        <translation>Önceki seçenek</translation>
+    </message>
+    <message>
+        <source>Next option</source>
+        <translation>Sonraki seçenek</translation>
+    </message>
+    <message>
+        <source>Keep this one</source>
+        <translation>Bu kalsın</translation>
+    </message>
+    <message>
+        <source>Pick this one</source>
+        <translation>Bunu seç</translation>
     </message>
 </context>
 <context>

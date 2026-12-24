@@ -342,7 +342,8 @@ Item {
     // The toolbar opens with the first caret in the page. It stays open until Done or Escape,
     // so a click in another panel does not move it.
     property bool editing: false
-    readonly property bool typing: page.activeFocus && Window.activeFocusItem?.cursorPosition !== undefined
+    // The note of a question is an answer, not text of the page.
+    readonly property bool typing: page.activeFocus && Window.activeFocusItem?.cursorPosition !== undefined && !Window.activeFocusItem.isAnswer
     onTypingChanged: if (typing)
         editing = true
 
@@ -722,7 +723,7 @@ Item {
             // Not "square" yet: the add button of the board keeps the look it had.
             buttonQuiet: ["buttonSmall", "ghost"]
         }
-        bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 + (answers.visible ? answers.height + 12 : 0) : 0
+        bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
         onEditingEnded: doc.editing = false
         bodyFont: doc.theme.face(doc.bodySize, 450, doc.textFamily || doc.theme.fontFamily)
         // Each level is smaller than the one above and larger than the text, at every text size.
@@ -1268,10 +1269,79 @@ Item {
             }
         }
     }
+    // Answers to the questions of the document wait here, so they go to the agent together. The pen of the
+    // toolbar stands at the left end; while writing the toolbar needs the row.
+    RaisedCard {
+        id: answers
+        objectName: "answersBar"
+        readonly property Question.QuestionModel questions: questionBlock.questions
+        // An agent that still works on a request takes no new one, and an edit would cancel that request.
+        readonly property bool busy: doc.controller.review.agentBusy
+        // An answer ends the writing, so its row is in view.
+        Connections {
+            target: answers.questions
+            function onQuestionsChanged(): void {
+                if (answers.questions.ready.length && !doc.typing)
+                    doc.editing = false;
+            }
+        }
+        readonly property bool connected: busy || doc.controller.review.agentReady
+        function report(): string {
+            return questions.ready.map(item => [item.title, item.answer, item.note ? qsTr("Note: %1").arg(item.note) : ""].filter(line => line).join("\n")).join("\n\n");
+        }
+        function send(): void {
+            if (!page.commitActiveEdit())
+                return;
+            const text = report();
+            // The mark is an edit, and an edit ends open requests: it goes first.
+            if (!text || !questions.markSent())
+                return;
+            if (!connected) {
+                page.copyText(text);
+                doc.notice(qsTr("Answers copied"));
+            } else if (doc.controller.review.sendText(text)) {
+                doc.notice(qsTr("Answers sent"));
+            } else {
+                doc.controller.model.undo();
+                doc.notice(doc.controller.review.conversationError);
+            }
+        }
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 12
+        theme: doc.theme
+        visible: toolbar.visible && !doc.editing && questions.ready.length > 0
+        width: answersRow.x + answersRow.implicitWidth + 8
+        height: 48
+        MouseArea {
+            anchors.fill: parent
+        }
+        RowLayout {
+            id: answersRow
+            x: 56
+            height: parent.height
+            spacing: 16
+            Text {
+                objectName: "answersCount"
+                text: qsTr("%1 of %2 answered").arg(answers.questions.ready.length).arg(answers.questions.open)
+                font: doc.theme.uiFont
+                color: doc.theme.surfaceForeground
+            }
+            DesktopButton {
+                objectName: "answersSend"
+                key: true
+                enabled: !answers.busy
+                text: answers.connected ? qsTr("Send to agent") : qsTr("Copy answers")
+                onClicked: answers.send()
+            }
+        }
+    }
     EditorToolbar {
         id: toolbar
         objectName: "editorToolbar"
         anchors.horizontalCenter: parent.horizontalCenter
+        // Puts the pen, which is in the middle of the toolbar, 4 px inside the bar of answers.
+        anchors.horizontalCenterOffset: answers.visible ? 24 - answers.width / 2 : 0
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
         visible: doc.blocks.editable
@@ -1303,64 +1373,6 @@ Item {
         }
         onMenuAboutToOpen: doc.insertTarget = page.activeBlockId
         onInsertRequested: entry => doc.addBlock(entry)
-    }
-    // Answers to the questions of the document wait here, so they go to the agent together.
-    RaisedCard {
-        id: answers
-        objectName: "answersBar"
-        readonly property Question.QuestionModel questions: questionBlock.questions
-        // An agent that still works on a request takes no new one, and an edit would cancel that request.
-        readonly property bool busy: doc.controller.review.agentBusy
-        readonly property bool connected: busy || doc.controller.review.agentReady
-        function report(): string {
-            return questions.ready.map(item => [item.title, item.answer, item.note ? qsTr("Note: %1").arg(item.note) : ""].filter(line => line).join("\n")).join("\n\n");
-        }
-        function send(): void {
-            if (!page.commitActiveEdit())
-                return;
-            const text = report();
-            // The mark is an edit, and an edit ends open requests: it goes first.
-            if (!text || !questions.markSent())
-                return;
-            if (!connected) {
-                page.copyText(text);
-                doc.notice(qsTr("Answers copied"));
-            } else if (doc.controller.review.sendText(text)) {
-                doc.notice(qsTr("Answers sent"));
-            } else {
-                doc.controller.model.undo();
-                doc.notice(doc.controller.review.conversationError);
-            }
-        }
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: toolbar.top
-        anchors.bottomMargin: 12
-        theme: doc.theme
-        visible: toolbar.visible && questions.ready.length > 0
-        width: answersRow.implicitWidth + 24
-        height: 48
-        MouseArea {
-            anchors.fill: parent
-        }
-        RowLayout {
-            id: answersRow
-            x: 16
-            height: parent.height
-            spacing: 16
-            Text {
-                objectName: "answersCount"
-                text: qsTr("%1 of %2 answered").arg(answers.questions.ready.length).arg(answers.questions.open)
-                font: doc.theme.uiFont
-                color: doc.theme.surfaceForeground
-            }
-            DesktopButton {
-                objectName: "answersSend"
-                key: true
-                enabled: !answers.busy
-                text: answers.connected ? qsTr("Send to agent") : qsTr("Copy answers")
-                onClicked: answers.send()
-            }
-        }
     }
     // This menu has no focus, so it cannot see Escape itself.
     Shortcut {

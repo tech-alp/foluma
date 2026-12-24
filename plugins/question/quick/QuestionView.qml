@@ -29,6 +29,29 @@ Item {
         if (editable && index >= 0 && index < options.length)
             questions.answer(block.blockId, index, note.text, false);
     }
+    function enlarge(index: int): void {
+        const shown = [];
+        options.forEach((option, at) => {
+            const picture = option.image ? host.resolveImage(option.image) : "";
+            if (!String(picture))
+                return;
+            shown.push({
+                index: at,
+                name: option.name,
+                text: option.text,
+                picture: picture,
+                size: host.imageSize(picture)
+            });
+        });
+        stage.setSource("QuestionStage.qml", {
+            theme: theme,
+            title: question.title,
+            options: shown,
+            current: Math.max(0, shown.findIndex(option => option.index === index)),
+            choice: choice,
+            editable: editable
+        });
+    }
     function focusOption(index: int): void {
         const count = options.length;
         const next = (index + count) % count;
@@ -167,6 +190,7 @@ Item {
                     // One Tab stop, as in any group of radio buttons.
                     focusPolicy: index === Math.max(0, root.choice) ? Qt.StrongFocus : Qt.ClickFocus
                     onClicked: root.pick(index)
+                    onEnlargeRequested: root.enlarge(index)
                     Keys.onPressed: event => {
                         const digit = event.key - Qt.Key_1;
                         if (event.modifiers & ~Qt.KeypadModifier)
@@ -200,6 +224,8 @@ Item {
                 objectName: "questionNote_" + (root.question.id ?? "")
                 // Typing is unsaved while the text differs from this.
                 property string base
+                // Tells the host that this is no text of the page.
+                readonly property bool isAnswer: true
                 function commit(): bool {
                     if (text.trim() === base.trim())
                         return true;
@@ -257,6 +283,21 @@ Item {
                     color: root.theme.contentSecondary
                     Accessible.ignored: true
                 }
+            }
+        }
+    }
+    Loader {
+        id: stage
+        onLoaded: item.open()
+        Connections {
+            target: stage.item
+            function onPicked(index: int): void {
+                root.pick(index);
+            }
+            function onClosed(): void {
+                const option = cardsOf.itemAt(stage.item.option.index);
+                stage.source = "";
+                option?.forceActiveFocus(Qt.PopupFocusReason);
             }
         }
     }

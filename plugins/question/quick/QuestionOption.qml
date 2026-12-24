@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Shapes
 import Foluma.Editor
 import Foluma.Text as Rich
 
@@ -16,6 +17,9 @@ Controls.AbstractButton {
     property bool suggested: false
     readonly property bool hasPicture: picture.toString().length > 0
     readonly property real textWidth: width - leftPadding - rightPadding - (row && hasPicture ? 132 + 16 : 0)
+
+    // The picture was pressed, to see it large.
+    signal enlargeRequested
 
     leftPadding: 14
     rightPadding: 14
@@ -74,6 +78,49 @@ Controls.AbstractButton {
                 sourceSize: Qt.size(Math.ceil(width), Math.ceil(height))
                 asynchronous: true
                 Accessible.ignored: true
+            }
+            Controls.AbstractButton {
+                id: enlarge
+                objectName: root.objectName + "_enlarge"
+                anchors.fill: parent
+                // Also for an option that cannot be picked any more.
+                enabled: true
+                focusPolicy: Qt.TabFocus
+                Accessible.name: qsTr("Enlarge the picture of %1").arg(root.name)
+                onClicked: root.enlargeRequested()
+                Keys.onReturnPressed: click()
+                Keys.onEnterPressed: click()
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                }
+                background: Item {
+                    Rectangle {
+                        anchors.right: parent.right
+                        width: 28
+                        height: 28
+                        radius: root.theme.radiusSmall
+                        color: enlarge.hovered || enlarge.down ? root.theme.actionPrimary : root.theme.surfaceContainer
+                        border.width: enlarge.visualFocus ? 2 : 1
+                        border.color: enlarge.visualFocus ? root.theme.actionPrimary : root.theme.outlineSubtle
+                        Shape {
+                            anchors.centerIn: parent
+                            width: 24
+                            height: 24
+                            scale: 0.7
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                strokeWidth: 2.4
+                                strokeColor: enlarge.hovered || enlarge.down ? root.theme.actionForeground : root.theme.contentPrimary
+                                fillColor: "transparent"
+                                capStyle: ShapePath.RoundCap
+                                joinStyle: ShapePath.RoundJoin
+                                PathSvg {
+                                    path: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         Column {
