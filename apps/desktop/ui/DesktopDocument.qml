@@ -934,6 +934,7 @@ Item {
                 id: gutterRow
                 property Editor.DocumentBlock block
                 readonly property string blockId: block ? block.blockId : ""
+                readonly property bool onDraft: !!block && block.onDraft
                 x: 4
                 spacing: 2
                 DesktopTool {
@@ -943,20 +944,25 @@ Item {
                     size: 24
                     symbol: "plus"
                     ink: doc.theme.surfaceVariantForeground
-                    hint: qsTr("Add block below")
+                    hint: gutterRow.onDraft ? qsTr("Choose a block type") : qsTr("Add block below")
+                    // The unsaved line closes when it loses the focus.
+                    focusPolicy: gutterRow.onDraft ? Qt.NoFocus : Qt.StrongFocus
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.NoButton
                         cursorShape: Qt.PointingHandCursor
                     }
                     onClicked: {
-                        page.activeBlockId = gutterRow.blockId;
-                        doc.openInsertMenu(gutterRow.blockId, addButton, false);
+                        if (!gutterRow.onDraft)
+                            page.activeBlockId = gutterRow.blockId;
+                        doc.openInsertMenu(gutterRow.blockId, addButton, gutterRow.onDraft);
                     }
                 }
                 Item {
                     id: handle
                     objectName: "blockGrip_" + gutterRow.blockId
+                    // An unsaved line is no block yet, so there is nothing to move.
+                    visible: !gutterRow.onDraft
                     width: 24
                     height: 24
                     Accessible.name: qsTr("Drag to move block")

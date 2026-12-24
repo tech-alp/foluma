@@ -25,6 +25,8 @@ BlockSweep {
     readonly property Item shownItem: body
     readonly property bool editing: !!body.item && !!body.item.editor && body.item.editor.activeFocus
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
+    // The pointer is on the unsaved line below this block, so the gutter belongs to that line.
+    readonly property bool onDraft: !!draft.item && pointer.point.position.y >= rowHeight
     readonly property bool showGutter: view.blocks.editable && ((hovered && !view.keyboardUsed) || gutterFocused || view.dragBlockId === blockId)
     readonly property real firstLineCenter: body.y + (body.item ? body.item.firstLineCenter : 12)
     // Set in below the heading of its section.
@@ -219,6 +221,7 @@ BlockSweep {
         width: body.width
         sourceComponent: FocusScope {
             readonly property alias editor: draftEditor
+            readonly property real firstLineCenter: (draftEditor.contentHeight, draftEditor.positionToRectangle(0).height / 2)
             height: Math.max(draftEditor.implicitHeight, 28) + 8
             Rich.MarkdownRenderer {
                 id: lines
@@ -258,7 +261,8 @@ BlockSweep {
                 Keys.onPressed: event => {
                     if (inputMethodComposing)
                         return;
-                    if (event.key === Qt.Key_Slash && !text && event.modifiers === Qt.NoModifier) {
+                    // By its text: on some keyboards the slash is Shift+7.
+                    if (event.text === "/" && !text) {
                         view.blockCommandsRequested(block.blockId, draftEditor);
                         event.accepted = true;
                     } else if (event.matches(StandardKey.Paste) && view.hasImageToPaste() && !text && view.pasteImage(block.blockId)) {
@@ -304,7 +308,7 @@ BlockSweep {
         x: block.inset
         active: !!view.gutter
         sourceComponent: view.gutter
-        y: Math.max(0, block.firstLineCenter - height / 2)
+        y: Math.max(0, (block.onDraft ? draft.y + draft.item.firstLineCenter : block.firstLineCenter) - height / 2)
         opacity: block.showGutter ? 1 : 0
         visible: opacity > 0
         onLoaded: item.block = block
@@ -1215,7 +1219,7 @@ BlockSweep {
                         event.accepted = true;
                         return;
                     }
-                    if (event.key === Qt.Key_Slash && event.modifiers === Qt.NoModifier && length === 0 && block.blockType === "paragraph" && !inputMethodComposing) {
+                    if (event.text === "/" && length === 0 && block.blockType === "paragraph" && !inputMethodComposing) {
                         view.blockCommandsRequested(block.blockId, edit);
                         event.accepted = true;
                         return;

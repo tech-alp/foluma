@@ -2707,6 +2707,49 @@ private slots:
         QTRY_VERIFY(gutter());
     }
 
+    void gutterStandsBesideTheUnsavedLine()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nLast.\n", {960, 640}));
+        auto *first = ui.editor("First.");
+        first->forceActiveFocus();
+        first->setProperty("cursorPosition", 6);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.item("paragraphDraftEditor"));
+        auto *draft = ui.item("paragraphDraftEditor");
+        (void) ui.window->grabWindow();
+        const auto id = ui.host.model()->blocks()->idAt(0);
+        const auto middle = [](QQuickItem *item, const QRectF &line) { return item->mapToScene(line.center()).y(); };
+        auto *add = ui.item("addBlock_" + id);
+        QVERIFY(add);
+        const auto beside = [&](QQuickItem *editor) {
+            return std::abs(middle(add, add->boundingRect()) -
+                            middle(editor, editor->property("cursorRectangle").toRectF())) < 1.5;
+        };
+        QTest::mouseMove(ui.window, ui.at(draft, 0) + QPoint(30, 0));
+        QTest::mouseMove(ui.window, ui.at(draft, 0) + QPoint(32, 0));
+        QTRY_VERIFY(ui.shown("addBlock_" + id) && beside(draft));
+        QVERIFY(!ui.shown("blockGrip_" + id));
+        // The button opens the types for this line and leaves the line open.
+        QVERIFY(ui.click("addBlock_" + id));
+        QTRY_VERIFY(ui.shown("blockCommandSearch"));
+        QVERIFY(ui.item("paragraphDraftEditor"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(ui.item("paragraphDraftEditor") && ui.item("paragraphDraftEditor")->hasActiveFocus());
+        // A Turkish keyboard writes the slash with Shift+7.
+        QTRY_VERIFY(!ui.shown("blockCommandSearch"));
+        QKeyEvent slash(QEvent::KeyPress, Qt::Key_Slash, Qt::ShiftModifier, "/");
+        QCoreApplication::sendEvent(ui.window, &slash);
+        QTRY_VERIFY(ui.shown("blockCommandSearch"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("blockCommandSearch") && ui.item("paragraphDraftEditor")->hasActiveFocus());
+        QTest::mouseMove(ui.window, ui.at(first, 2));
+        QTest::mouseMove(ui.window, ui.at(first, 3));
+        QTRY_VERIFY(beside(first) && ui.shown("blockGrip_" + id));
+        QCOMPARE(ui.host.model()->source(), QString("First.\n\nLast.\n"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
     void formatsApplyToAllSelectedBlocksInOneStep()
     {
         const QString source("# Title\n\nOne **two** three.\n\n```\ncode\n```\n\n- a\n- b\n\nLast words.\n");

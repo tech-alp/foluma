@@ -377,6 +377,10 @@
         <translation>Alta blok ekle</translation>
     </message>
     <message>
+        <source>Choose a block type</source>
+        <translation>Blok türü seç</translation>
+    </message>
+    <message>
         <source>Drag to move block</source>
         <translation>Taşımak için sürükle</translation>
     </message>
