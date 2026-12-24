@@ -51,9 +51,9 @@ Bugün soruyu ajan ya da sen Markdown olarak yazıyorsunuz.
 ## Onay kutusunun köşesi nasıl olsun?
 <!-- foluma-question:corner suggest=2 answered -->
 
-- [ ] **Bugünkü** Dış 2 px, iç keskin.
+- [x] **Bugünkü** Dış 2 px, iç keskin.
   ![](sorular/kose-bugun.svg)
-- [x] **Yumuşak** Dış 4 px, iç 2 px. Etiketlerle aynı köşe.
+- [ ] **Yumuşak** Dış 4 px, iç 2 px. Etiketlerle aynı köşe.
   ![](sorular/kose-yumusak.svg)
 - [ ] **Daha yumuşak** Dış 6 px, iç 4 px. Yuvarlak düğmeye yaklaşır.
   ![](sorular/kose-yuvarlak.svg)
@@ -62,5 +62,5 @@ Bugün soruyu ajan ya da sen Markdown olarak yazıyorsunuz.
 
 Kararın sonucu bu kutularda görünür.
 
-- [x] Köşe yumuşadı
+- [x] Köşe Material 3 ölçüsünde
 - [ ] Boş kutu da aynı köşede

@@ -83,7 +83,7 @@ En alttaki uzun sütun son kartına kadar tam görünüyor. Bu kusur da kapanmı
 ## Onay kutusu köşesi
 <!-- foluma-task:corner -->
 
-Ortadaki seçildi: dış köşe 4 px, iç köşe 2 px. Karar [soru kartlarında](03-soru-kartlari.md) duruyor. Kutular dokuz kat büyütüldü.
+Önce ortadaki seçildi, sonra bundan dönüldü: kutu Material 3 ölçüsünde, köşesi 2 px. Karar [soru kartlarında](03-soru-kartlari.md) duruyor. Kutular dokuz kat büyütüldü.
 
 ![Üç köşe seçeneği: bugün, öneri, daha yumuşak](onay-kutusu.svg)
 <!-- foluma-image: width=1040 -->
