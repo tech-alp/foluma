@@ -54,12 +54,17 @@ Item {
         function test_readingShowsOnlyThePen() {
             const toolbar = create({});
             compare(part(toolbar, "editorToolbarSurface").visible, false);
-            compare(part(toolbar, "toolbarMain").Accessible.name, qsTr("Edit"));
             spy.target = toolbar;
             spy.signalName = "editRequested";
             spy.clear();
-            mouseClick(part(toolbar, "toolbarMain"));
+            const pen = part(toolbar, "toolbarEdit");
+            compare(pen.Accessible.name, qsTr("Edit"));
+            mouseClick(pen);
             tryCompare(spy, "count", 1);
+            // The bar takes the place of the pen.
+            toolbar.editing = true;
+            compare(pen.visible, false);
+            compare(part(toolbar, "editorToolbarSurface").visible, true);
         }
         function test_mainButtonStaysInTheMiddle() {
             const toolbar = create({

@@ -417,7 +417,7 @@ Rectangle {
                         objectName: "sendToAgent"
                         Layout.alignment: Qt.AlignBottom
                         theme: panel.theme
-                        implicitHeight: 28
+                        size: 28
                         symbol: "arrow-up-bold"
                         Accessible.name: qsTr("Send")
                         enabled: !panel.stale && !!composer.text.trim()

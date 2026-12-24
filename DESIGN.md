@@ -12,14 +12,16 @@ colors:
   surfaceForeground: "#ededed"
   bodyForeground: "#c2c2c2"
   surfaceVariantForeground: "#9b9b9b"
+  accentTint: "#2a342f"
+  accentTintForeground: "#a9ffd7"
   secondaryContainer: "#383838"
   secondaryContainerForeground: "{colors.surfaceForeground}"
   outline: "#757575"
   outlineVariant: "#ffffff17"
   primary: "#8dd5b3"
   primaryForeground: "#003826"
-  primaryContainer: "#2a342f"
-  primaryContainerForeground: "#a9ffd7"
+  primaryContainer: "#005138"
+  primaryContainerForeground: "#a8f2ce"
   error: "#ffb4ab"
   errorForeground: "#690005"
   errorContainer: "#463735"
@@ -87,6 +89,16 @@ components:
     typography: "{typography.uiStrong}"
     rounded: "{rounded.small}"
     height: 32px
+  button-key-icon:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primaryForeground}"
+    rounded: "{rounded.small}"
+    size: 32px
+  fab:
+    backgroundColor: "{colors.primaryContainer}"
+    textColor: "{colors.primaryContainerForeground}"
+    rounded: "{rounded.medium}"
+    size: 40px
   tool:
     textColor: "{colors.bodyForeground}"
     typography: "{typography.uiStrong}"
@@ -125,6 +137,7 @@ Bu yüzden vurguyu her zaman rol adıyla iste.
 - Pencere zemini `surfaceDim`, sayfa `surface`, sayfadaki alanlar ve balonlar `surfaceContainerHigh`.
 - Başlık ve denetim yazısı `surfaceForeground`, akan metin `bodyForeground`, ikincil bilgi `surfaceVariantForeground`.
 - Üzerine gelinen öğe `hover`, listede seçili öğe `secondaryContainer`.
+- Yüzen ana eylem `primaryContainer`, ajan simgesi ve eklenen metin gibi sakin vurgu `accentTint` kullanır.
 - İşi silen eylem `error` ailesini kullanır.
 
 Belge ve eklenti görünümleri rengini, yazı tipini ve köşesini yalnız `ViewTheme` üzerinden alır.
@@ -150,8 +163,10 @@ Varsayılan tema koyudur. Açık temada roller aynı kalır, değerler değişir
 | outlineVariant | `#00000017` |
 | primary | `#1f6a4e` |
 | primaryForeground | `#ffffff` |
-| primaryContainer | `#dde9e4` |
-| primaryContainerForeground | `#18523c` |
+| primaryContainer | `#a8f2ce` |
+| primaryContainerForeground | `#005138` |
+| accentTint | `#dde9e4` |
+| accentTintForeground | `#18523c` |
 | error | `#ba1a1a` |
 | errorForeground | `#ffffff` |
 | errorContainer | `#f6e1e1` |
@@ -199,6 +214,8 @@ Kullanıcı azaltılmış hareketi seçtiğinde geçişler ve bildirim animasyon
 Bir denetimin rengini, köşesini ve durumlarını Qavsi Material3 tarifi verir; Foluma tarifi seçer ve gerekirse ölçüyü ayarlar.
 
 - **Karar düğmesi** (`DesktopButton`): Yüzeyin ana eylemi `key` alır. Vazgeçme eylemi gri kalır. İşi silen eylem `danger` alır.
+- **Ana simge düğmesi** (`KeyIconButton`): Yüzeyin ana eylemini yalnız simgeyle gösterir. Araç çubuğunda 32, mesaj alanında 28 px.
+- **Yüzen düğme** (`DesktopFab`): Sayfanın tek ana eylemidir. Belgeyi okurken kalemdir; düzenlerken yerini araç çubuğuna bırakır.
 - **Görünüm düğmesi** (`ViewButton`): `Primary`, `Normal` ya da `Quiet` rolünü alır. Tarif vermeyen host'ta `ViewTheme` renkleriyle, 32 px boyunda çizilir.
 - **Araç** (`DesktopTool`): Boyu 28 px; satır içinde 24, yüzen araç çubuğunda 32 px. Sessiz simge düğmesidir; zemini yalnız üzerine gelince ya da etkinken görünür. İpucu aracın adını ve kısayolunu söyler. Menü açan araç bunu okla gösterir.
 - **Menü satırı** (`MenuRow`, yerel menüde `DesktopMenuItem`): İçeriğini `MenuRowContent` çizer. Simge, ad ve kısayol sırasıyla dizilir.

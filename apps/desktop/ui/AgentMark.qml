@@ -6,7 +6,7 @@ Rectangle {
     implicitWidth: 20
     implicitHeight: 20
     radius: width / 2
-    color: theme.primaryContainer
+    color: theme.accentTint
     DesktopGlyph {
         anchors.centerIn: parent
         symbol: "agent"

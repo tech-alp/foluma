@@ -27,7 +27,7 @@ ColumnLayout {
         const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>");
         if (kind === "same")
             return safe;
-        const [ink, fill] = kind === "added" ? [theme.primaryContainerForeground, theme.primaryContainer] : [theme.errorContainerForeground, theme.errorContainer];
+        const [ink, fill] = kind === "added" ? [theme.accentTintForeground, theme.accentTint] : [theme.errorContainerForeground, theme.errorContainer];
         const words = `<span style="background-color:${fill};color:${ink}">${safe}</span>`;
         return kind === "removed" ? `<s>${words}</s>` : words;
     }

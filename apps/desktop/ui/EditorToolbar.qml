@@ -80,12 +80,23 @@ Item {
                 shortcutText: root.headingKeys
                 onClicked: root.headingsRequested(headingTool)
             }
-            // The main button lies over this gap; both sides have the same width.
-            Item {
+            // The tools on both sides have the same width, so it stands in the middle.
+            KeyIconButton {
+                objectName: "toolbarMain"
+                theme: root.theme
+                focusPolicy: Qt.NoFocus
+                symbol: root.menuOpen ? "x" : "plus-bold"
                 Layout.leftMargin: 4
                 Layout.rightMargin: 4
-                implicitWidth: 32
-                implicitHeight: 32
+                Accessible.name: root.menuOpen ? qsTr("Close block menu") : qsTr("Add block")
+                onClicked: {
+                    if (root.menuOpen) {
+                        blockMenu.close();
+                    } else {
+                        root.menuAboutToOpen();
+                        blockMenu.open();
+                    }
+                }
             }
             Tool {
                 objectName: "toolbarChecklist"
@@ -109,25 +120,21 @@ Item {
             }
         }
     }
-    KeyIconButton {
-        id: mainButton
-        objectName: "toolbarMain"
+    DesktopFab {
+        objectName: "toolbarEdit"
         anchors.centerIn: parent
         theme: root.theme
+        opacity: root.editing ? 0 : 1
+        visible: opacity > 0
+        enabled: !root.editing
         focusPolicy: Qt.NoFocus
-        implicitHeight: root.editing ? 32 : 40
-        radius: root.editing ? root.theme.radiusSmall : root.theme.radiusMedium
-        symbol: !root.editing ? "pencil-simple" : root.menuOpen ? "x" : "plus-bold"
-        iconSize: root.editing ? 16 : 18
-        Accessible.name: !root.editing ? qsTr("Edit") : root.menuOpen ? qsTr("Close block menu") : qsTr("Add block")
-        onClicked: {
-            if (!root.editing) {
-                root.editRequested();
-            } else if (root.menuOpen) {
-                blockMenu.close();
-            } else {
-                root.menuAboutToOpen();
-                blockMenu.open();
+        symbol: "pencil-simple"
+        Accessible.name: qsTr("Edit")
+        onClicked: root.editRequested()
+        Behavior on opacity {
+            enabled: !root.reducedMotion
+            NumberAnimation {
+                duration: 150
             }
         }
     }

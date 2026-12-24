@@ -694,11 +694,11 @@ Item {
             actionForeground: doc.theme.primaryForeground
             actionContainer: doc.theme.secondaryContainer
             actionContent: doc.theme.secondaryContainerForeground
-            currentContainer: doc.theme.primaryContainer
-            currentContent: doc.theme.primaryContainerForeground
+            currentContainer: doc.theme.accentTint
+            currentContent: doc.theme.accentTintForeground
             statusSuccess: doc.theme.primary
-            statusSuccessContainer: doc.theme.primaryContainer
-            statusSuccessContent: doc.theme.primaryContainerForeground
+            statusSuccessContainer: doc.theme.accentTint
+            statusSuccessContent: doc.theme.accentTintForeground
             statusWarning: doc.theme.error
             // The error text sits on it, so it stays a surface.
             statusWarningContainer: doc.theme.surfaceContainerHighest

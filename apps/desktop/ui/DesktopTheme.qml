@@ -33,9 +33,9 @@ Material3Theme {
     secondaryContainerForeground: surfaceForeground
     inverseSurface: dark ? "#ededed" : "#1a1a1a"
     inverseSurfaceForeground: dark ? "#181818" : "#ffffff"
-    // Quiet tints of the accent and of the error colour.
-    primaryContainer: Qt.tint(surface, Qt.alpha(primary, 0.15))
-    primaryContainerForeground: dark ? Qt.lighter(primary, 1.2) : Qt.darker(primary, 1.3)
+    // Quiet tints of the accent and of the error colour. primaryContainer stays the strong one of the scheme.
+    readonly property color accentTint: Qt.tint(surface, Qt.alpha(primary, 0.15))
+    readonly property color accentTintForeground: dark ? Qt.lighter(primary, 1.2) : Qt.darker(primary, 1.3)
     errorContainer: Qt.tint(surface, Qt.alpha(error, dark ? 0.2 : 0.13))
     errorContainerForeground: dark ? error : Qt.darker(error, 1.2)
     outline: dark ? "#757575" : "#8a8a8a"

@@ -1865,7 +1865,7 @@ private slots:
         QTRY_VERIFY(model->source().contains("\n1. Item\n"));
         QVERIFY(ui.click("toolbarDone"));
         QTRY_VERIFY(!ui.shown("toolbarUndo"));
-        QVERIFY(ui.shown("toolbarMain"));
+        QVERIFY(ui.shown("toolbarEdit") && !ui.shown("toolbarMain"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
     void headingMenuChangesTheBlockWithTheCaret()
@@ -2782,7 +2782,7 @@ private slots:
         QVERIFY(ui.editor("🧪 edited") == text);
         // Without a caret the heading menu adds a block below the active one.
         QTRY_VERIFY(!ui.shown("toolbarHeading"));
-        QVERIFY(ui.click("toolbarMain"));
+        QVERIFY(ui.click("toolbarEdit"));
         QTRY_VERIFY(ui.shown("toolbarHeading"));
         QVERIFY(ui.click("toolbarHeading"));
         QTRY_VERIFY(ui.shown("textType_3"));

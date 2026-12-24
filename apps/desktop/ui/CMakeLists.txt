@@ -20,6 +20,7 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopTheme.qml
         DesktopTool.qml
         DesktopButton.qml
+        DesktopFab.qml
         KeyIconButton.qml
         DesktopMenuItem.qml
         MenuRow.qml
