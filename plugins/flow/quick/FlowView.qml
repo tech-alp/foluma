@@ -162,7 +162,7 @@ Column {
             ViewIconButton {
                 size: 32
                 objectName: "flowPrevious"
-                text: qsTr("Previous step")
+                hint: qsTr("Previous step")
                 theme: root.theme
                 symbol: "caret-left"
                 ink: root.theme.contentSecondary
@@ -177,7 +177,7 @@ Column {
             ViewIconButton {
                 size: 32
                 objectName: "flowPlay"
-                text: root.playing ? qsTr("Pause") : qsTr("Play")
+                hint: root.playing ? qsTr("Pause") : qsTr("Play")
                 theme: root.theme
                 filled: true
                 symbol: root.playing ? "pause-fill" : "play-fill"
@@ -186,7 +186,7 @@ Column {
             ViewIconButton {
                 size: 32
                 objectName: "flowNext"
-                text: qsTr("Next step")
+                hint: qsTr("Next step")
                 theme: root.theme
                 symbol: "caret-right"
                 ink: root.theme.contentSecondary

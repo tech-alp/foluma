@@ -8,15 +8,9 @@ import Foluma.Editor
 RowLayout {
     id: root
     required property font headingFont
-    required property color menuSurface
-    required property color menuOutline
-    required property color selectedSurface
-    required property color selectedForeground
     required property color foreground
     required property real actionSpacing
-    required property int radius
     required property ViewTheme theme
-    required property int radiusSmall
     spacing: actionSpacing
     required property bool stacked
     required property bool readOnly
@@ -28,54 +22,6 @@ RowLayout {
     signal columnBorderRequested(bool value)
     signal progressRequested(bool value)
     signal readOnlyRequested(bool value)
-
-    component ToolbarMenu: SK.Menu {
-        popupType: Popup.Item
-        padding: root.actionSpacing * 2
-        background: Rectangle {
-            color: root.menuSurface
-            border.color: root.menuOutline
-            border.width: 1
-            radius: root.radius
-        }
-    }
-
-    component ToolbarMenuItem: SK.MenuItem {
-        id: row
-        implicitHeight: root.actionSpacing * 10
-        leftPadding: root.actionSpacing * 3
-        rightPadding: root.actionSpacing * 3
-        indicator: null
-        contentItem: RowLayout {
-            spacing: root.actionSpacing * 2
-            Rectangle {
-                id: marker
-                visible: row.checkable
-                Layout.preferredWidth: root.actionSpacing * 4
-                Layout.preferredHeight: Layout.preferredWidth
-                radius: root.actionSpacing / 2
-                color: "transparent"
-                border.color: row.highlighted ? root.selectedForeground : root.foreground
-                Text {
-                    anchors.centerIn: parent
-                    text: row.checked ? "✓" : ""
-                    font: row.font
-                    color: marker.border.color
-                }
-            }
-            Text {
-                Layout.fillWidth: true
-                text: row.text
-                font: row.font
-                color: row.highlighted ? root.selectedForeground : root.foreground
-                elide: Text.ElideRight
-            }
-        }
-        background: Rectangle {
-            color: row.highlighted ? root.selectedSurface : "transparent"
-            radius: root.radiusSmall
-        }
-    }
 
     component SettingsRow: RowLayout {
         id: row
@@ -120,22 +66,31 @@ RowLayout {
         symbol: "plus"
         theme: root.theme
         enabled: root.editable
-        Accessible.name: qsTr("Add a task")
-        ToolTip.text: Accessible.name
-        ToolTip.visible: hovered
+        hint: qsTr("Add a task")
         onClicked: addMenu.popup(addButton, addButton.width - addMenu.width, addButton.height + root.actionSpacing)
-        ToolbarMenu {
+        SK.Menu {
             id: addMenu
+            popupType: Popup.Item
             width: 216
-            ToolbarMenuItem {
+            leftPadding: 4
+            rightPadding: 4
+            topPadding: 4
+            bottomPadding: 4
+            background: ViewCard {
+                theme: root.theme
+            }
+            ViewMenuItem {
+                theme: root.theme
                 text: qsTr("Add to To do")
                 onTriggered: root.addRequested("todo")
             }
-            ToolbarMenuItem {
+            ViewMenuItem {
+                theme: root.theme
                 text: qsTr("Add to In progress")
                 onTriggered: root.addRequested("doing")
             }
-            ToolbarMenuItem {
+            ViewMenuItem {
+                theme: root.theme
                 objectName: "kanbanAddMenuDone"
                 text: qsTr("Add to Done")
                 onTriggered: root.addRequested("done")
@@ -147,9 +102,7 @@ RowLayout {
         objectName: "kanbanBoardSettings"
         symbol: "sliders-horizontal"
         theme: root.theme
-        Accessible.name: qsTr("Board settings")
-        ToolTip.text: Accessible.name
-        ToolTip.visible: hovered
+        hint: qsTr("Board settings")
         onClicked: settings.visible ? settings.close() : settings.open()
         SK.Popup {
             id: settings
@@ -157,16 +110,16 @@ RowLayout {
             width: 236
             x: settingsButton.width - width
             y: settingsButton.height + root.actionSpacing
-            padding: root.actionSpacing * 3
+            leftPadding: root.actionSpacing * 3
+            rightPadding: root.actionSpacing * 3
+            topPadding: root.actionSpacing * 2
+            bottomPadding: root.actionSpacing * 2
             focus: true
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
             onOpened: progressSwitch.focusSwitch()
             onClosed: settingsButton.forceActiveFocus()
-            background: Rectangle {
-                color: root.menuSurface
-                border.color: root.menuOutline
-                border.width: 1
-                radius: root.radius
+            background: ViewCard {
+                theme: root.theme
             }
 
             contentItem: ColumnLayout {

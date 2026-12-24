@@ -35,6 +35,12 @@ Item {
     }
     ViewTheme {
         id: iconTheme
+        tip: Component {
+            DesktopTip {
+                objectName: "hostTip"
+                theme: desktopTheme
+            }
+        }
         icon: Component {
             DesktopGlyph {
                 objectName: "hostIcon"
@@ -48,7 +54,7 @@ Item {
         id: iconButton
         ViewIconButton {
             symbol: "plus"
-            text: "Add task"
+            hint: "Add task"
         }
     }
     SignalSpy {
@@ -71,6 +77,9 @@ Item {
             verify(!!icon, "Object exists");
             compare(icon.name, "phosphor:plus");
             compare(icon.size, 14);
+            mouseMove(button);
+            tryVerify(() => !!findChild(button, "hostTip"));
+            compare(findChild(button, "hostTip").text, "Add task");
             button.symbol = "trash";
             compare(icon.name, "phosphor:trash");
             clickedSpy.target = button;

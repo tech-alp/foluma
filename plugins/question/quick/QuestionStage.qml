@@ -83,7 +83,7 @@ SK.Popup {
                 iconSize: 20
                 objectName: "questionStageClose"
                 theme: root.theme
-                text: qsTr("Close")
+                hint: qsTr("Close")
                 symbol: "x"
                 onClicked: root.close()
             }
@@ -104,7 +104,7 @@ SK.Popup {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.options.length > 1
                 theme: root.theme
-                text: qsTr("Previous option")
+                hint: qsTr("Previous option")
                 symbol: "caret-left"
                 onClicked: root.step(-1)
             }
@@ -141,7 +141,7 @@ SK.Popup {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.options.length > 1
                 theme: root.theme
-                text: qsTr("Next option")
+                hint: qsTr("Next option")
                 symbol: "caret-right"
                 onClicked: root.step(1)
             }

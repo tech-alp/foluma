@@ -18,6 +18,7 @@ if(FOLUMA_BUILD_DESKTOP)
         LeaveDialog.qml
         DesktopHeader.qml
         DesktopTheme.qml
+        DesktopTip.qml
         DesktopTool.qml
         DesktopButton.qml
         DesktopFab.qml

@@ -20,8 +20,10 @@ qt_add_qml_module(
     ListMarker.qml
     ViewBlock.qml
     ViewButton.qml
+    ViewCard.qml
     ViewIcon.qml
     ViewIconButton.qml
+    ViewMenuItem.qml
     ViewTheme.qml
     DocumentBlock.qml
     TableAdd.qml

@@ -722,7 +722,17 @@ Item {
             buttonNormal: ["square", "buttonSmall", "filledTonal"]
             // Not "square" yet: the add button of the board keeps the look it had.
             buttonQuiet: ["buttonSmall", "ghost"]
-            // The icons of the views are the icons of the app.
+            // Icons, menus and tooltips of the views are those of the app.
+            card: Component {
+                RaisedCard {
+                    theme: doc.theme
+                }
+            }
+            tip: Component {
+                DesktopTip {
+                    theme: doc.theme
+                }
+            }
             icon: Component {
                 DesktopGlyph {
                     symbol: parent?.symbol ?? ""

@@ -120,13 +120,7 @@ Control {
             Layout.fillWidth: true
             headingFont: root.headingFont
             foreground: root.foreground
-            menuSurface: root.columnSurface
-            menuOutline: root.outline
-            selectedSurface: root.palette.highlight
-            selectedForeground: root.palette.highlightedText
             actionSpacing: root.actionSpacing
-            radius: root.radius
-            radiusSmall: root.radiusSmall
             editable: root.editable && !boardDrag.dragging
             readOnly: root.readOnly
             canEdit: root.sourceModel.editable

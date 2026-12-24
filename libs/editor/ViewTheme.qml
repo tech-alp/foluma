@@ -46,4 +46,7 @@ QtObject {
     property list<string> buttonQuiet
     // Draws a ViewIcon from the `symbol`, `size` and `color` of its parent. Filled by a host with an icon set.
     property Component icon
+    // The surface of a ViewCard, and the tooltip of a ViewIconButton: a ToolTip whose text and parent the button sets.
+    property Component card
+    property Component tip
 }

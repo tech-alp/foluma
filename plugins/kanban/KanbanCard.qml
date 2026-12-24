@@ -245,8 +245,7 @@ SK.Frame {
             iconSize: 16
             ink: root.palette.placeholderText
             Accessible.name: qsTr("Delete %1").arg(root.title)
-            ToolTip.text: qsTr("Delete task")
-            ToolTip.visible: hovered
+            hint: qsTr("Delete task")
             onClicked: root.deleteRequested()
         }
         KanbanDragHandle {

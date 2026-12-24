@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.StyleKit as SK
-import Qavsi.Material3.Style
 
 // A quiet button: an icon, with or without text, that shows its surface under the pointer.
 SK.Button {
@@ -78,37 +77,13 @@ SK.Button {
     Loader {
         id: tip
         active: false
-        sourceComponent: Material3ToolTip {
-            id: toolTip
-            objectName: "toolTip"
+        sourceComponent: DesktopTip {
+            theme: tool.theme
             parent: tool
             visible: true
             text: tool.hint || tool.text
-            font: tool.theme.smallFont
-            // Above the tool, or below it at the top of the window.
-            y: tool.mapToItem(null, 0, 0).y < implicitHeight + 12 ? tool.height + 4 : -implicitHeight - 4
-            contentItem: RowLayout {
-                spacing: tool.theme.spacingSmall
-                Text {
-                    text: toolTip.text
-                    font: toolTip.font
-                    color: tool.theme.inverseSurfaceForeground
-                }
-                Text {
-                    objectName: "toolTipKeys"
-                    visible: !!text
-                    text: tool.shortcutText || (tool.shortcut ? keys.nativeText : "")
-                    font: toolTip.font
-                    opacity: 0.7
-                    color: tool.theme.inverseSurfaceForeground
-                }
-            }
-            // Never active; it only turns the sequence into the text of this platform.
-            Shortcut {
-                id: keys
-                enabled: false
-                sequence: tool.shortcut
-            }
+            shortcut: tool.shortcut
+            shortcutText: tool.shortcutText
         }
     }
 }

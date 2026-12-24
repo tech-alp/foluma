@@ -1,12 +1,14 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic as Controls
 
 // A button that is only an icon. It is quiet and shows its surface under the pointer; `filled` marks the
-// one main action of a view. Say what it does in `text` or Accessible.name.
+// one main action of a view. Say what it does in `hint`, which is also its tooltip, or in Accessible.name.
 Controls.AbstractButton {
     id: root
     required property ViewTheme theme
     required property string symbol
+    property string hint
     property bool filled: false
     property int size: 28
     property int iconSize: 18
@@ -16,9 +18,26 @@ Controls.AbstractButton {
     padding: 0
     hoverEnabled: true
     opacity: enabled ? 1 : 0.4
-    Accessible.name: text
+    Accessible.name: hint
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
+    // A press ends the tooltip until the pointer comes back, so it never lies over a menu the button opens.
+    onHoveredChanged: tip.active = hovered && !!hint
+    onPressed: tip.active = false
+    Loader {
+        id: tip
+        active: false
+        sourceComponent: root.theme.tip ?? plain
+        onLoaded: {
+            item.parent = root;
+            item.text = Qt.binding(() => root.hint);
+            item.visible = true;
+        }
+    }
+    Component {
+        id: plain
+        Controls.ToolTip {}
+    }
     contentItem: ViewIcon {
         theme: root.theme
         symbol: root.symbol
