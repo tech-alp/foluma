@@ -1994,6 +1994,32 @@ private slots:
         }
         QVERIFY(files > 20);
     }
+    void flowInsertMenuUsesCliCatalogAndIgnoresViewExamples()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        auto source = sample.readAll();
+        source.replace("{{flow source=\"main\"}}\n{{/flow}}", "```text\n{{flow source=\"main\"}}\n{{/flow}}\n```");
+        QVERIFY(source.contains("```text\n{{flow"));
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1080, 1000}));
+
+        QProcess cli;
+        cli.start(QStringLiteral(FOLUMA_CLI), {"capabilities", "--json"});
+        QVERIFY(cli.waitForFinished());
+        QCOMPARE(cli.exitCode(), 0);
+        const auto plugins = QJsonDocument::fromJson(cli.readAllStandardOutput()).object().value("plugins").toArray();
+        QString example;
+        for (const auto &plugin : plugins) {
+            if (plugin.toObject().value("id") == "foluma.flow") {
+                example = plugin.toObject().value("blocks").toArray().at(0).toObject().value("example").toString();
+            }
+        }
+        QCOMPARE(example, "{{flow source=\"main\"}}\n{{/flow}}");
+        const auto entries = ui.item("desktopDocument")->property("blockEntries").toList();
+        QVERIFY(std::ranges::any_of(entries,
+                                    [&](const QVariant &entry) { return entry.toMap().value("markdown") == example; }));
+    }
     void flowStepSectionsHaveNumbersAndTakeNotes()
     {
         QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));

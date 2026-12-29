@@ -1,0 +1,4 @@
+add_library(foluma_catalog catalog.cpp)
+target_include_directories(foluma_catalog PUBLIC include)
+target_link_libraries(foluma_catalog PUBLIC foluma_plan foluma_flow foluma_question)
+foluma_enable_warnings(foluma_catalog)

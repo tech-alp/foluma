@@ -129,12 +129,16 @@ Item {
         });
         const session = page.session;
         if (session.blockId && !(blocks.block(insertTarget).taskId || "")) {
-            for (const view of page.views) {
-                if (view.documentType === session.documentType && !controller.model.source.includes("{{" + view.type + " "))
+            // The same registry drives capabilities, validation and this menu. The host supplies
+            // only the installed component and its presentation.
+            session.revision;
+            for (const entry of controller.insertableViews(session)) {
+                const view = page.views.find(view => view.type === entry.type);
+                if (view)
                     entries.push({
                         label: view.title,
                         symbol: view.type === "kanban" ? "kanban" : "tree-structure",
-                        markdown: '{{' + view.type + ' source="' + session.blockId + '"}}\n{{/' + view.type + '}}'
+                        markdown: entry.markdown
                     });
             }
         } else if (session.documentType === "markdown" && !controller.model.diagnostic) {

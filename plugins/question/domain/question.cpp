@@ -171,6 +171,8 @@ std::string writeAnswer(const std::string &markdown, std::optional<std::size_t> 
 }
 SectionBlock questionBlock()
 {
-    return {"question", [](const std::string &markdown) { return readQuestion(markdown).has_value(); }};
+    return {"question", [](const std::string &markdown) { return readQuestion(markdown).has_value(); }, 1,
+            "## Which one?\n<!-- foluma-question:which suggest=1 -->\n\nWhy it matters.\n\n"
+            "- [ ] **First** What it means.\n  ![](first.svg)\n- [ ] **Second** What it means.\n"};
 }
 } // namespace foluma

@@ -152,8 +152,8 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
         blocks.push_back(std::move(block));
     };
     const auto addSectionBlock = [&](cmark_node *heading) -> cmark_node * {
-        for (const auto &[name, accepts] : sectionBlocks) {
-            const auto end = sectionBlockEnd(heading, lines, name, metadata);
+        for (const auto &section : sectionBlocks) {
+            const auto end = sectionBlockEnd(heading, lines, section.name, metadata);
             if (!end) {
                 continue;
             }
@@ -163,8 +163,8 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
             while (blank(lines.line(last))) {
                 --last;
             }
-            if (accepts(lines.source.substr(lines.offset(first), lines.lineEnd(last) - lines.offset(first)))) {
-                add(first, last, name, 0);
+            if (section.accepts(lines.source.substr(lines.offset(first), lines.lineEnd(last) - lines.offset(first)))) {
+                add(first, last, section.name, 0);
                 return end;
             }
         }

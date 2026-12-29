@@ -7,9 +7,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <cstdio>
-#include <foluma/flow.hpp>
-#include <foluma/plan.hpp>
-#include <foluma/question.hpp>
+#include <foluma/catalog.hpp>
 
 int foluma::cli::writeJson(const QJsonObject &object)
 {
@@ -66,8 +64,7 @@ int main(int argc, char **argv)
     }
     if (args == QStringList{"capabilities"}) {
         QJsonArray plugins;
-        auto registry = foluma::builtInPlugins();
-        registry.add(std::make_shared<foluma::FlowPlugin>());
+        const auto &registry = foluma::defaultCatalog();
         for (const auto &plugin : registry.plugins()) {
             QJsonArray blocks;
             for (const auto &block : plugin->viewBlocks()) {
@@ -77,13 +74,13 @@ int main(int argc, char **argv)
             }
             plugins.append(QJsonObject{{"id", QString::fromStdString(plugin->type())}, {"blocks", blocks}});
         }
-        // Works in every document, also in one without a Foluma block.
-        const QJsonObject question{{"type", QString::fromStdString(foluma::questionBlock().name)},
-                                   {"version", 1},
-                                   {"example", "## Which one?\n<!-- foluma-question:which suggest=1 -->\n\nWhy it "
-                                               "matters.\n\n- [ ] **First** What it means.\n  "
-                                               "![](first.svg)\n- [ ] **Second** What it means.\n"}};
-        return writeJson({{"plugins", plugins}, {"sections", QJsonArray{question}}});
+        QJsonArray sections;
+        for (const auto &section : registry.sectionBlocks()) {
+            sections.append(QJsonObject{{"type", QString::fromStdString(section.name)},
+                                        {"version", int(section.version)},
+                                        {"example", QString::fromStdString(section.example)}});
+        }
+        return writeJson({{"plugins", plugins}, {"sections", sections}});
     }
     if (parser.isSet(jsonOption) || args.size() != 2 || args[1].isEmpty() ||
         (args[0] != "poll" && args[0] != "reply")) {

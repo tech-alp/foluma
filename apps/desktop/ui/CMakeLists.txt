@@ -86,7 +86,7 @@ target_link_libraries(
         foluma_question_quickplugin
         foluma_local_store
         Qt6::QuickControls2
-    PRIVATE foluma_agent_bridge)
+    PRIVATE foluma_agent_bridge foluma_catalog)
 
 if(FOLUMA_BUILD_DESKTOP)
     target_link_libraries(

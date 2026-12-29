@@ -29,6 +29,7 @@ add_subdirectory(libs/markdown)
 add_subdirectory(plugins/plan/domain)
 add_subdirectory(plugins/flow/domain)
 add_subdirectory(plugins/question/domain)
+add_subdirectory(libs/catalog)
 
 if(FOLUMA_BUILD_QUICK)
     find_package(Qt6 6.12.1 REQUIRED COMPONENTS Core Network Qml Quick QuickControls2)

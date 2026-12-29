@@ -33,6 +33,8 @@ public:
     foluma::quick::PlanListModel *model() const { return current().model.get(); }
     QUrl pendingLink() const { return pendingLink_; }
     Q_INVOKABLE QString newPlanMarkdown() const;
+    // The available catalog views for a document snapshot, excluding existing views.
+    Q_INVOKABLE QVariantList insertableViews(foluma::quick::DocumentSession *document) const;
     Q_INVOKABLE QString imageMarkdown(const QUrl &selected);
     // For a dropped file: copies an image from outside the document folder into images/ next to the
     // Markdown file (never overwriting), then returns its Markdown. Empty and reported on failure.

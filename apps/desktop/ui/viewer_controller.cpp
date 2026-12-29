@@ -15,6 +15,7 @@
 #include <QSaveFile>
 #include <QUuid>
 #include <algorithm>
+#include <foluma/catalog.hpp>
 #include <foluma/flow.hpp>
 #include <foluma/question.hpp>
 #include <markdown_renderer.hpp>
@@ -25,10 +26,7 @@ namespace
 {
 std::shared_ptr<const Codec> documentCodec()
 {
-    auto plugins = builtInPlugins();
-    plugins.add(std::make_shared<FlowPlugin>());
-    plugins.add(questionBlock());
-    return std::make_shared<MarkdownCodec>(std::move(plugins));
+    return std::make_shared<MarkdownCodec>(defaultCatalog());
 }
 } // namespace
 ViewerController::ViewerController(QObject *parent) : QObject(parent)
@@ -138,6 +136,30 @@ QString safeImagePath(const QString &root, const QString &path)
                : QString{};
 }
 } // namespace
+QVariantList ViewerController::insertableViews(quick::DocumentSession *document) const
+{
+    // QML also reads document.revision to refresh the menu when blocks change.
+    QVariantList entries;
+    if (!document) {
+        return entries;
+    }
+    const auto session = document->session();
+    const auto &state = session->state();
+    const auto plugin = defaultCatalog().find(state.type);
+    if (!session->editable() || !plugin || state.blockId.empty()) {
+        return entries;
+    }
+    for (const auto &view : plugin->viewBlocks()) {
+        if (std::ranges::any_of(state.blocks, [&](const Block &block) { return block.type == view.type; })) {
+            continue;
+        }
+        auto snippet = QString::fromStdString(view.example);
+        snippet.replace(QStringLiteral("source=\"main\""),
+                        QStringLiteral("source=\"%1\"").arg(QString::fromStdString(state.blockId)));
+        entries.push_back(QVariantMap{{"type", QString::fromStdString(view.type)}, {"markdown", snippet}});
+    }
+    return entries;
+}
 QString ViewerController::newPlanMarkdown() const
 {
     const QJsonObject metadata{{"schemaVersion", 1},

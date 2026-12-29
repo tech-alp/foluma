@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <algorithm>
 #include <cstdio>
+#include <foluma/catalog.hpp>
 #include <foluma/flow.hpp>
 #include <foluma/plan.hpp>
 #include <foluma/question.hpp>
@@ -37,9 +38,7 @@ QJsonObject checkFile(const QString &path)
     QString items = "tasks";
     int count = 0, views = 0, questions = 0;
     try {
-        auto plugins = builtInPlugins();
-        plugins.add(std::make_shared<FlowPlugin>());
-        plugins.add(questionBlock());
+        const auto &plugins = defaultCatalog();
         const auto state = MarkdownCodec(plugins).parse(source);
         if (!state.model && state.type != "markdown") {
             throw std::runtime_error("Unsupported block type: " + state.type);

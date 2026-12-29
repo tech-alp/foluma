@@ -73,6 +73,8 @@ struct SectionBlock
     std::string name;
     // A text that it refuses stays ordinary Markdown.
     std::function<bool(const std::string &markdown)> accepts;
+    unsigned version = 1;
+    std::string example = {};
 };
 class Registry
 {
