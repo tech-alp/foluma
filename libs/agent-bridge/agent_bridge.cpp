@@ -159,7 +159,8 @@ void AgentBridge::read(QLocalSocket *socket)
             error(socket, "Unsupported reply protocol");
             return;
         }
-        if (std::ranges::find(confirmedReplies_, input) != confirmedReplies_.end()) {
+        const bool versioned = input.value("protocolVersion") == 1;
+        if (versioned && std::ranges::find(confirmedReplies_, input) != confirmedReplies_.end()) {
             respond(socket, {{"accepted", true}});
             return;
         }
@@ -174,10 +175,12 @@ void AgentBridge::read(QLocalSocket *socket)
         }
         inFlight_ = {};
         // Preserve a successful ACK when a process dies after sending its reply.
-        confirmedReplies_.enqueue(input);
-        constexpr qsizetype replyHistoryLimit = 32;
-        if (confirmedReplies_.size() > replyHistoryLimit) {
-            confirmedReplies_.dequeue();
+        if (versioned) {
+            confirmedReplies_.enqueue(input);
+            constexpr qsizetype replyHistoryLimit = 32;
+            if (confirmedReplies_.size() > replyHistoryLimit) {
+                confirmedReplies_.dequeue();
+            }
         }
         respond(socket, {{"accepted", true}});
         notifyStateChanged();

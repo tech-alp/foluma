@@ -3,8 +3,8 @@
 Keep using `foluma poll SESSION` for feedback and `foluma reply SESSION` for
 JSON on stdin. Old clients can still reply without a version. Echo the
 `protocolVersion`, `planId`, `sessionId` and `requestId` when available.
-Resend the same reply if its acknowledgement was lost; Foluma does not
-create a second proposal.
+Resend the same version 1 reply if its acknowledgement was lost; Foluma does
+not create a second proposal. Legacy replies still reject repeats.
 
 Use `foluma events SESSION --after 0` to read recent events. Save the
 returned string `cursor` and use it in the next read. A read is non-blocking

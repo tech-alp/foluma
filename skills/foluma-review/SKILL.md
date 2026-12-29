@@ -17,7 +17,7 @@ Only join a session the user explicitly gives you. Do not edit the plan directly
    Preserve task markers and leave unmentioned content unchanged. Example:
 
    ```json
-   {"planId":"<original plan>","sessionId":"<original session>","requestId":"<original id>","edits":[{"blockId":"b5","markdown":"# Larger heading"},{"blockId":"b8","markdown":"A revised, more detailed sentence."}]}
+   {"protocolVersion":1,"planId":"<original plan>","sessionId":"<original session>","requestId":"<original id>","edits":[{"blockId":"b5","markdown":"# Larger heading"},{"blockId":"b8","markdown":"A revised, more detailed sentence."}]}
    ```
 
    For a chat-only turn, send `message` instead. Older clients accept one
@@ -27,7 +27,7 @@ Only join a session the user explicitly gives you. Do not edit the plan directly
    saving is separate. Do not edit the file yourself.
 4. Poll again while the user wants to review. If a proposal is rejected or its
    document revision is stale, do not resend it. Wait for a fresh request and
-   use its identity fields and current block contents. For older requests without planId/sessionId, return only the original requestId.
+   use its identity fields and current block contents. Include protocolVersion only when provided. For older requests without planId/sessionId, return only the original requestId.
 
 When a request supplies protocol version 1, use the same CLI path to run
 `events SESSION --after CURSOR` separately when checking an outcome. Start
