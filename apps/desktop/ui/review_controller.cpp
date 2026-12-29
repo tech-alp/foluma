@@ -102,7 +102,11 @@ bool ReviewController::copyAgentConnection()
            "Markdown. Preserve task markers. Propose edits only; never write the plan file yourself. Poll again after "
            "replying, until I stop or the session closes.")
             .arg(QDir::cleanPath(cli), agentEndpoint());
-    QGuiApplication::clipboard()->setText(instruction);
+    QGuiApplication::clipboard()->setText(
+        instruction + QStringLiteral("\n") +
+        tr("For mixed text, status and placement in protocol v1, see the Foluma review skill's ChangeSet example. "
+           "Read outcomes with: events %1 --after 0. Approval and saving are separate events.")
+            .arg(agentEndpoint()));
     conversationError_.clear();
     emit draftsChanged();
     return true;
@@ -201,6 +205,9 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
     const auto text = reply.value("message").toString();
     const auto replacement = reply.value("replacement");
     const auto edits = reply.value("edits");
+    const auto changeset = reply.value("changeSet");
+    const bool mixed = !changeset.isUndefined();
+    const bool hasBatch = mixed || !edits.isUndefined();
     QString proposalId;
     if (reply.contains("message") &&
         (!reply.value("message").isString() || text.trimmed().isEmpty() || !text.isValidUtf16() ||
@@ -208,15 +215,20 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
         why = tr("Agent message must be 1–16384 UTF-8 bytes");
         return false;
     }
-    if ((!replacement.isUndefined() && (!replacement.isString() || !edits.isUndefined())) ||
-        (replacement.isUndefined() && edits.isUndefined() && text.isEmpty())) {
+    if ((!replacement.isUndefined() && (!replacement.isString() || hasBatch)) || (mixed && !edits.isUndefined()) ||
+        (replacement.isUndefined() && !hasBatch && text.isEmpty())) {
         why = tr("Reply requires a message or one edit format");
         return false;
     }
-    if (!edits.isUndefined()) {
-        const auto entries = edits.toArray();
+    if (hasBatch) {
+        const auto payload = changeset.toObject();
+        const auto entries = mixed ? payload.value("operations").toArray() : edits.toArray();
+        if (mixed && (reply.value("protocolVersion") != 1 || payload.value("version") != 1)) {
+            why = tr("Unsupported ChangeSet version");
+            return false;
+        }
         if (entries.isEmpty() || entries.size() > 100) {
-            why = tr("Send 1–100 block edits");
+            why = tr("Send 1–100 changes");
             return false;
         }
         const auto session = model_->session();
@@ -227,26 +239,63 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
         }
         BatchProposal batch{identity, revision, {}, {}};
         QSet<QString> seen;
+        bool domainOperationsStarted = false;
+        const auto documentId = session->state().documentId;
         for (const auto &entry : entries) {
             const auto operation = entry.toObject();
-            const auto blockId = operation.value("blockId").toString();
-            const auto value = operation.value("markdown");
-            const auto markdown = value.toString();
-            const auto target = request->second.blocks.value(blockId).toMap();
-            if (target.isEmpty() || seen.contains(blockId) || !value.isString() || markdown.trimmed().isEmpty() ||
-                !markdown.isValidUtf16() || markdown.contains(QChar::Null) || markdown.toUtf8().size() > 65536) {
-                why = tr("Each edit must replace a different block included in the request");
+            const auto kind = mixed ? operation.value("kind").toString() : QStringLiteral("text");
+            if (kind == "text") {
+                const auto blockId = operation.value("blockId").toString();
+                const auto value = operation.value("markdown");
+                const auto markdown = value.toString();
+                const auto target = request->second.blocks.value(blockId).toMap();
+                const auto key = "block:" + blockId;
+                if (domainOperationsStarted || target.isEmpty() || seen.contains(key) || !value.isString() ||
+                    markdown.trimmed().isEmpty() || !markdown.isValidUtf16() || markdown.contains(QChar::Null) ||
+                    markdown.toUtf8().size() > 65536) {
+                    why = tr("List distinct replacements for blocks in the request before task operations");
+                    return false;
+                }
+                seen.insert(key);
+                if (target.value("markdown").toString() != markdown) {
+                    batch.changeset.replacements.push_back(
+                        {documentId, blockId.toStdString(), "block.text", markdown.toUtf8().toStdString()});
+                    batch.changes.push_back(
+                        QVariantMap{{"blockId", blockId}, {"before", target.value("markdown")}, {"after", markdown}});
+                }
+                continue;
+            }
+            domainOperationsStarted = true;
+            const auto taskId = operation.value("taskId").toString();
+            const auto status = operation.value("status").toString();
+            const auto key = kind + ':' + taskId;
+            const auto task = model_->task(taskId);
+            const bool place = kind == "place";
+            const auto beforeId = operation.value("beforeTaskId");
+            if ((!place && kind != "status") || task.isEmpty() || seen.contains(key) ||
+                !request->second.taskTargets.contains(taskId) ||
+                !QStringList{"todo", "doing", "done"}.contains(status) ||
+                (place && (!beforeId.isString() ||
+                           (!beforeId.toString().isEmpty() && model_->task(beforeId.toString()).isEmpty()))) ||
+                (!place && !beforeId.isUndefined())) {
+                why =
+                    tr("A task operation must use an identified task from the request and a valid status or position");
                 return false;
             }
-            seen.insert(blockId);
-            if (target.value("markdown").toString() != markdown) {
-                batch.edits.push_back({session->state().documentId, blockId.toStdString(), "block.text",
-                                       markdown.toUtf8().toStdString()});
-                batch.changes.push_back(
-                    QVariantMap{{"blockId", blockId}, {"before", target.value("markdown")}, {"after", markdown}});
-            }
+            seen.insert(key);
+            batch.changeset.operations.push_back({documentId, taskId.toStdString(), place ? "placeTask" : "status",
+                                                  status.toStdString(), beforeId.toString().toStdString()});
+            const auto target =
+                beforeId.toString().isEmpty() ? QString{} : model_->task(beforeId.toString()).value("title").toString();
+            batch.changes.push_back(
+                QVariantMap{{"taskId", taskId},
+                            {"label", place ? tr("Task placement") : tr("Task status")},
+                            {"before", task.value("status")},
+                            {"after", !place             ? status
+                                      : target.isEmpty() ? tr("%1, end of column").arg(status)
+                                                         : tr("%1, before %2").arg(status, target)}});
         }
-        const auto preview = session->preview(batch.edits, revision);
+        const auto preview = session->previewChangeSet(batch.changeset, revision);
         if (!preview || !preview.changed) {
             why = preview.error.empty() ? tr("The suggestion makes no changes") : QString::fromUtf8(preview.error);
             return false;
@@ -282,10 +331,10 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
             message.agentRequestId.clear();
         }
     }
-    if (!text.isEmpty() || !edits.isUndefined()) {
+    if (!text.isEmpty() || hasBatch) {
         Message message{text.isEmpty() ? tr("Suggested document changes") : text, {}, std::nullopt};
         message.fromAgent = true;
-        if (!edits.isUndefined()) {
+        if (hasBatch) {
             message.batchId = id;
         }
         messages_.push_back(std::move(message));
@@ -498,12 +547,32 @@ bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
     for (auto it = blocks.cbegin(); it != blocks.cend(); ++it) {
         targets.append(QJsonObject::fromVariantMap(it.value().toMap()));
     }
+    QStringList taskTargets;
+    if (!taskId.isEmpty()) {
+        taskTargets << taskId;
+    }
+    for (const auto &target : blocks) {
+        const auto inSection = target.toMap().value("taskId").toString();
+        if (!inSection.isEmpty() && model_->indexOfTask(inSection) >= 0 && !taskTargets.contains(inSection)) {
+            taskTargets << inSection;
+        }
+    }
+    QJsonArray taskOrder;
+    if (!taskTargets.isEmpty()) {
+        for (int row = 0; row < model_->rowCount(); ++row) {
+            const auto task = model_->idAt(row);
+            taskOrder.append(QJsonObject{{"id", task},
+                                         {"status", QJsonValue::fromVariant(model_->task(task).value("status"))},
+                                         {"editable", taskTargets.contains(task)}});
+        }
+    }
     const RequestIdentity identity{planId_, sessionId_, id};
     const QJsonObject payload{{"protocolVersion", 1},
                               {"planId", identity.planId},
                               {"sessionId", identity.sessionId},
                               {"requestId", id},
                               {"blocks", targets},
+                              {"taskOrder", taskOrder},
                               {"taskId", QString::fromStdString(request.taskId)},
                               {"revision", QString::number(request.revision)},
                               {"comment", primary->comment},
@@ -513,7 +582,7 @@ bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
     if (QJsonDocument(payload).toJson(QJsonDocument::Compact).size() + 1 > agent::maxFrame) {
         return failConversation(tr("This batch is too large. Send fewer notes."));
     }
-    agentRequests_.emplace(id, AgentRequest{identity, request, std::move(blocks)});
+    agentRequests_.emplace(id, AgentRequest{identity, request, std::move(blocks), std::move(taskTargets)});
     for (auto *message : messages) {
         message->agentRequestId = id;
         message->queued = false;
@@ -750,7 +819,7 @@ bool ReviewController::accept(const QString &id, const QString &expectedTaskId)
         }
         // Session notifies observers synchronously; prevent reentrant reapplication.
         batch.status = ReviewStatus::Accepted;
-        const auto result = model_->session()->execute(batch.edits, batch.revision);
+        const auto result = model_->session()->executeChangeSet(batch.changeset, batch.revision);
         if (!result || !result.changed) {
             batch.status = ReviewStatus::Pending;
         }

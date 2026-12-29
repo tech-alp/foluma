@@ -373,3 +373,49 @@ TEST_CASE("domain anchors distinguish tasks even when their headings are equal")
     REQUIRE(target);
     CHECK(target->taskId == "a");
 }
+
+TEST_CASE("mixed ChangeSet previews and commits the text, status and position in one undo")
+{
+    const auto original = fixture();
+    Session s(planCodec(), original);
+    const auto &state = s.state();
+    const ChangeSet changes{{{state.documentId, "b3", "block.text", "New detail."}},
+                            {{state.documentId, "a", "status", "done"}, {state.documentId, "a", "moveTaskTo", "b"}}};
+    const auto preview = s.previewChangeSet(changes, 0);
+    REQUIRE(preview);
+    CHECK(preview.changed);
+    CHECK(s.state().source == original);
+    int notifications = 0;
+    s.subscribe([&] { ++notifications; });
+    REQUIRE(s.executeChangeSet(changes, 0));
+    REQUIRE(s.revision() == 1);
+    CHECK(notifications == 1);
+    const auto &tasks = plan(s.state()).tasks;
+    REQUIRE(tasks.size() == 2);
+    CHECK(tasks[0].id == "b");
+    CHECK(tasks[1].id == "a");
+    CHECK(tasks[1].status == "done");
+    CHECK(tasks[1].description.find("New detail.") != std::string::npos);
+    CHECK(tasks[0].description == plan(planCodec()->parse(original)).tasks[1].description);
+    CHECK(s.state().source.substr(0, s.state().source.find("```foluma")) ==
+          original.substr(0, original.find("```foluma")));
+    CHECK(s.state().source.substr(s.state().source.rfind("# ")) == original.substr(original.rfind("# ")));
+    REQUIRE(s.undo(1));
+    CHECK(s.state().source == original);
+    CHECK_FALSE(s.canUndo());
+}
+
+TEST_CASE("failed mixed ChangeSet leaves source, revision and undo untouched")
+{
+    const auto original = fixture();
+    Session s(planCodec(), original);
+    const auto &state = s.state();
+    const ChangeSet changes{
+        {{state.documentId, "b3", "block.text", "Uncommitted."}},
+        {{state.documentId, "a", "status", "done"}, {state.documentId, "a", "moveTaskTo", "unknown-task"}}};
+    CHECK_FALSE(s.previewChangeSet(changes, 0));
+    CHECK_FALSE(s.executeChangeSet(changes, 0));
+    CHECK(s.state().source == original);
+    CHECK(s.revision() == 0);
+    CHECK_FALSE(s.canUndo());
+}

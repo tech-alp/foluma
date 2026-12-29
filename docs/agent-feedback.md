@@ -25,3 +25,24 @@ The journal keeps up to 256 entries for each live agent session, even with
 no client connected. If the cursor is older, the response includes
 `historyLost: true`; do not infer missing events. Reloading the document or
 closing the host ends the socket session and its journal.
+
+## Mixed text and task edits
+
+Instead of legacy `edits`, send a `changeSet` with version 1 in a protocol
+version 1 reply. For example, put the requested text replacement first and
+then move its task to the end of the in-progress column:
+
+```json
+{"protocolVersion":1,"planId":"…","sessionId":"…","requestId":"…","changeSet":{"version":1,"operations":[{"kind":"text","blockId":"b3","markdown":"New detail."},{"kind":"place","taskId":"a","status":"doing","beforeTaskId":""}]}}
+```
+
+- Text replacements may only use blocks supplied with the request and must
+  come before task operations.
+- `status` sets a task's status without moving the task. `place` sets its
+  status and places it before an existing task of the target status, or
+  at the end of that status column with an empty `beforeTaskId`.
+- Change only tasks marked `editable` in the request's `taskOrder`. A target
+  position may refer to another existing task, but cannot edit that task.
+- Foluma validates the entire set at the request revision before showing
+  it; Accept applies all changes or none, and Undo reverts the whole set.
+  The approval and save events remain separate.

@@ -35,3 +35,10 @@ with `0`, retain the returned cursor, and correlate events using the original
 routing IDs. A reply ACK is not `proposal.approved`; approval is not
 `document.saved`. If the response reports `historyLost`, do not infer an
 outcome from missing events.
+
+For a mixed proposal on a version 1 request, send `changeSet` instead of
+`edits`: `{"version":1,"operations":[...]}`. Put `{"kind":"text","blockId":"…","markdown":"…"}`
+first, followed by allowed `{"kind":"status","taskId":"…","status":"doing"}`
+or `{"kind":"place","taskId":"…","status":"doing","beforeTaskId":"…"}` operations.
+Use only tasks marked `editable` in `taskOrder` as the subjects of changes.
+An empty `beforeTaskId` places the task at the end of its new status column.

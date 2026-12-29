@@ -47,6 +47,12 @@ public:
     virtual State parse(std::string source) const = 0;
     virtual State apply(const State &, const std::vector<Edit> &) const = 0;
 };
+// All replacements address one published block snapshot. Subsequent operations
+// address domain IDs in order; those IDs are independent of block positions.
+struct ChangeSet
+{
+    std::vector<Edit> replacements, operations;
+};
 struct Result
 {
     bool changed = false;

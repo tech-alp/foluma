@@ -1,5 +1,5 @@
-#include <foluma/session.hpp>
 #include <algorithm>
+#include <foluma/session.hpp>
 #include <limits>
 
 namespace foluma
@@ -46,32 +46,72 @@ Result Session::preview(const std::vector<Edit> &edits, std::uint64_t expected) 
         return {false, error.what()};
     }
 }
+State Session::applyChangeSet(const ChangeSet &set) const
+{
+    if (!std::ranges::all_of(set.replacements, [](const Edit &edit) { return edit.operation == "block.text"; }) ||
+        std::ranges::any_of(set.operations, [](const Edit &edit) { return edit.operation.starts_with("block."); })) {
+        throw std::invalid_argument("ChangeSet replacements use block.text; operations use domain IDs");
+    }
+    auto candidate = set.replacements.empty() ? state_ : codec_->apply(state_, set.replacements);
+    for (const auto &operation : set.operations) {
+        candidate = codec_->apply(candidate, {operation});
+    }
+    return candidate;
+}
+Result Session::previewChangeSet(const ChangeSet &set, std::uint64_t expected) const
+{
+    if (auto result = check(expected); !result) {
+        return result;
+    }
+    try {
+        return {applyChangeSet(set).source != state_.source, {}};
+    }
+    catch (const std::exception &error) {
+        return {false, error.what()};
+    }
+}
+Result Session::executeChangeSet(const ChangeSet &set, std::uint64_t expected)
+{
+    if (auto result = check(expected); !result) {
+        return result;
+    }
+    try {
+        return commit(applyChangeSet(set));
+    }
+    catch (const std::exception &error) {
+        return {false, error.what()};
+    }
+}
 Result Session::execute(const std::vector<Edit> &edits, std::uint64_t expected)
 {
     if (auto result = check(expected); !result) {
         return result;
     }
     try {
-        auto candidate = codec_->apply(state_, edits);
-        if (candidate.source == state_.source) {
-            return {};
-        }
-        // Ids never repeat in a session, also after undo, so a note cannot move to a newer block.
-        nextBlockId_ = carryBlockIds(state_, candidate, std::max(nextBlockId_, state_.nextBlockId));
-        // All allocations and validation precede the commit, including redo truncation.
-        Change change{state_, candidate};
-        if (cursor_ == history_.capacity()) {
-            history_.reserve(2 * cursor_ + 1);
-        }
-        history_.erase(history_.begin() + static_cast<std::ptrdiff_t>(cursor_), history_.end());
-        history_.push_back(std::move(change));
-        state_ = std::move(candidate);
-        cursor_ = history_.size();
-        ++revision_;
+        return commit(codec_->apply(state_, edits));
     }
     catch (const std::exception &error) {
         return {false, error.what()};
     }
+}
+Result Session::commit(State candidate)
+{
+    if (candidate.source == state_.source) {
+        return {};
+    }
+    // Ids never repeat in a session, also after undo, so a note cannot move to a newer block.
+    const auto next = carryBlockIds(state_, candidate, std::max(nextBlockId_, state_.nextBlockId));
+    // All allocations and validation precede the commit, including redo truncation.
+    Change change{state_, candidate};
+    if (cursor_ == history_.capacity()) {
+        history_.reserve(2 * cursor_ + 1);
+    }
+    history_.erase(history_.begin() + static_cast<std::ptrdiff_t>(cursor_), history_.end());
+    history_.push_back(std::move(change));
+    state_ = std::move(candidate);
+    nextBlockId_ = next;
+    cursor_ = history_.size();
+    ++revision_;
     notify();
     return {true, {}};
 }

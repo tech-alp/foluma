@@ -24,6 +24,8 @@ public:
     bool canRedo() const { return cursor_ < history_.size(); }
     Result preview(const std::vector<Edit> &, std::uint64_t expectedRevision) const;
     Result execute(const std::vector<Edit> &, std::uint64_t expectedRevision);
+    Result previewChangeSet(const ChangeSet &, std::uint64_t expectedRevision) const;
+    Result executeChangeSet(const ChangeSet &, std::uint64_t expectedRevision);
     Result undo(std::uint64_t expectedRevision);
     Result redo(std::uint64_t expectedRevision);
     Snapshot snapshot() const { return {state_.source, revision_}; }
@@ -34,6 +36,8 @@ public:
 private:
     void notify() noexcept;
     Result check(std::uint64_t) const;
+    State applyChangeSet(const ChangeSet &) const;
+    Result commit(State);
     struct Change
     {
         State before, after;

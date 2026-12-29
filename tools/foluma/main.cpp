@@ -123,7 +123,10 @@ int main(int argc, char **argv)
                                         {"version", int(section.version)},
                                         {"example", QString::fromStdString(section.example)}});
         }
-        return writeJson({{"plugins", plugins}, {"sections", sections}, {"templates", templateCatalog()}});
+        return writeJson({{"plugins", plugins},
+                          {"sections", sections},
+                          {"templates", templateCatalog()},
+                          {"feedback", QJsonObject{{"protocolVersion", 1}, {"changeSetVersion", 1}}}});
     }
     if (args.size() == 2 && args[0] == "events" && !args[1].isEmpty()) {
         const auto response = foluma::agent::sendRequest(

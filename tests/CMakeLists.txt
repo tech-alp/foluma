@@ -113,6 +113,14 @@ if(NOT IS_ABSOLUTE "${CMAKE_INSTALL_BINDIR}" AND NOT IS_ABSOLUTE "${CMAKE_INSTAL
 endif()
 
 if(TARGET foluma_desktop)
+    qt_add_executable(foluma_changeset_agent_tests changeset_agent_tests.cpp)
+    target_link_libraries(foluma_changeset_agent_tests PRIVATE foluma_desktop_ui Qt6::Test)
+    target_compile_definitions(
+        foluma_changeset_agent_tests
+        PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures" FOLUMA_CLI="$<TARGET_FILE:foluma_cli>")
+    add_dependencies(foluma_changeset_agent_tests foluma_cli)
+    add_test(NAME foluma_changeset_agent COMMAND foluma_changeset_agent_tests)
+
     qt_add_executable(foluma_desktop_tests desktop_tests.cpp)
     target_link_libraries(foluma_desktop_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin Qt6::Test)
     target_compile_definitions(

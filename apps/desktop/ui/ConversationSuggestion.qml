@@ -82,7 +82,12 @@ ColumnLayout {
                 theme: card.theme
                 trailing: "arrow-up-left"
                 ink: card.theme.surfaceForeground
-                text: card.controller.model.task(edit.modelData.taskId ?? "").title ?? qsTr("Suggested edit")
+                text: {
+                    const title = card.controller.model.task(edit.modelData.taskId ?? "").title;
+                    if (edit.modelData.label && title)
+                        return qsTr("%1 · %2").arg(edit.modelData.label).arg(title);
+                    return title ?? qsTr("Suggested edit");
+                }
                 hint: qsTr("Show in the document")
                 Accessible.name: qsTr("Show %1 in the document").arg(text)
                 onClicked: card.reveal()

@@ -97,7 +97,7 @@ private:
     {
         RequestIdentity identity;
         std::uint64_t revision;
-        std::vector<Edit> edits;
+        ChangeSet changeset;
         QVariantList changes;
         ReviewStatus status = ReviewStatus::Pending;
     };
@@ -106,6 +106,7 @@ private:
         RequestIdentity identity;
         ReviewRequest legacy;
         QVariantMap blocks;
+        QStringList taskTargets;
     };
     bool receiveAgentReply(const QJsonObject &, QString &);
     void invalidateAgentRequests();
