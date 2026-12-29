@@ -23,6 +23,8 @@ public:
     bool ready() const;
     bool busy() const { return !inFlight_.isEmpty(); }
     void enqueue(const QJsonObject &);
+    // A bounded replay log for clients that disconnect, scoped to this lifetime/endpoint.
+    void recordEvent(QJsonObject);
     void reset();
 
 private:
@@ -32,6 +34,8 @@ private:
     QPointer<QLocalSocket> listener_;
     QQueue<QJsonObject> pending_;
     QJsonObject inFlight_;
+    QQueue<QJsonObject> events_, confirmedReplies_;
+    quint64 eventSequence_ = 0;
     Reply reply_;
     std::function<void()> stateChanged_;
     void notifyStateChanged() const;

@@ -1,9 +1,11 @@
 #include "agent_bridge.hpp"
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocalSocket>
 #include <QTimer>
 #include <QUuid>
+#include <algorithm>
 
 namespace foluma::agent
 {
@@ -88,6 +90,15 @@ void AgentBridge::enqueue(const QJsonObject &request)
     pending_.enqueue(request);
     dispatch();
 }
+void AgentBridge::recordEvent(QJsonObject event)
+{
+    event.insert("sequence", QString::number(++eventSequence_));
+    events_.enqueue(std::move(event));
+    constexpr qsizetype historyLimit = 256;
+    if (events_.size() > historyLimit) {
+        events_.dequeue();
+    }
+}
 void AgentBridge::dispatch()
 {
     if (!listener_ || pending_.isEmpty() || !inFlight_.isEmpty()) {
@@ -124,7 +135,34 @@ void AgentBridge::read(QLocalSocket *socket)
             notifyStateChanged();
         }
     }
+    else if (command == "events") {
+        bool valid = false;
+        const auto after = input.value("after").toString().toULongLong(&valid);
+        if (input.value("protocolVersion") != 1 || !valid || after > eventSequence_) {
+            error(socket, "Unsupported event protocol or invalid cursor");
+            return;
+        }
+        const auto oldest = eventSequence_ - quint64(events_.size());
+        QJsonArray batch;
+        for (const auto &event : events_) {
+            if (event.value("sequence").toString().toULongLong() > after) {
+                batch.append(event);
+            }
+        }
+        respond(socket, {{"protocolVersion", 1},
+                         {"cursor", QString::number(eventSequence_)},
+                         {"historyLost", after < oldest},
+                         {"events", batch}});
+    }
     else if (command == "reply") {
+        if (input.contains("protocolVersion") && input.value("protocolVersion") != 1) {
+            error(socket, "Unsupported reply protocol");
+            return;
+        }
+        if (std::ranges::find(confirmedReplies_, input) != confirmedReplies_.end()) {
+            respond(socket, {{"accepted", true}});
+            return;
+        }
         if (inFlight_.isEmpty() || input.value("requestId") != inFlight_.value("requestId")) {
             error(socket, "Reply does not match the active request");
             return;
@@ -135,6 +173,12 @@ void AgentBridge::read(QLocalSocket *socket)
             return;
         }
         inFlight_ = {};
+        // Preserve a successful ACK when a process dies after sending its reply.
+        confirmedReplies_.enqueue(input);
+        constexpr qsizetype replyHistoryLimit = 32;
+        if (confirmedReplies_.size() > replyHistoryLimit) {
+            confirmedReplies_.dequeue();
+        }
         respond(socket, {{"accepted", true}});
         notifyStateChanged();
     }

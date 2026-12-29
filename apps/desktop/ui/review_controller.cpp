@@ -122,6 +122,44 @@ bool ReviewController::startAgentBridge()
     emit agentConnectionChanged();
     return true;
 }
+void ReviewController::recordEvent(const QString &event, const RequestIdentity &identity, std::uint64_t revision)
+{
+    if (!bridge_ || !model_) {
+        return;
+    }
+    bridge_->recordEvent({{"event", event},
+                          {"planId", identity.planId},
+                          {"sessionId", identity.sessionId},
+                          {"requestId", identity.requestId},
+                          {"documentId", QString::fromStdString(model_->session()->state().documentId)},
+                          {"revision", QString::number(revision)}});
+}
+void ReviewController::finishProposal(const QString &id, ReviewStatus status)
+{
+    const auto found = agentProposals_.find(id);
+    if (found == agentProposals_.end() || found->second.status != ReviewStatus::Pending) {
+        return;
+    }
+    auto &proposal = found->second;
+    proposal.status = status;
+    if (status == ReviewStatus::Accepted) {
+        proposal.revision = model_->revision();
+        recordEvent("proposal.approved", proposal.identity, proposal.revision);
+    }
+    else {
+        recordEvent(status == ReviewStatus::Rejected ? "proposal.rejected" : "proposal.stale", proposal.identity,
+                    proposal.revision);
+    }
+}
+void ReviewController::documentSaved(std::uint64_t revision)
+{
+    for (auto &[id, proposal] : agentProposals_) {
+        if (proposal.status == ReviewStatus::Accepted && proposal.revision == revision && !proposal.saved) {
+            proposal.saved = true;
+            recordEvent("document.saved", proposal.identity, revision);
+        }
+    }
+}
 void ReviewController::invalidateAgentRequests()
 {
     if (agentRequests_.empty()) {
@@ -131,6 +169,9 @@ void ReviewController::invalidateAgentRequests()
         if (agentRequests_.contains(message.agentRequestId)) {
             message.stale = true;
         }
+    }
+    for (const auto &[id, request] : agentRequests_) {
+        recordEvent("proposal.stale", request.identity, request.legacy.revision);
     }
     agentRequests_.clear();
     bridge_->reset();
@@ -160,6 +201,7 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
     const auto text = reply.value("message").toString();
     const auto replacement = reply.value("replacement");
     const auto edits = reply.value("edits");
+    QString proposalId;
     if (reply.contains("message") &&
         (!reply.value("message").isString() || text.trimmed().isEmpty() || !text.isValidUtf16() ||
          text.contains(QChar::Null) || text.toUtf8().size() > 16384)) {
@@ -210,6 +252,7 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
             return false;
         }
         batchProposals_.emplace(id, std::move(batch));
+        proposalId = id;
     }
     if (replacement.isString()) {
         if (request->second.legacy.taskId.empty()) {
@@ -226,6 +269,7 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
             why = QString::fromUtf8(result.error);
             return false;
         }
+        proposalId = QString::number(queue_->entries().back().request.id);
         for (auto &message : messages_) {
             if (message.agentRequestId == id && !message.anchor.value("taskId").toString().isEmpty()) {
                 message.proposalIndex = queue_->entries().size() - 1;
@@ -245,6 +289,13 @@ bool ReviewController::receiveAgentReply(const QJsonObject &reply, QString &why)
             message.batchId = id;
         }
         messages_.push_back(std::move(message));
+    }
+    if (!proposalId.isEmpty()) {
+        agentProposals_.emplace(proposalId, AgentProposal{identity, request->second.legacy.revision});
+        recordEvent("proposal.received", identity, request->second.legacy.revision);
+    }
+    else {
+        recordEvent("feedback.answered", identity, request->second.legacy.revision);
     }
     agentRequests_.erase(request);
     notify();
@@ -267,6 +318,7 @@ void ReviewController::reset(quick::PlanListModel *model, const QString &planId)
     }
     agentRequests_.clear();
     batchProposals_.clear();
+    agentProposals_.clear();
     messages_.clear();
     queue_ = std::make_unique<ReviewQueue>(model->session(), std::make_shared<ExampleReviewProvider>());
     modelConnection_ =
@@ -275,6 +327,13 @@ void ReviewController::reset(quick::PlanListModel *model, const QString &planId)
             if (currentRevision != revision) {
                 revision = currentRevision;
                 invalidateAgentRequests();
+                for (const auto &[id, candidate] : agentProposals_) {
+                    // Consult the actual proposal, so the synchronous observer during acceptance
+                    // does not mark the proposal being applied as stale.
+                    if (candidate.status == ReviewStatus::Pending && proposal(id).value("status") == "stale") {
+                        finishProposal(id, ReviewStatus::Stale);
+                    }
+                }
             }
             notify();
         });
@@ -440,7 +499,8 @@ bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
         targets.append(QJsonObject::fromVariantMap(it.value().toMap()));
     }
     const RequestIdentity identity{planId_, sessionId_, id};
-    const QJsonObject payload{{"planId", identity.planId},
+    const QJsonObject payload{{"protocolVersion", 1},
+                              {"planId", identity.planId},
                               {"sessionId", identity.sessionId},
                               {"requestId", id},
                               {"blocks", targets},
@@ -458,6 +518,7 @@ bool ReviewController::deliverAgent(const std::vector<Message *> &messages)
         message->agentRequestId = id;
         message->queued = false;
     }
+    recordEvent("feedback.submitted", identity, request.revision);
     bridge_->enqueue(payload);
     return true;
 }
@@ -693,6 +754,9 @@ bool ReviewController::accept(const QString &id, const QString &expectedTaskId)
         if (!result || !result.changed) {
             batch.status = ReviewStatus::Pending;
         }
+        else {
+            finishProposal(id, ReviewStatus::Accepted);
+        }
         return report(result);
     }
     if (!queue_ || !model_ || expectedTaskId.isEmpty() || proposal(id).value("taskId").toString() != expectedTaskId ||
@@ -706,7 +770,14 @@ bool ReviewController::accept(const QString &id, const QString &expectedTaskId)
     }
     bool valid = false;
     const auto number = id.toULongLong(&valid);
-    return valid && report(queue_->accept(number));
+    if (!valid) {
+        return false;
+    }
+    const auto result = queue_->accept(number);
+    if (result && result.changed) {
+        finishProposal(id, ReviewStatus::Accepted);
+    }
+    return report(result);
 }
 bool ReviewController::reject(const QString &id)
 {
@@ -715,6 +786,7 @@ bool ReviewController::reject(const QString &id)
             return report({false, "Proposal is resolved or stale"});
         }
         found->second.status = ReviewStatus::Rejected;
+        finishProposal(id, ReviewStatus::Rejected);
         notify();
         return true;
     }
@@ -723,6 +795,13 @@ bool ReviewController::reject(const QString &id)
     }
     bool valid = false;
     const auto number = id.toULongLong(&valid);
-    return valid && report(queue_->reject(number));
+    if (!valid) {
+        return false;
+    }
+    const auto result = queue_->reject(number);
+    if (result && proposal(id).value("status") == "rejected") {
+        finishProposal(id, ReviewStatus::Rejected);
+    }
+    return report(result);
 }
 } // namespace foluma::desktop

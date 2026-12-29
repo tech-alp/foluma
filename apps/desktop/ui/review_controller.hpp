@@ -37,6 +37,7 @@ class ReviewController final : public QObject
 public:
     explicit ReviewController(QObject *parent = nullptr);
     bool startAgentBridge();
+    void documentSaved(std::uint64_t revision);
     ~ReviewController() override;
     QString agentEndpoint() const;
     bool agentReady() const;
@@ -108,6 +109,15 @@ private:
     };
     bool receiveAgentReply(const QJsonObject &, QString &);
     void invalidateAgentRequests();
+    void recordEvent(const QString &event, const RequestIdentity &, std::uint64_t revision);
+    struct AgentProposal
+    {
+        RequestIdentity identity;
+        std::uint64_t revision;
+        ReviewStatus status = ReviewStatus::Pending;
+        bool saved = false;
+    };
+    void finishProposal(const QString &, ReviewStatus);
     bool validAnchor(const QVariantMap &anchor);
     QString planTask(const QVariantMap &anchor) const;
     bool validComment(const QString &comment);
@@ -127,6 +137,7 @@ private:
     int version_ = 0;
     std::map<QString, AgentRequest> agentRequests_;
     std::map<QString, BatchProposal> batchProposals_;
+    std::map<QString, AgentProposal> agentProposals_;
     std::unique_ptr<agent::AgentBridge> bridge_;
 };
 } // namespace foluma::desktop

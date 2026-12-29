@@ -4158,6 +4158,103 @@ private slots:
         QCOMPARE(file.readAll(), markdown);
     }
 
+    void agentEventsReplayAndOnlySaveTheApprovedDocumentRevision()
+    {
+        DesktopUi ui;
+        const QByteArray original = QByteArray::fromStdString(fixture());
+        QVERIFY(ui.open(original, {1440, 960}));
+        auto *review = ui.host.review();
+        auto *model = ui.host.model();
+        QVERIFY(review->startAgentBridge());
+        const auto endpoint = review->agentEndpoint();
+        auto run = [&](const QStringList &args, const QJsonObject &input, QJsonObject &output) {
+            QProcess cli;
+            cli.start(QStringLiteral(FOLUMA_CLI), args);
+            QVERIFY(cli.waitForStarted());
+            if (!input.isEmpty()) {
+                cli.write(QJsonDocument(input).toJson(QJsonDocument::Compact));
+                cli.closeWriteChannel();
+            }
+            QTRY_COMPARE(cli.state(), QProcess::NotRunning);
+            QCOMPARE(cli.exitCode(), 0);
+            output = QJsonDocument::fromJson(cli.readAllStandardOutput()).object();
+        };
+        const auto quote = model->blocks()->block("b3").value("content").toString();
+        QVERIFY(!quote.isEmpty());
+        QVERIFY(review->queueNote({{"blockId", "b3"},
+                                   {"taskId", "a"},
+                                   {"revision", "0"},
+                                   {"start", 0},
+                                   {"end", quote.size()},
+                                   {"quote", quote}},
+                                  "Edit A"));
+        QProcess poll;
+        poll.start(QStringLiteral(FOLUMA_CLI), {"poll", endpoint});
+        QTRY_VERIFY(review->agentReady());
+        QVERIFY(review->sendMessage());
+        QTRY_COMPARE(poll.state(), QProcess::NotRunning);
+        const auto request = QJsonDocument::fromJson(poll.readAllStandardOutput()).object();
+        QCOMPARE(request.value("protocolVersion"), 1);
+        QVERIFY(request.value("requestId").isString());
+        const QJsonObject reply{{"requestId", request.value("requestId")},
+                                {"planId", request.value("planId")},
+                                {"sessionId", request.value("sessionId")},
+                                {"protocolVersion", 1},
+                                {"edits", QJsonArray{QJsonObject{{"blockId", "b3"}, {"markdown", "Approved text."}}}}};
+        QJsonObject result;
+        run({"reply", endpoint}, reply, result);
+        QCOMPARE(result.value("accepted"), true);
+        run({"reply", endpoint}, reply, result);
+        QCOMPARE(result.value("accepted"), true);
+        const auto proposalId = review->messages().last().toMap().value("id").toString();
+        QVERIFY(review->accept(proposalId, ""));
+        const auto approvedRevision = QString::number(model->revision());
+
+        auto events = [&](const QString &cursor) {
+            QJsonObject response;
+            run({"events", endpoint, "--after", cursor}, {}, response);
+            return response.value("events").toArray();
+        };
+        const auto beforeSave = events("0");
+        QCOMPARE(beforeSave.size(), 3);
+        QCOMPARE(beforeSave.at(0).toObject().value("event"), QJsonValue("feedback.submitted"));
+        QCOMPARE(beforeSave.at(1).toObject().value("event"), QJsonValue("proposal.received"));
+        QCOMPARE(beforeSave.at(2).toObject().value("event"), QJsonValue("proposal.approved"));
+        QCOMPARE(beforeSave.at(2).toObject().value("revision"), QJsonValue(approvedRevision));
+        QCOMPARE(events("0"), beforeSave);
+
+        // A second document has exactly the same persisted contents as A, yet saving it must
+        // not emit an event for A's approval.
+        QFile other(ui.dir.filePath("also-looks-like-a.md"));
+        QVERIFY(other.open(QIODevice::WriteOnly));
+        QCOMPARE(other.write(original), original.size());
+        other.close();
+        QVERIFY(ui.host.openPath(other.fileName()));
+        QVERIFY(ui.host.save());
+        QVERIFY(events("3").isEmpty());
+
+        QVERIFY(ui.host.openPath(ui.file.fileName()));
+        QVERIFY(ui.file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QCOMPARE(ui.file.write("External change\n"), 16);
+        ui.file.close();
+        QVERIFY(!ui.host.save());
+        QVERIFY(events("3").isEmpty());
+
+        QVERIFY(ui.file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QCOMPARE(ui.file.write(original), original.size());
+        ui.file.close();
+        QVERIFY(ui.host.save());
+        QVERIFY(ui.host.save());
+        const auto afterSave = events("3");
+        QCOMPARE(afterSave.size(), 1);
+        const auto saved = afterSave.at(0).toObject();
+        QCOMPARE(saved.value("event"), QJsonValue("document.saved"));
+        QCOMPARE(saved.value("planId"), request.value("planId"));
+        QCOMPARE(saved.value("sessionId"), request.value("sessionId"));
+        QCOMPARE(saved.value("requestId"), request.value("requestId"));
+        QCOMPARE(saved.value("revision"), QJsonValue(approvedRevision));
+    }
+
     void agentBatchAndInlineReply()
     {
         DesktopUi ui;

@@ -495,6 +495,10 @@ bool ViewerController::savePlan(OpenPlan &plan)
         auto snapshot = plan.model->session()->snapshot();
         plan.token = LocalStore::save(plan.path, QByteArray::fromStdString(snapshot.source), plan.token);
         plan.model->session()->markSaved(snapshot);
+        plan.primaryReview.documentSaved(snapshot.revision);
+        for (const auto &review : plan.additionalReviews) {
+            review->documentSaved(snapshot.revision);
+        }
         clearError();
         emit stateChanged();
         return true;
@@ -528,7 +532,12 @@ bool ViewerController::saveAs(const QUrl &url)
         auto token = LocalStore::save(path, QByteArray::fromStdString(snapshot.source), {});
         current().path = path;
         current().token = std::move(token);
-        current().model->session()->markSaved(snapshot);
+        auto &plan = current();
+        plan.model->session()->markSaved(snapshot);
+        plan.primaryReview.documentSaved(snapshot.revision);
+        for (const auto &review : plan.additionalReviews) {
+            review->documentSaved(snapshot.revision);
+        }
         clearError();
         emit modelChanged();
         emit openPlansChanged();

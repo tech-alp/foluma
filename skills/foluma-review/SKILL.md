@@ -28,3 +28,10 @@ Only join a session the user explicitly gives you. Do not edit the plan directly
 4. Poll again while the user wants to review. If a proposal is rejected or its
    document revision is stale, do not resend it. Wait for a fresh request and
    use its identity fields and current block contents. For older requests without planId/sessionId, return only the original requestId.
+
+When a request supplies protocol version 1, use the same CLI path to run
+`events SESSION --after CURSOR` separately when checking an outcome. Start
+with `0`, retain the returned cursor, and correlate events using the original
+routing IDs. A reply ACK is not `proposal.approved`; approval is not
+`document.saved`. If the response reports `historyLost`, do not infer an
+outcome from missing events.

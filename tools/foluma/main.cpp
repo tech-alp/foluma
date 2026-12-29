@@ -35,11 +35,12 @@ int main(int argc, char **argv)
     const QCommandLineOption jsonOption("json", "Output capabilities, check and skills results as JSON.");
     const QCommandLineOption agentOption("agent", "skills: agents to use, comma-separated (claude, codex).", "names");
     const QCommandLineOption dryRunOption("dry-run", "skills: show the changes without making them.");
-    parser.addOptions({jsonOption, agentOption, dryRunOption});
+    const QCommandLineOption afterOption("after", "events: last observed event cursor.", "cursor", "0");
+    parser.addOptions({jsonOption, agentOption, dryRunOption, afterOption});
     parser.addPositionalArgument(
         "command", "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans and flows; "
                    "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
-                   "reply: read a JSON response from stdin.");
+                   "reply: read a JSON response from stdin; events: read proposal lifecycle events.");
     parser.addPositionalArgument("SESSION", "Session identifier provided by Foluma.", "[SESSION]");
     parser.process(app); // Handles --help and unknown options, then exits.
 
@@ -82,10 +83,16 @@ int main(int argc, char **argv)
         }
         return writeJson({{"plugins", plugins}, {"sections", sections}});
     }
-    if (parser.isSet(jsonOption) || args.size() != 2 || args[1].isEmpty() ||
+    if (args.size() == 2 && args[0] == "events" && !args[1].isEmpty()) {
+        const auto response = foluma::agent::sendRequest(
+            args[1], {{"command", "events"}, {"protocolVersion", 1}, {"after", parser.value(afterOption)}}, 5000);
+        return response.contains("error") ? fail(response.value("error").toString(), 1) : writeJson(response);
+    }
+    if (parser.isSet(afterOption) || parser.isSet(jsonOption) || args.size() != 2 || args[1].isEmpty() ||
         (args[0] != "poll" && args[0] != "reply")) {
-        QCommandLineParser::showMessageAndExit(QCommandLineParser::MessageType::Error,
-                                               "Expected 'poll SESSION' or 'reply SESSION'. See --help.\n", 2);
+        QCommandLineParser::showMessageAndExit(
+            QCommandLineParser::MessageType::Error,
+            "Expected 'poll SESSION', 'reply SESSION' or 'events SESSION'. See --help.\n", 2);
     }
     const bool poll = args[0] == "poll";
 
