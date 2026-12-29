@@ -1,6 +1,7 @@
 #include "test_helpers.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <foluma/anchor.hpp>
 #include <foluma/session.hpp>
 
 using namespace foluma;
@@ -321,4 +322,54 @@ TEST_CASE("an image layout marker belongs to the image above it")
     // A malformed marker is not attached.
     Session bad(planCodec(), "![Image](a.png)\n<!-- foluma-image: width=wide -->\n");
     CHECK(bad.state().blocks.size() == 2);
+}
+
+TEST_CASE("persistent text anchors follow a move and reopen without using a session block id")
+{
+    constexpr auto key = "document.md";
+    Session s(planCodec(), "# Topic\n\nFirst.\n\nSecond.\n\nThird.\n");
+    const auto anchor = captureAnchor(s.state(), key, "b3", s.revision(), AnchorKind::Text);
+    REQUIRE(anchor);
+    REQUIRE(s.execute({blockEdit(s, "block.move", "b3", "b2")}, s.revision()));
+    Session reopened(planCodec(), s.state().source);
+    const auto *target = resolveAnchor(reopened.state(), key, *anchor);
+    REQUIRE(target);
+    CHECK(target->id == "b2");
+    CHECK(text(reopened, 1) == "Second.");
+    CHECK_FALSE(resolveAnchor(reopened.state(), "copy.md", *anchor));
+}
+
+TEST_CASE("duplicate or deleted text targets never select another block by position")
+{
+    constexpr auto key = "document.md";
+    Session s(planCodec(), "# Topic\n\nFirst.\n\nSecond.\n");
+    const auto anchor = captureAnchor(s.state(), key, "b2", s.revision(), AnchorKind::Text);
+    REQUIRE(anchor);
+    Session duplicate(planCodec(), "# Topic\n\nFirst.\n\nSecond.\n\nFirst.\n");
+    CHECK_FALSE(resolveAnchor(duplicate.state(), key, *anchor));
+    CHECK_FALSE(captureAnchor(duplicate.state(), key, "b2", duplicate.revision(), AnchorKind::Text));
+    Session deleted(planCodec(), "# Topic\n\nSecond.\n");
+    CHECK_FALSE(resolveAnchor(deleted.state(), key, *anchor));
+}
+
+TEST_CASE("domain anchors distinguish tasks even when their headings are equal")
+{
+    constexpr auto key = "plan.md";
+    Session s(planCodec(), fixture());
+    const auto &before = s.state();
+    const auto first =
+        std::ranges::find_if(before.blocks, [](const Block &b) { return b.type == "task" && b.taskId == "a"; });
+    const auto second =
+        std::ranges::find_if(before.blocks, [](const Block &b) { return b.type == "task" && b.taskId == "b"; });
+    REQUIRE(first != before.blocks.end());
+    REQUIRE(second != before.blocks.end());
+    const auto anchor = captureAnchor(before, key, first->id, s.revision(), AnchorKind::Section);
+    REQUIRE(anchor);
+    const auto secondId = second->id;
+    const auto title = before.source.substr(first->begin, first->end - first->begin);
+    REQUIRE(s.execute({blockEdit(s, "block.text", secondId, title)}, s.revision()));
+    Session reopened(planCodec(), s.state().source);
+    const auto *target = resolveAnchor(reopened.state(), key, *anchor);
+    REQUIRE(target);
+    CHECK(target->taskId == "a");
 }
