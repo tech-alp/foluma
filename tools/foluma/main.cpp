@@ -6,8 +6,10 @@
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QUuid>
 #include <cstdio>
 #include <foluma/catalog.hpp>
+#include <foluma/templates.hpp>
 
 int foluma::cli::writeJson(const QJsonObject &object)
 {
@@ -17,6 +19,17 @@ int foluma::cli::writeJson(const QJsonObject &object)
 namespace
 {
 using foluma::cli::writeJson;
+QJsonArray templateCatalog()
+{
+    QJsonArray result;
+    for (const auto &entry : foluma::templates()) {
+        result.append(QJsonObject{{"id", QString::fromUtf8(entry.id)},
+                                  {"title", QString::fromUtf8(entry.title)},
+                                  {"documentType", QString::fromUtf8(entry.documentType)},
+                                  {"version", int(entry.version)}});
+    }
+    return result;
+}
 int fail(const QString &message, int code)
 {
     std::fputs(qUtf8Printable(message + '\n'), stderr);
@@ -40,7 +53,8 @@ int main(int argc, char **argv)
     parser.addPositionalArgument(
         "command", "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans and flows; "
                    "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
-                   "reply: read a JSON response from stdin; events: read proposal lifecycle events.");
+                   "reply: read a JSON response from stdin; events: read proposal lifecycle events; "
+                   "templates list|new ID|skill ID: list or use bundled Markdown templates.");
     parser.addPositionalArgument("SESSION", "Session identifier provided by Foluma.", "[SESSION]");
     parser.process(app); // Handles --help and unknown options, then exits.
 
@@ -63,6 +77,34 @@ int main(int argc, char **argv)
         }
         return foluma::cli::skills(args[1], agents, parser.isSet(dryRunOption), parser.isSet(jsonOption));
     }
+    if (!args.isEmpty() && args[0] == "templates") {
+        if (args == QStringList{"templates", "list"}) {
+            return writeJson({{"templates", templateCatalog()}});
+        }
+        if (args.size() != 3 || (args[1] != "new" && args[1] != "skill")) {
+            return fail("Expected 'templates list', 'templates new ID', or 'templates skill ID'.", 2);
+        }
+        const auto *entry = foluma::findTemplate(args[2].toStdString());
+        if (!entry) {
+            return fail("Unknown template: " + args[2], 2);
+        }
+        if (args[1] == "skill") {
+            if (parser.isSet(jsonOption)) {
+                return writeJson({{"id", args[2]}, {"skill", QString::fromUtf8(entry->guide)}});
+            }
+            return std::fwrite(entry->guide.data(), 1, entry->guide.size(), stdout) == entry->guide.size() ? 0 : 1;
+        }
+        try {
+            const auto source = foluma::startTemplate(*entry, QUuid::createUuid().toString(QUuid::Id128).toStdString());
+            if (parser.isSet(jsonOption)) {
+                return writeJson({{"id", args[2]}, {"markdown", QString::fromStdString(source)}});
+            }
+            return std::fwrite(source.data(), 1, source.size(), stdout) == source.size() ? 0 : 1;
+        }
+        catch (const std::exception &error) {
+            return fail(QString::fromUtf8(error.what()), 1);
+        }
+    }
     if (args == QStringList{"capabilities"}) {
         QJsonArray plugins;
         const auto &registry = foluma::defaultCatalog();
@@ -81,7 +123,7 @@ int main(int argc, char **argv)
                                         {"version", int(section.version)},
                                         {"example", QString::fromStdString(section.example)}});
         }
-        return writeJson({{"plugins", plugins}, {"sections", sections}});
+        return writeJson({{"plugins", plugins}, {"sections", sections}, {"templates", templateCatalog()}});
     }
     if (args.size() == 2 && args[0] == "events" && !args[1].isEmpty()) {
         const auto response = foluma::agent::sendRequest(

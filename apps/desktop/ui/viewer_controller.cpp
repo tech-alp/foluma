@@ -18,6 +18,7 @@
 #include <foluma/catalog.hpp>
 #include <foluma/flow.hpp>
 #include <foluma/question.hpp>
+#include <foluma/templates.hpp>
 #include <markdown_renderer.hpp>
 
 namespace foluma::desktop
@@ -159,6 +160,47 @@ QVariantList ViewerController::insertableViews(quick::DocumentSession *document)
         entries.push_back(QVariantMap{{"type", QString::fromStdString(view.type)}, {"markdown", snippet}});
     }
     return entries;
+}
+QVariantList ViewerController::documentTemplates() const
+{
+    QVariantList result;
+    for (const auto &entry : foluma::templates()) {
+        result.push_back(QVariantMap{{"id", QString::fromUtf8(entry.id)}, {"title", QString::fromUtf8(entry.title)}});
+    }
+    return result;
+}
+bool ViewerController::newFromTemplate(const QString &id)
+{
+    const auto *entry = findTemplate(id.toStdString());
+    if (!entry) {
+        report(tr("Unknown document template."));
+        return false;
+    }
+    try {
+        auto session = std::make_shared<Session>(
+            documentCodec(), startTemplate(*entry, QUuid::createUuid().toString(QUuid::Id128).toStdString()));
+        if (!session->editable()) {
+            report(QString::fromStdString(session->diagnostic()));
+            return false;
+        }
+        // A starter document is not on disk yet. Keep it dirty until its first successful Save As.
+        session->markSaved({"", 0});
+        auto plan = makePlan(std::make_unique<quick::PlanListModel>(std::move(session)));
+        if (plans_.size() == 1 && current().path.isEmpty() && !pendingChanges() && !hasConversation()) {
+            auto old = std::move(plans_.front());
+            plans_.front() = std::move(plan);
+            notifyPlanChanged();
+        }
+        else {
+            plans_.push_back(std::move(plan));
+            selectPlan(static_cast<int>(plans_.size() - 1));
+        }
+        return true;
+    }
+    catch (const std::exception &error) {
+        report(QString::fromUtf8(error.what()));
+        return false;
+    }
 }
 QString ViewerController::newPlanMarkdown() const
 {

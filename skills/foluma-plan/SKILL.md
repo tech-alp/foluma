@@ -15,3 +15,8 @@ Foluma opens ordinary Markdown. A Foluma plan adds task metadata and optional vi
    and leave unrelated text unchanged.
 4. Run `foluma check FILE.md`. Address the reported errors and check again. Do not
    report the plan as validated unless the check passes.
+
+For a new document, choose an ID listed in `capabilities.templates` when a
+starter fits. Read `foluma templates skill ID`, and use
+`foluma templates new ID` to start an architecture review, implementation plan,
+or API flow with a fresh document ID. Run `foluma check` on the finished file.

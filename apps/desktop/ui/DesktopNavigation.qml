@@ -182,7 +182,7 @@ Rectangle {
                 spacing: 1
                 Repeater {
                     id: plans
-                    model: nav.controller.path ? nav.controller.openPlans : []
+                    model: nav.controller.path || nav.controller.model.dirty ? nav.controller.openPlans : []
                     delegate: PlanBranch {}
                 }
                 Text {

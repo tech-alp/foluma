@@ -2057,6 +2057,42 @@ private slots:
         QVERIFY(!ui.host.review()->queueNote(anchor, "Say where"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void builtInTemplateWorksFromDesktopAndTheCli()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Existing document\n", {1080, 620}));
+        QVERIFY(ui.click("openDocumentMenu"));
+        QTRY_VERIFY(ui.shown("newFromTemplateAction"));
+        QVERIFY(ui.click("newFromTemplateAction"));
+        QTRY_VERIFY(ui.shown("commandPaletteSearch"));
+        ui.typeText("api flow");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.host.model()->source().startsWith("# API flow"));
+        QVERIFY(ui.host.path().isEmpty());
+        QVERIFY(ui.host.pendingChanges());
+        QCOMPARE(ui.host.openPlans().size(), 2);
+
+        const auto file = ui.dir.filePath("created.md");
+        QVERIFY(ui.host.saveAs(QUrl::fromLocalFile(file)));
+        QVERIFY(!ui.host.pendingChanges());
+        QProcess cli;
+        cli.start(QStringLiteral(FOLUMA_CLI), {"check", file, "--json"});
+        QVERIFY(cli.waitForFinished());
+        QCOMPARE(cli.exitCode(), 0);
+        const auto checked = QJsonDocument::fromJson(cli.readAllStandardOutput()).object();
+        QCOMPARE(checked.value("files").toArray().at(0).toObject().value("steps"), 2);
+
+        cli.start(QStringLiteral(FOLUMA_CLI), {"templates", "new", "api-flow"});
+        QVERIFY(cli.waitForFinished());
+        QCOMPARE(cli.exitCode(), 0);
+        auto cliSource = QString::fromUtf8(cli.readAllStandardOutput());
+        auto desktopSource = ui.host.model()->source();
+        QVERIFY(cliSource != desktopSource);
+        const auto identity = QRegularExpression(R"(documentId":"[0-9a-f]{32})");
+        cliSource.replace(identity, "documentId\":\"generated");
+        desktopSource.replace(identity, "documentId\":\"generated");
+        QCOMPARE(cliSource, desktopSource);
+    }
     void documentMenuSitsBesideTheConversationToggle()
     {
         DesktopUi ui;

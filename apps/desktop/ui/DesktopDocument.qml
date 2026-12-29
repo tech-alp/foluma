@@ -75,6 +75,7 @@ Item {
     property int leadingInset: 0
     readonly property int bodySize: (width >= 570 ? 16 : 15) + textOffset
     signal openRequested
+    signal templateRequested
     signal toggleConversation
     signal saveAsRequested
     signal reloadRequested
@@ -388,6 +389,13 @@ Item {
             background: RaisedSurface {}
             DesktopMenuItem {
                 theme: doc.theme
+                objectName: "newFromTemplateAction"
+                symbol: "file-plus"
+                text: qsTr("New from template…")
+                onTriggered: doc.templateRequested()
+            }
+            DesktopMenuItem {
+                theme: doc.theme
                 objectName: "undoDocumentAction"
                 symbol: "arrow-u-up-left"
                 text: qsTr("Undo")
@@ -405,17 +413,21 @@ Item {
                 theme: doc.theme
                 symbol: "floppy-disk"
                 text: qsTr("Save")
-                enabled: !!doc.controller.path
+                enabled: !!doc.controller.path || doc.controller.model.dirty
                 onTriggered: {
-                    if (doc.commitActiveEdit())
+                    if (!doc.commitActiveEdit())
+                        return;
+                    if (doc.controller.path)
                         doc.controller.save();
+                    else
+                        doc.saveAsRequested();
                 }
             }
             DesktopMenuItem {
                 theme: doc.theme
                 symbol: "floppy-disk"
                 text: qsTr("Save As…")
-                enabled: !!doc.controller.path
+                enabled: !!doc.controller.path || doc.controller.model.dirty
                 onTriggered: doc.saveAsRequested()
             }
             DesktopMenuItem {

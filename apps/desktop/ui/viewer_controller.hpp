@@ -33,6 +33,8 @@ public:
     foluma::quick::PlanListModel *model() const { return current().model.get(); }
     QUrl pendingLink() const { return pendingLink_; }
     Q_INVOKABLE QString newPlanMarkdown() const;
+    Q_INVOKABLE QVariantList documentTemplates() const;
+    Q_INVOKABLE bool newFromTemplate(const QString &id);
     // The available catalog views for a document snapshot, excluding existing views.
     Q_INVOKABLE QVariantList insertableViews(foluma::quick::DocumentSession *document) const;
     Q_INVOKABLE QString imageMarkdown(const QUrl &selected);

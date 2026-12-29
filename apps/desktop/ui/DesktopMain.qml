@@ -170,10 +170,25 @@ SK.ApplicationWindow {
         objectName: "commandPalette"
         theme: window.theme
     }
+    function templateCommands(): var {
+        return controller.documentTemplates().map(entry => ({
+                    group: qsTr("New from template"),
+                    label: entry.title,
+                    symbol: "file-plus",
+                    shortcut: "",
+                    run: () => controller.newFromTemplate(entry.id)
+                }));
+    }
+    function openTemplatePalette(): void {
+        if (!document.commitActiveEdit())
+            return;
+        commandPalette.commands = templateCommands();
+        commandPalette.open();
+    }
     function openCommandPalette(): void {
         if (!document.commitActiveEdit())
             return;
-        const list = document.commands();
+        const list = [...document.commands(), ...templateCommands()];
         const add = (group, label, symbol, shortcut, run) => list.push({
                 group,
                 label,
@@ -210,15 +225,19 @@ SK.ApplicationWindow {
     }
     Shortcut {
         sequences: [StandardKey.Save]
-        enabled: !!window.controller.path
+        enabled: !!window.controller.path || window.controller.model.dirty
         onActivated: {
-            if (document.commitActiveEdit())
+            if (!document.commitActiveEdit())
+                return;
+            if (window.controller.path)
                 window.controller.save();
+            else
+                saveDialog.open();
         }
     }
     Shortcut {
         sequences: [StandardKey.SaveAs]
-        enabled: !!window.controller.path
+        enabled: !!window.controller.path || window.controller.model.dirty
         onActivated: saveDialog.open()
     }
     Shortcut {
@@ -370,6 +389,7 @@ SK.ApplicationWindow {
                         // The title row starts 27 px from the window; the name stands 12 px after the toggle.
                         leadingInset: window.showNavigation ? 0 : desktopHeader.width - 15
                         onOpenRequested: openDialog.open()
+                        onTemplateRequested: window.openTemplatePalette()
                         onSaveAsRequested: saveDialog.open()
                         onReloadRequested: window.requestAction("reload", "")
                         conversationOpen: window.showConversation
