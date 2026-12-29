@@ -241,7 +241,7 @@ SK.Frame {
             Layout.alignment: Qt.AlignTop
             Layout.preferredWidth: 22
             Layout.preferredHeight: 22
-            symbol: "chat-circle-text"
+            symbol: !root.dragLayer.commentTask ? "" : root.dragLayer.theme.icon ? "chat-circle-text" : "plus"
             iconSize: 16
             ink: root.palette.placeholderText
             Accessible.name: qsTr("Comment on %1").arg(root.title)
