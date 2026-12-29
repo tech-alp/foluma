@@ -1,6 +1,7 @@
 #include "viewer_controller.hpp"
 #include <QBuffer>
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -357,10 +358,120 @@ bool ViewerController::confirmLink()
     }
     return true;
 }
+namespace
+{
+bool validLocalMessage(const QString &message)
+{
+    return !message.trimmed().isEmpty() && message.isValidUtf16() && !message.contains(QChar::Null) &&
+           message.toUtf8().size() <= 4096;
+}
+QByteArray commentCheckpoint(const Session &session)
+{
+    return QCryptographicHash::hash(QByteArrayView(session.state().source), QCryptographicHash::Sha256);
+}
+} // namespace
+QString ViewerController::OpenPlan::commentKey() const
+{
+    return path.isEmpty() ? id : ViewerController::normalizedPath(path);
+}
+QVariantList ViewerController::localComments() const
+{
+    const auto &plan = current();
+    const auto session = plan.model->session();
+    return plan.comments.rows(session->state(), plan.commentKey(), session->revision());
+}
+bool ViewerController::writeComments(OpenPlan &plan, const QByteArray &checkpoint)
+{
+    QString error;
+    if (!plan.comments.save(plan.path.isEmpty() ? QString{} : plan.commentKey(), checkpoint, error)) {
+        report(tr("Could not save local comments: %1").arg(error));
+        return false;
+    }
+    return true;
+}
+bool ViewerController::addLocalComment(const QVariantMap &selection, const QString &message)
+{
+    auto &plan = current();
+    const auto session = plan.model->session();
+    if (!validLocalMessage(message) || plan.comments.threads.size() >= 64 ||
+        selection.value("revision").toString() != QString::number(session->revision())) {
+        report(tr("Select an up-to-date passage and write a comment of 1–4096 UTF-8 bytes (64 threads per file)."));
+        return false;
+    }
+    const auto blockId = selection.value("blockId").toString();
+    const auto endBlockId = selection.value("endBlockId").toString();
+    const auto kind = selection.value("section").toBool() ? AnchorKind::Section : AnchorKind::Text;
+    if (kind == AnchorKind::Text && !endBlockId.isEmpty() && blockId != endBlockId) {
+        report(tr("Select a passage within one block for a local comment."));
+        return false;
+    }
+    auto anchor = captureAnchor(session->state(), plan.commentKey().toStdString(), blockId.toStdString(),
+                                session->revision(), kind);
+    const auto quote = selection.value("quote").toString();
+    const auto start = selection.value("start").toInt();
+    const auto end = selection.value("end").toInt();
+    if (!anchor || quote.trimmed().isEmpty() || quote.size() > 65536 || start < 0 || end <= start ||
+        end - start != quote.size()) {
+        report(tr("This passage cannot be identified uniquely. Select a single distinct text block or a section."));
+        return false;
+    }
+    plan.comments.threads.push_back(
+        {QUuid::createUuid().toString(QUuid::Id128), quote, start, end, std::move(*anchor), {message.trimmed()}});
+    if (!writeComments(plan, commentCheckpoint(*session))) {
+        plan.comments.threads.pop_back();
+        return false;
+    }
+    clearError();
+    emit localCommentsChanged();
+    return true;
+}
+bool ViewerController::replyToLocalComment(const QString &id, const QString &message)
+{
+    auto &plan = current();
+    const auto found = std::ranges::find(plan.comments.threads, id, &CommentThread::id);
+    if (found == plan.comments.threads.end() || found->resolved || found->messages.size() >= 24 ||
+        !validLocalMessage(message)) {
+        report(tr("Write a comment of 1–4096 UTF-8 bytes in an open thread (24 messages per thread)."));
+        return false;
+    }
+    found->messages.push_back(message.trimmed());
+    if (!writeComments(plan, commentCheckpoint(*plan.model->session()))) {
+        found->messages.removeLast();
+        return false;
+    }
+    clearError();
+    emit localCommentsChanged();
+    return true;
+}
+bool ViewerController::resolveLocalComment(const QString &id, bool resolved)
+{
+    auto &plan = current();
+    const auto found = std::ranges::find(plan.comments.threads, id, &CommentThread::id);
+    if (found == plan.comments.threads.end() || found->resolved == resolved) {
+        return false;
+    }
+    found->resolved = resolved;
+    if (!writeComments(plan, commentCheckpoint(*plan.model->session()))) {
+        found->resolved = !resolved;
+        return false;
+    }
+    clearError();
+    emit localCommentsChanged();
+    return true;
+}
 void ViewerController::bindModel(OpenPlan &plan)
 {
     plan.primaryReview.reset(plan.model.get(), plan.id);
     connect(plan.model.get(), &quick::PlanListModel::sessionChanged, this, &ViewerController::stateChanged);
+    connect(plan.model.get(), &quick::PlanListModel::sessionChanged, this, [this, &plan] {
+        const auto session = plan.model->session();
+        if (plan.comments.refresh(session->state(), plan.commentKey())) {
+            writeComments(plan, commentCheckpoint(*session));
+        }
+        if (&plan == &current() && !plan.comments.threads.empty()) {
+            emit localCommentsChanged();
+        }
+    });
     connect(plan.model.get(), &quick::PlanListModel::draftsChanged, this, &ViewerController::stateChanged);
     connect(plan.model.get(), &quick::PlanListModel::errorOccurred, this, &ViewerController::report);
 }
@@ -427,6 +538,7 @@ void ViewerController::notifyPlanChanged()
     emit activeAgentSessionChanged();
     emit agentSessionsChanged();
     emit openPlansChanged();
+    emit localCommentsChanged();
     emit stateChanged();
 }
 void ViewerController::report(const QString &message)
@@ -454,6 +566,8 @@ bool ViewerController::openPath(const QString &path)
             std::make_shared<Session>(documentCodec(), loaded.source.toStdString())));
         plan->path = absolute;
         plan->token = std::move(loaded.token);
+        plan->comments = CommentBook::load(plan->commentKey(), plan->token);
+        plan->comments.refresh(plan->model->session()->state(), plan->commentKey());
         if (plans_.size() == 1 && current().path.isEmpty() && !pendingChanges() && !hasConversation()) {
             auto old = std::move(plans_.front());
             plans_.front() = std::move(plan);
@@ -498,6 +612,8 @@ bool ViewerController::reload(bool discard)
         current().activeAgentSession = 0;
         current().model = std::move(next);
         current().token = std::move(loaded.token);
+        current().comments = CommentBook::load(current().commentKey(), current().token);
+        current().comments.refresh(current().model->session()->state(), current().commentKey());
         bindModel(current());
         notifyPlanChanged();
         return true;
@@ -542,6 +658,7 @@ bool ViewerController::savePlan(OpenPlan &plan)
             review->documentSaved(snapshot.revision);
         }
         clearError();
+        writeComments(plan, plan.token);
         emit stateChanged();
         return true;
     }
@@ -575,14 +692,19 @@ bool ViewerController::saveAs(const QUrl &url)
         current().path = path;
         current().token = std::move(token);
         auto &plan = current();
+        for (auto &thread : plan.comments.threads) {
+            thread.anchor.documentKey = plan.commentKey().toStdString();
+        }
         plan.model->session()->markSaved(snapshot);
         plan.primaryReview.documentSaved(snapshot.revision);
         for (const auto &review : plan.additionalReviews) {
             review->documentSaved(snapshot.revision);
         }
         clearError();
+        writeComments(plan, plan.token);
         emit modelChanged();
         emit openPlansChanged();
+        emit localCommentsChanged();
         emit stateChanged();
         return true;
     }

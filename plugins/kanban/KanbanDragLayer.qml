@@ -6,6 +6,7 @@ import Foluma.Editor
 
 Item {
     id: root
+    property var commentTask: null
     required property PlanListModel sourceModel
     property bool editable: sourceModel.editable
     onEditableChanged: if (!editable && dragging)

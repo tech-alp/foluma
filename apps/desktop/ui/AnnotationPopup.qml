@@ -10,6 +10,11 @@ SK.Popup {
     required property DesktopTheme theme
     property var anchor: ({})
     property bool triedQueue: false
+    property bool localOnly: false
+    property var saveLocal: null
+    property string localError
+    property bool triedLocal: false
+    signal savedLocally
     property point anchorPoint
     property real anchorBottom
     readonly property real gutter: theme.spacingSmall
@@ -31,7 +36,9 @@ SK.Popup {
     }
     closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
 
-    function showAt(target: var, where: point, blockBottom: real): void {
+    function showAt(target: var, where: point, blockBottom: real, onlyLocal = false): void {
+        localOnly = onlyLocal;
+        triedLocal = false;
         anchor = target;
         anchorPoint = where;
         anchorBottom = blockBottom;
@@ -40,7 +47,18 @@ SK.Popup {
         open();
     }
 
+    function persist(): void {
+        triedLocal = true;
+        if (saveLocal?.(anchor, field.text)) {
+            close();
+            savedLocally();
+        }
+    }
     function enqueue(): void {
+        if (localOnly) {
+            persist();
+            return;
+        }
         if (!field.text.trim())
             return;
         triedQueue = true;
@@ -108,7 +126,7 @@ SK.Popup {
                         id: field
                         objectName: "annotationComment"
                         Accessible.name: qsTr("Note")
-                        placeholderText: qsTr("What should change here?")
+                        placeholderText: card.localOnly ? qsTr("Write a local comment") : qsTr("What should change here?")
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.Wrap
                         font: card.theme.uiFont
@@ -130,9 +148,9 @@ SK.Popup {
                 spacing: 0
                 Text {
                     objectName: "annotationHint"
-                    readonly property string error: card.triedQueue ? card.review.conversationError : ""
+                    readonly property string error: card.triedLocal ? card.localError : card.triedQueue ? card.review.conversationError : ""
                     Layout.fillWidth: true
-                    text: error || qsTr("Waits in Conversation until you send it")
+                    text: error || (card.localOnly ? qsTr("Stored on this device only") : qsTr("Waits in Conversation until you send it"))
                     color: error ? card.theme.error : card.theme.surfaceVariantForeground
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
@@ -147,10 +165,18 @@ SK.Popup {
                 DesktopButton {
                     objectName: "queueAnnotation"
                     key: true
-                    text: qsTr("Add note")
+                    text: card.localOnly ? qsTr("Save comment") : qsTr("Add note")
                     enabled: !!field.text.trim()
                     onClicked: card.enqueue()
                 }
+            }
+            DesktopButton {
+                objectName: "saveAnnotationLocally"
+                Layout.alignment: Qt.AlignRight
+                visible: !card.localOnly && !!card.saveLocal
+                enabled: !!field.text.trim()
+                text: qsTr("Save as local comment")
+                onClicked: card.persist()
             }
         }
     }

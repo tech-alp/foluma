@@ -38,6 +38,7 @@ if(FOLUMA_BUILD_DESKTOP)
         ConversationSuggestion.qml
         changedwords.js
         AnnotationPopup.qml
+        LocalCommentsPopup.qml
         DesktopToasts.qml)
     list(APPEND desktop_import_path TARGET Toastify)
     list(APPEND desktop_import_path IMPORT_PATH "${QavsiMaterial3_QML_IMPORT_DIR}")
@@ -63,6 +64,8 @@ qt_add_qml_module(
     foluma_question_quick
     ${desktop_import_path}
     SOURCES
+    comment_book.hpp
+    comment_book.cpp
     review_controller.hpp
     review_controller.cpp
     viewer_controller.hpp

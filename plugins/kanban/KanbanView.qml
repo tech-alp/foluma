@@ -43,6 +43,7 @@ Control {
     readonly property bool editable: sourceModel.editable && !readOnly
     onEditableChanged: if (!editable && addTaskDialog.opened)
         addTaskDialog.close()
+    property var commentTask: null
     signal selectTask(string id)
     signal columnBorderChangedByUser(bool value)
     signal progressChangedByUser(bool value)
@@ -175,6 +176,7 @@ Control {
     }
     KanbanDragLayer {
         id: boardDrag
+        commentTask: root.commentTask
         theme: root.theme
         anchors.fill: parent
         sourceModel: root.sourceModel

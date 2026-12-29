@@ -241,6 +241,10 @@ Soru kartında kutu `surfaceContainer`, seçenek `surfaceCanvas` ve `radiusSmall
 
 Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler; Qavsi simgesini, açılan kartı ve ipucunu da o verir. Eklenti simgeyi Phosphor adıyla ister, kendi SVG dosyasını ya da elle çizilmiş yolunu taşımaz.
 
+### Yerel yorumlar
+
+Yerel yorum, ajan notundan ayrı bir işlemdir. Metinde seçim araçlarından, Kanban’da karttaki yorum simgesinden, akışta ise adım notu kartından açılır. Yorum penceresi `RaisedCard` yüzeyini ve `MenuRow` satırlarını kullanır; hedef artık yoksa gezinme düğmesi kapanır. Yerel yorumdaki içerik ajana gitmez.
+
 ## Do's and Don'ts
 
 - Bir yüzeyde birden çok `key` düğmesi kullanma.

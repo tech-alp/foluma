@@ -233,6 +233,23 @@ SK.Frame {
         }
         ViewIconButton {
             theme: root.dragLayer.theme
+            objectName: "kanban-comment-" + root.taskId
+            visible: !!root.dragLayer.commentTask
+            enabled: visible && !root.replica
+            opacity: hoverState.hovered || visualFocus ? 1 : 0
+            focusPolicy: Qt.TabFocus
+            Layout.alignment: Qt.AlignTop
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            symbol: "chat-circle-text"
+            iconSize: 16
+            ink: root.palette.placeholderText
+            Accessible.name: qsTr("Comment on %1").arg(root.title)
+            hint: qsTr("Add local comment")
+            onClicked: root.dragLayer.commentTask?.(root.taskId, mapToItem(null, 0, height))
+        }
+        ViewIconButton {
+            theme: root.dragLayer.theme
             objectName: "kanban-delete-" + root.taskId
             // Keeps its place so the title does not reflow on hover.
             visible: root.editable || root.replica

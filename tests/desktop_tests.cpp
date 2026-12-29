@@ -22,6 +22,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTextCursor>
@@ -4700,6 +4701,83 @@ private slots:
         QVERIFY(ui.host.model()->source().contains("Metin", Qt::CaseInsensitive));
         QCOMPARE(ui.host.model()->source().trimmed().size(), 6);
     }
+    void localCommentRemainsOrphanedWhenOneOfTwoIdenticalBlocksDisappears()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("# Topic\n\nFirst.\n\nSecond.\n", {1080, 760}));
+        auto *editor = ui.editor("First.");
+        QVERIFY(editor);
+        QTest::mouseClick(ui.window, Qt::RightButton, Qt::NoModifier, ui.at(editor, 2));
+        QTRY_VERIFY(ui.shown("annotationComment"));
+        ui.typeText("Local only");
+        QVERIFY(ui.click("saveAnnotationLocally"));
+        QTRY_COMPARE(ui.host.localComments().size(), 1);
+        QCOMPARE(ui.host.review()->messages().size(), 0);
+        auto row = [&] { return ui.host.localComments().at(0).toMap(); };
+        const auto id = row().value("id").toString();
+        QVERIFY(ui.host.replyToLocalComment(id, "Follow-up"));
+        QVERIFY(ui.host.resolveLocalComment(id, true));
+        QVERIFY(ui.host.reload());
+        QCOMPARE(row().value("messages").toStringList(), QStringList({"Local only", "Follow-up"}));
+        QVERIFY(row().value("resolved").toBool());
+        const auto original = row().value("anchor").toMap().value("blockId").toString();
+        QVERIFY(!original.isEmpty());
+
+        auto *model = ui.host.model();
+        QVERIFY(!model->blocks()->insertAfter("b3", "First.", model->revision()).isEmpty());
+        QVERIFY(row().value("orphaned").toBool());
+        QVERIFY(model->blocks()->remove({original}, model->revision()));
+        QVERIFY(row().value("orphaned").toBool());
+        QVERIFY(row().value("anchor").toMap().isEmpty());
+        QVERIFY(ui.host.save());
+        QVERIFY(ui.host.reload());
+        QVERIFY(row().value("orphaned").toBool());
+        QVERIFY(ui.click("openDocumentMenu"));
+        QTRY_VERIFY(ui.shown("showLocalCommentsAction"));
+        QVERIFY(ui.click("showLocalCommentsAction"));
+        QVERIFY(ui.host.review()->messages().isEmpty());
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
+    void kanbanWritesLocalCommentsToItsOwnTask()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/../../templates/implementation-plan/starter.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY(ui.open(sample.readAll(), {1080, 960}));
+        QTRY_VERIFY(ui.shown("kanban-comment-implement"));
+        ui.hover(ui.item("kanban-comment-implement"));
+        QVERIFY(ui.click("kanban-comment-implement"));
+        QTRY_VERIFY(ui.shown("annotationComment"));
+        ui.typeText("Remember the task");
+        QVERIFY(ui.click("queueAnnotation"));
+        QTRY_COMPARE(ui.host.localComments().size(), 1);
+        QCOMPARE(ui.host.localComments().at(0).toMap().value("anchor").toMap().value("taskId"), "implement");
+        QVERIFY(ui.host.reload());
+        QCOMPARE(ui.host.localComments().at(0).toMap().value("anchor").toMap().value("taskId"), "implement");
+        QCOMPARE(ui.host.review()->messages().size(), 0);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
+    void flowWritesLocalCommentsToItsOwnStep()
+    {
+        QFile sample(QStringLiteral(FOLUMA_FIXTURES "/note-flow.md"));
+        QVERIFY(sample.open(QIODevice::ReadOnly));
+        DesktopUi ui;
+        QVERIFY(ui.open(sample.readAll(), {1080, 1000}));
+        QVERIFY(ui.click("flowStep_send"));
+        QVERIFY(ui.click("flowAsk"));
+        QTRY_VERIFY(ui.shown("annotationComment"));
+        ui.typeText("Remember the flow step");
+        QVERIFY(ui.click("saveAnnotationLocally"));
+        QTRY_COMPARE(ui.host.localComments().size(), 1);
+        QCOMPARE(ui.host.localComments().at(0).toMap().value("anchor").toMap().value("taskId"), "send");
+        QVERIFY(ui.host.reload());
+        QCOMPARE(ui.host.localComments().at(0).toMap().value("anchor").toMap().value("taskId"), "send");
+        QCOMPARE(ui.host.review()->messages().size(), 0);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
     void noteCardKeepsTheTextWhenThePassageChanged()
     {
         DesktopUi ui;
@@ -4941,6 +5019,7 @@ private slots:
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
+    QStandardPaths::setTestModeEnabled(true);
     DesktopTests tests;
     return QTest::qExec(&tests, argc, argv);
 }

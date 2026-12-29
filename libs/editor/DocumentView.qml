@@ -373,9 +373,12 @@ ListView {
         const rows = Array.from({
             length: blocks.rowCount()
         }, (_, row) => blocks.block(blocks.idAt(row))).filter(data => data.taskId === taskId);
+        if (!rows.length)
+            return {};
         const quote = rows.map((data, at) => at ? data.markdown.trim() : data.content).join("\n\n");
         const anchor = anchorFor(rows[0].blockId, 0, quote.length, quote);
         anchor.endBlockId = rows[rows.length - 1].blockId;
+        anchor.section = true;
         return anchor;
     }
     function clearSelection(): void {

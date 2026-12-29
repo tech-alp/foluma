@@ -104,6 +104,13 @@ Item {
             return;
         noteRequested(anchor);
     }
+    function startLocalComment(): void {
+        const anchor = page.selection;
+        if (!anchor.quote?.trim())
+            return;
+        const where = Qt.point(selectionBar.x, selectionBar.y);
+        annotation.showAt(anchor, where, where.y + selectionBar.height, true);
+    }
     function insertBlock(markdown: string): void {
         page.insertAfter(insertTarget, markdown);
     }
@@ -347,6 +354,7 @@ Item {
         }
         function onModelChanged(): void {
             annotation.close();
+            localComments.close();
             doc.revealedAnchor = null;
             page.cancelDrag();
             page.clearSelection();
@@ -393,6 +401,13 @@ Item {
                 symbol: "file-plus"
                 text: qsTr("New from template…")
                 onTriggered: doc.templateRequested()
+            }
+            DesktopMenuItem {
+                theme: doc.theme
+                objectName: "showLocalCommentsAction"
+                symbol: "chat-circle-text"
+                text: qsTr("Local comments")
+                onTriggered: localComments.open()
             }
             DesktopMenuItem {
                 theme: doc.theme
@@ -779,6 +794,10 @@ Item {
             Kanban.KanbanBlock {
                 host: page
                 actionSpacing: doc.theme.spacingUnit
+                commentTask: (taskId, scenePoint) => {
+                    const where = doc.mapFromItem(null, scenePoint.x, scenePoint.y);
+                    annotation.showAt(page.sectionAnchor(taskId), where, where.y, true);
+                }
             },
             Plan.PlanMapBlock {
                 host: page
@@ -1195,6 +1214,13 @@ Item {
                 shortcut: "Ctrl+Alt+M"
                 onClicked: doc.requestNote()
             }
+            EditorTool {
+                objectName: "addLocalComment"
+                visible: selectionBar.oneBlock
+                symbol: "note-pencil"
+                hint: qsTr("Add local comment")
+                onClicked: doc.startLocalComment()
+            }
         }
         RowLayout {
             id: linkRow
@@ -1270,9 +1296,18 @@ Item {
         parent: doc
         review: doc.controller.review
         theme: doc.theme
+        saveLocal: (anchor, message) => doc.controller.addLocalComment(anchor, message)
+        localError: doc.controller.error
+        onSavedLocally: doc.notice(qsTr("Local comment saved"))
         onQueued: doc.noteQueued()
         // The selection only marked the passage while the note card was open.
         onClosed: page.clearSelection()
+    }
+    LocalCommentsPopup {
+        id: localComments
+        controller: doc.controller
+        theme: doc.theme
+        onJumpRequested: anchor => doc.revealQuote(anchor)
     }
     // Space above the lower edge that the toolbar covers, for messages that must stay above it.
     readonly property real toolbarSpace: page.bottomInset

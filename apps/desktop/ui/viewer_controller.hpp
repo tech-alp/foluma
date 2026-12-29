@@ -1,5 +1,6 @@
 #pragma once
 
+#include "comment_book.hpp"
 #include "local_store.hpp"
 #include "review_controller.hpp"
 #include <QSize>
@@ -27,6 +28,7 @@ class ViewerController final : public QObject
     Q_PROPERTY(QString path READ path NOTIFY modelChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QUrl pendingLink READ pendingLink NOTIFY pendingLinkChanged)
+    Q_PROPERTY(QVariantList localComments READ localComments NOTIFY localCommentsChanged)
     Q_PROPERTY(bool pendingChanges READ pendingChanges NOTIFY stateChanged)
 public:
     explicit ViewerController(QObject *parent = nullptr);
@@ -35,6 +37,10 @@ public:
     Q_INVOKABLE QString newPlanMarkdown() const;
     Q_INVOKABLE QVariantList documentTemplates() const;
     Q_INVOKABLE bool newFromTemplate(const QString &id);
+    QVariantList localComments() const;
+    Q_INVOKABLE bool addLocalComment(const QVariantMap &selection, const QString &message);
+    Q_INVOKABLE bool replyToLocalComment(const QString &id, const QString &message);
+    Q_INVOKABLE bool resolveLocalComment(const QString &id, bool resolved);
     // The available catalog views for a document snapshot, excluding existing views.
     Q_INVOKABLE QVariantList insertableViews(foluma::quick::DocumentSession *document) const;
     Q_INVOKABLE QString imageMarkdown(const QUrl &selected);
@@ -85,6 +91,7 @@ signals:
     void activeAgentSessionChanged();
     void pendingLinkChanged();
     void stateChanged();
+    void localCommentsChanged();
     void errorChanged();
 
 private:
@@ -95,6 +102,8 @@ private:
         QByteArray token;
         std::unique_ptr<quick::PlanListModel> model;
         ReviewController primaryReview;
+        CommentBook comments;
+        QString commentKey() const;
         std::vector<std::unique_ptr<ReviewController>> additionalReviews;
         int activeAgentSession = 0;
         bool pendingChanges() const;
@@ -108,6 +117,7 @@ private:
     static QString normalizedPath(const QString &);
     std::unique_ptr<OpenPlan> makePlan(std::unique_ptr<quick::PlanListModel>);
     bool savePlan(OpenPlan &);
+    bool writeComments(OpenPlan &, const QByteArray &checkpoint);
     void connectReview(ReviewController *);
     std::vector<std::unique_ptr<OpenPlan>> plans_;
     int activePlan_ = 0;
