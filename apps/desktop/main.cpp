@@ -7,6 +7,7 @@
 #include <QQuickItem>
 #include <QTimer>
 #include <functional>
+#include <memory>
 #include <utility>
 #ifdef FOLUMA_WITH_QWINDOWKIT
 #include <QWKQuick/quickwindowagent.h>
@@ -63,8 +64,8 @@ int main(int argc, char **argv)
         }
         qInfo().noquote() << "Fomula agent session:" << controller.review()->agentEndpoint();
     }
-    QQmlApplicationEngine engine;
-    if (!foluma::desktop::configureViewerEngine(engine)) {
+    auto engine = std::make_unique<QQmlApplicationEngine>();
+    if (!foluma::desktop::configureViewerEngine(*engine)) {
         return 2;
     }
     QVariantMap initialProperties{{"controller", QVariant::fromValue(&controller)}};
@@ -72,17 +73,17 @@ int main(int argc, char **argv)
     QWK::QuickWindowAgent *agent = nullptr;
     const auto platform = QGuiApplication::platformName();
     if (platform == "cocoa" || platform == "windows" || platform == "xcb" || platform.startsWith("wayland")) {
-        agent = new QWK::QuickWindowAgent(&engine);
+        agent = new QWK::QuickWindowAgent(engine.get());
         initialProperties.insert("windowKitAgent", QVariant::fromValue(static_cast<QObject *>(agent)));
     }
 #endif
-    engine.setInitialProperties(initialProperties);
-    engine.loadFromModule("Foluma.Desktop", "DesktopMain");
-    if (engine.rootObjects().isEmpty()) {
+    engine->setInitialProperties(initialProperties);
+    engine->loadFromModule("Foluma.Desktop", "DesktopMain");
+    if (engine->rootObjects().isEmpty()) {
         return 1;
     }
 #ifdef FOLUMA_WITH_QWINDOWKIT
-    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    auto *window = qobject_cast<QQuickWindow *>(engine->rootObjects().first());
     if (agent && window->property("windowKitActive").toBool()) {
         const auto registerButton = [&](QWK::WindowAgentBase::SystemButton role, const QString &name) {
             if (auto *button = window->findChild<QQuickItem *>(name)) {
@@ -108,7 +109,7 @@ int main(int argc, char **argv)
         }
     }
 #endif
-    auto *windowRoot = engine.rootObjects().first();
+    auto *windowRoot = engine->rootObjects().first();
     app.openFile = [windowRoot](const QString &path) {
         QMetaObject::invokeMethod(windowRoot, "openExternalPlan", Q_ARG(QString, path));
     };
@@ -120,5 +121,9 @@ int main(int argc, char **argv)
     }
     const auto result = app.exec();
     app.openFile = {};
+    // Render delegates may defer their destruction during native window teardown. Drain them
+    // while the application and Qt's font database are still live.
+    engine.reset();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     return result;
 }
