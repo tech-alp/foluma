@@ -215,6 +215,7 @@ QVariantList CommentBook::rows(const State &state, const QString &key, std::uint
             display.insert("blockId", QString::fromStdString(target->id));
             display.insert("taskId", QString::fromStdString(target->taskId));
             display.insert("revision", QString::number(revision));
+            display.insert("section", thread.anchor.kind == AnchorKind::Section);
             if (thread.anchor.kind == AnchorKind::Text) {
                 display.insert("quote", thread.quote);
                 display.insert("start", thread.start);

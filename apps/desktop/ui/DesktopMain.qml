@@ -386,6 +386,7 @@ SK.ApplicationWindow {
                     spacing: 0
                     DesktopDocument {
                         id: document
+                        commentLayer: window.contentItem
                         objectName: "desktopDocument"
                         theme: window.theme
                         Layout.fillWidth: true

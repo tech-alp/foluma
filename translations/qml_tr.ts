@@ -22,6 +22,22 @@
         <source>Add note</source>
         <translation>Not ekle</translation>
     </message>
+    <message>
+        <source>Write a local comment</source>
+        <translation>Yerel bir yorum yaz</translation>
+    </message>
+    <message>
+        <source>Stored on this device only</source>
+        <translation>Yalnızca bu cihazda saklanır</translation>
+    </message>
+    <message>
+        <source>Save comment</source>
+        <translation>Yorumu kaydet</translation>
+    </message>
+    <message>
+        <source>Save as local comment</source>
+        <translation>Yerel yorum olarak kaydet</translation>
+    </message>
 </context>
 <context>
     <name>CommandPalette</name>
@@ -471,6 +487,10 @@
     <message>
         <source>Copy answers</source>
         <translation>Cevapları kopyala</translation>
+    </message>
+    <message>
+        <source>Local comments</source>
+        <translation>Yerel yorumlar</translation>
     </message>
 </context>
 <context>
@@ -1795,6 +1815,74 @@ Echo the original planId, sessionId and requestId, and either a message string o
     <message>
         <source>Apply the note draft first. Undo in the text field only changes the draft.</source>
         <translation>Önce not taslağını uygula. Metin alanındaki geri alma yalnız taslağı değiştirir.</translation>
+    </message>
+</context>
+<context>
+    <name>ViewCommentButton</name>
+    <message>
+        <source>Add local comment</source>
+        <translation>Yerel yorum ekle</translation>
+    </message>
+    <message numerus="yes">
+        <source>Show %n local comment(s)</source>
+        <translation>
+            <numerusform>%n yerel yorum göster</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>LocalCommentsPopup</name>
+    <message>
+        <source>Local comments</source>
+        <translation>Yerel yorumlar</translation>
+    </message>
+    <message>
+        <source>Add local comment</source>
+        <translation>Yerel yorum ekle</translation>
+    </message>
+    <message>
+        <source>Close local comments</source>
+        <translation>Yerel yorumları kapat</translation>
+    </message>
+    <message>
+        <source>No local comments. Select text or comment on a task or flow step.</source>
+        <translation>Henüz yerel yorum yok. Metin seç veya bir göreve ya da akış adımına yorum ekle.</translation>
+    </message>
+    <message>
+        <source>Target missing</source>
+        <translation>Hedef bulunamadı</translation>
+    </message>
+    <message>
+        <source>Resolved</source>
+        <translation>Çözüldü</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Açık</translation>
+    </message>
+    <message>
+        <source>Reply to local comment</source>
+        <translation>Yerel yorumu yanıtla</translation>
+    </message>
+    <message>
+        <source>Reply on this device</source>
+        <translation>Bu cihazda yanıtla</translation>
+    </message>
+    <message>
+        <source>Reply</source>
+        <translation>Yanıtla</translation>
+    </message>
+    <message>
+        <source>Go to target</source>
+        <translation>Hedefe git</translation>
+    </message>
+    <message>
+        <source>Reopen</source>
+        <translation>Yeniden aç</translation>
+    </message>
+    <message>
+        <source>Resolve</source>
+        <translation>Çöz</translation>
     </message>
 </context>
 </TS>

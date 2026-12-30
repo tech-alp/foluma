@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <foluma/session.hpp>
 #include <limits>
+#include <string_view>
 
 namespace foluma
 {
@@ -109,6 +110,15 @@ Result Session::commit(State candidate, const std::vector<Edit> &edits)
     // All allocations and validation precede the commit, including redo truncation.
     Change change = {state_, candidate, {}};
     for (const auto &edit : edits) {
+        if (edit.operation == "block.text") {
+            const auto block = std::ranges::find(state_.blocks, edit.targetId, &Block::id);
+            const auto *text = std::get_if<std::string>(&edit.value);
+            // A byte-identical replacement in a larger edit did not touch this block.
+            if (block != state_.blocks.end() && text &&
+                *text == std::string_view(state_.source).substr(block->begin, block->end - block->begin)) {
+                continue;
+            }
+        }
         if (edit.operation == "block.text" || edit.operation == "block.remove") {
             change.touchedTextBlocks.push_back(edit.targetId);
         }

@@ -231,21 +231,18 @@ SK.Frame {
                 }
             }
         }
-        ViewIconButton {
+        ViewCommentButton {
+            id: comments
             theme: root.dragLayer.theme
             objectName: "kanban-comment-" + root.taskId
+            count: root.dragLayer.commentCounts[root.taskId] || 0
             visible: !!root.dragLayer.commentTask
             enabled: visible && !root.replica
-            opacity: hoverState.hovered || visualFocus ? 1 : 0
-            focusPolicy: Qt.TabFocus
+            opacity: count || hoverState.hovered || visualFocus ? 1 : 0
             Layout.alignment: Qt.AlignTop
-            Layout.preferredWidth: 22
-            Layout.preferredHeight: 22
-            symbol: !root.dragLayer.commentTask ? "" : root.dragLayer.theme.icon ? "chat-circle-text" : "plus"
-            iconSize: 16
-            ink: root.palette.placeholderText
-            Accessible.name: qsTr("Comment on %1").arg(root.title)
-            hint: qsTr("Add local comment")
+            Layout.preferredWidth: implicitWidth
+            Layout.preferredHeight: implicitHeight
+            Accessible.name: qsTr("%1: %2").arg(root.title).arg(comments.hint)
             onClicked: root.dragLayer.commentTask?.(root.taskId, mapToItem(null, 0, height))
         }
         ViewIconButton {

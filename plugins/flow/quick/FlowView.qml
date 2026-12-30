@@ -11,6 +11,8 @@ Column {
     property bool reducedMotion: false
     // Id of the step shown; the host can keep it while the view is away.
     property string currentId
+    property var commentCounts: ({})
+    property var commentStep: null
 
     readonly property var steps: model.steps
     readonly property int current: Math.max(0, steps.findIndex(step => step.id === currentId))
@@ -142,6 +144,8 @@ Column {
         current: root.current
         trail: root.trail
         choosing: root.choosing
+        commentCounts: root.commentCounts
+        commentStep: root.commentStep
         suggested: root.suggestions.reduce((found, suggestion) => found.concat(suggestion.changes.map(change => change.step)), [])
         movable: root.session.editable
         reducedMotion: root.reducedMotion

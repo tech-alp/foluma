@@ -14,6 +14,10 @@ Controls.AbstractButton {
     property bool lifted: false
     // The agent wants to change this step.
     property bool suggested: false
+    property int commentCount: 0
+    property bool commentsAvailable: false
+    readonly property bool commentPressed: comments.pressed
+    signal commentsRequested(point scenePoint)
     readonly property color ink: current ? theme.currentContent : theme.contentPrimary
     leftPadding: 10
     rightPadding: 10
@@ -43,6 +47,7 @@ Controls.AbstractButton {
             anchors.left: mark.right
             anchors.leftMargin: 8
             anchors.right: parent.right
+            anchors.rightMargin: root.commentsAvailable ? comments.width + 4 : 0
             anchors.verticalCenter: parent.verticalCenter
             Text {
                 width: parent.width
@@ -68,6 +73,21 @@ Controls.AbstractButton {
                 color: root.current ? root.ink : root.theme.contentSecondary
             }
         }
+    }
+    ViewCommentButton {
+        id: comments
+        objectName: "flowComment_" + root.step.id
+        theme: root.theme
+        count: root.commentCount
+        visible: root.commentsAvailable
+        opacity: count || root.hovered || hovered || visualFocus ? 1 : 0
+        anchors {
+            right: parent.right
+            rightMargin: root.rightPadding
+            verticalCenter: parent.verticalCenter
+        }
+        Accessible.name: qsTr("%1: %2").arg(root.step.title).arg(comments.hint)
+        onClicked: root.commentsRequested(mapToItem(null, 0, height))
     }
     background: Rectangle {
         radius: root.theme.radius

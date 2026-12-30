@@ -44,6 +44,7 @@ Control {
     onEditableChanged: if (!editable && addTaskDialog.opened)
         addTaskDialog.close()
     property var commentTask: null
+    property var commentCounts: ({})
     signal selectTask(string id)
     signal columnBorderChangedByUser(bool value)
     signal progressChangedByUser(bool value)
@@ -177,6 +178,7 @@ Control {
     KanbanDragLayer {
         id: boardDrag
         commentTask: root.commentTask
+        commentCounts: root.commentCounts
         theme: root.theme
         anchors.fill: parent
         sourceModel: root.sourceModel

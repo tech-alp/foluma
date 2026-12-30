@@ -8,6 +8,8 @@ ViewBlock {
     required property DocumentView host
     property bool reducedMotion: false
     property string currentId
+    property var commentCounts: ({})
+    property var commentStep: null
     // See FlowView.suggestions.
     property var suggestions: []
     signal linkRequested(url target)
@@ -27,6 +29,8 @@ ViewBlock {
                 session: block.host.session
                 theme: block.host.viewTheme
                 reducedMotion: block.reducedMotion
+                commentCounts: block.commentCounts
+                commentStep: block.commentStep
                 suggestions: block.suggestions
                 onSuggestionDecided: (id, accepted) => block.suggestionDecided(id, accepted)
                 onAskRequested: (stepId, scenePoint) => block.host.annotateRequested(block.host.sectionAnchor(stepId), scenePoint)

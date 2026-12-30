@@ -24,6 +24,7 @@ qt_add_qml_module(
     ViewCard.qml
     ViewIcon.qml
     ViewIconButton.qml
+    ViewCommentButton.qml
     ViewMenuItem.qml
     ViewTheme.qml
     DocumentBlock.qml

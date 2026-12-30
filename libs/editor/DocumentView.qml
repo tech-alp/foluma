@@ -66,6 +66,8 @@ ListView {
     // First image of a file drag over the view, shown as a preview under the pointer.
     property url imageDrag
     property var noteCounts: ({})
+    property var localCommentCounts: ({})
+    signal localCommentsRequested(string blockId)
 
     property string activeBlockId
     // Set by a key press and cleared by the next pointer move: a resting pointer shows no block tools while typing.

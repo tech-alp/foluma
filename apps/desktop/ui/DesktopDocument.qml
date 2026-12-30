@@ -19,6 +19,7 @@ Item {
     required property ViewerController controller
     required property DesktopTheme theme
     required property bool conversationOpen
+    required property Item commentLayer
     readonly property Editor.DocumentBlocks blocks: controller.model.blocks
     // KDE keeps the code colour categories; each colour is set to the Material3 tone of a theme role
     // (40 light, 80 dark) through Qavsi's HCT palette, so it has the contrast of a role colour.
@@ -103,6 +104,32 @@ Item {
         if (!anchor.quote || !anchor.quote.trim())
             return;
         noteRequested(anchor);
+    }
+    readonly property var localCommentCounts: {
+        const blocks = Object.create(null);
+        const sections = Object.create(null);
+        for (const thread of controller.localComments) {
+            if (thread.resolved || thread.orphaned)
+                continue;
+            const anchor = thread.anchor;
+            const counts = anchor.section ? sections : blocks;
+            const key = anchor.section ? anchor.taskId : anchor.blockId;
+            counts[key] = (counts[key] || 0) + 1;
+        }
+        return {
+            blocks,
+            sections
+        };
+    }
+    function addSectionComment(taskId: string, scenePoint: point): void {
+        const where = mapFromItem(null, scenePoint.x, scenePoint.y);
+        annotation.showAt(page.sectionAnchor(taskId), where, where.y, true);
+    }
+    function openSectionComments(taskId: string, scenePoint: point): void {
+        if (localCommentCounts.sections[taskId])
+            localComments.showFor(taskId, true);
+        else
+            addSectionComment(taskId, scenePoint);
     }
     function startLocalComment(): void {
         const anchor = page.selection;
@@ -407,7 +434,7 @@ Item {
                 objectName: "showLocalCommentsAction"
                 symbol: "chat-circle-text"
                 text: qsTr("Local comments")
-                onTriggered: localComments.open()
+                onTriggered: localComments.showFor("", false)
             }
             DesktopMenuItem {
                 theme: doc.theme
@@ -794,10 +821,8 @@ Item {
             Kanban.KanbanBlock {
                 host: page
                 actionSpacing: doc.theme.spacingUnit
-                commentTask: (taskId, scenePoint) => {
-                    const where = doc.mapFromItem(null, scenePoint.x, scenePoint.y);
-                    annotation.showAt(page.sectionAnchor(taskId), where, where.y, true);
-                }
+                commentCounts: doc.localCommentCounts.sections
+                commentTask: (taskId, scenePoint) => doc.openSectionComments(taskId, scenePoint)
             },
             Plan.PlanMapBlock {
                 host: page
@@ -805,6 +830,8 @@ Item {
             Flow.FlowBlock {
                 host: page
                 reducedMotion: doc.reducedMotion
+                commentCounts: doc.localCommentCounts.sections
+                commentStep: (stepId, scenePoint) => doc.openSectionComments(stepId, scenePoint)
                 suggestions: {
                     const review = doc.controller.review;
                     return review.messages.filter(message => message.fromAgent && message.status === "pending").map(message => ({
@@ -857,6 +884,8 @@ Item {
             const found = doc.controller.localTaskImages(markdown, doc.controller.path);
             return found.length ? found[0] : "";
         }
+        localCommentCounts: doc.localCommentCounts.blocks
+        onLocalCommentsRequested: blockId => localComments.showFor(blockId, false)
         noteCounts: {
             const counts = {};
             for (const message of doc.controller.review.messages) {
@@ -1305,9 +1334,11 @@ Item {
     }
     LocalCommentsPopup {
         id: localComments
+        parent: doc.commentLayer
         controller: doc.controller
         theme: doc.theme
         onJumpRequested: anchor => doc.revealQuote(anchor)
+        onAddRequested: (sectionId, scenePoint) => doc.addSectionComment(sectionId, scenePoint)
     }
     // Space above the lower edge that the toolbar covers, for messages that must stay above it.
     readonly property real toolbarSpace: page.bottomInset

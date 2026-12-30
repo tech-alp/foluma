@@ -171,7 +171,7 @@ BlockSweep {
     width: view.blockWidth
     // Items of a checklist are blocks of their own, but stand as close as the items of any list.
     readonly property bool tight: blockType === "check" && (draft.active ? view.draftPrefix.startsWith("- [") : (view.revision, view.blocks.block(view.blocks.idAt(index + 1)).blockType === "check"))
-    readonly property real rowHeight: tight ? body.height - 1 : Math.max(body.height, 28) + 8
+    readonly property real rowHeight: tight ? Math.max(body.height - 1, commentMarker.height) : Math.max(body.height, 28) + 8
     height: rowHeight + (draft.active ? view.spacing + draft.height : 0)
     opacity: view.dragBlockId && index >= view.dragRow && index < view.dragRow + view.dragCount ? 0.4 : 1
 
@@ -194,7 +194,7 @@ BlockSweep {
         id: body
         x: view.gutterWidth + block.inset
         y: 4
-        width: Math.max(0, block.width - x - (block.notes ? 72 : 0))
+        width: Math.max(0, block.width - x - Math.max(block.notes ? 72 : 0, markers.width ? markers.width + 8 : 0))
         // Text selected in a view of a plugin ends the selection of the document, as in any other block.
         onActiveFocusChanged: {
             if (activeFocus && view.embeddedViews[block.blockType]) {
@@ -313,14 +313,30 @@ BlockSweep {
         visible: opacity > 0
         onLoaded: item.block = block
     }
-    Text {
-        objectName: "blockNotes_" + block.blockId
-        visible: block.notes > 0
+    Row {
+        id: markers
         anchors.right: parent.right
         y: Math.max(0, block.firstLineCenter - height / 2)
-        text: qsTr("%n note(s)", "", block.notes)
-        font: view.markerFont
-        color: view.accent
+        spacing: 8
+        Text {
+            objectName: "blockNotes_" + block.blockId
+            visible: block.notes > 0
+            anchors.verticalCenter: parent.verticalCenter
+            text: qsTr("%n note(s)", "", block.notes)
+            font: block.view.markerFont
+            color: block.view.accent
+        }
+        Loader {
+            id: commentMarker
+            active: (block.view.localCommentCounts[block.blockId] || 0) > 0
+            anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: ViewCommentButton {
+                objectName: "blockComments_" + block.blockId
+                theme: block.view.viewTheme
+                count: block.view.localCommentCounts[block.blockId] || 0
+                onClicked: block.view.localCommentsRequested(block.blockId)
+            }
+        }
     }
 
     Component {

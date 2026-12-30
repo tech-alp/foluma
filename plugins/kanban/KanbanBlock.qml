@@ -6,6 +6,7 @@ import Foluma.Editor
 PlanViewBlock {
     id: block
     property var commentTask: null
+    property var commentCounts: ({})
     property bool showColumnBorder: false
     property bool showProgress: false
     property real actionSpacing: 4
@@ -22,6 +23,7 @@ PlanViewBlock {
                 id: kanban
                 fitContents: true
                 commentTask: block.commentTask
+                commentCounts: block.commentCounts
                 theme: block.theme
                 showColumnBorder: block.showColumnBorder
                 showProgress: block.showProgress

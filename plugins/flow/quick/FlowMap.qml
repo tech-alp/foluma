@@ -19,6 +19,8 @@ Rectangle {
     property bool choosing: false
     // Ids of the steps that the agent wants to change.
     property var suggested: []
+    property var commentCounts: ({})
+    property var commentStep: null
     // Boxes can be moved.
     property bool movable: false
     property bool reducedMotion: false
@@ -435,6 +437,9 @@ Rectangle {
                     passed: root.trail.includes(index)
                     lifted: carried
                     suggested: root.suggested.includes(step.id)
+                    commentCount: root.commentCounts[step.id] || 0
+                    commentsAvailable: !!root.commentStep
+                    onCommentsRequested: point => root.commentStep?.(step.id, point)
                     font.family: root.theme.fontFamily
                     Accessible.description: root.movable ? qsTr("Drag to move, or press Alt and an arrow key") : ""
                     onClicked: root.picked(index)
@@ -468,7 +473,7 @@ Rectangle {
                     DragHandler {
                         id: pointer
                         property point grip
-                        enabled: root.movable
+                        enabled: root.movable && !card.commentPressed
                         target: null
                         cursorShape: active ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                         onActiveChanged: {

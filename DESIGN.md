@@ -243,7 +243,7 @@ Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif ad
 
 ### Yerel yorumlar
 
-Yerel yorum, ajan notundan ayrı bir işlemdir. Metinde seçim araçlarından, Kanban’da karttaki yorum simgesinden, akışta ise adım notu kartından açılır. Yorum penceresi `RaisedCard` yüzeyini ve `MenuRow` satırlarını kullanır; hedef artık yoksa gezinme düğmesi kapanır. Yerel yorumdaki içerik ajana gitmez.
+Yerel yorum, ajan notundan ayrı bir işlemdir. Metinde seçim araçlarından, Kanban’da karttaki yorum simgesinden, akışta ise adım notu kartından açılır. Metin bloğunun, Kanban kartının ve akış adımının yanında açık yorum sayısı `ViewCommentButton` ile görünür; düğme yalnız o hedefin yorumlarını açar. Yorum penceresi `RaisedCard` yüzeyini ve `MenuRow` satırlarını kullanır; hedefi kayıp yorumlar genel listede kalır ve gezinme düğmeleri kapanır. Yerel yorumdaki içerik ajana gitmez.
 
 ## Do's and Don'ts
 

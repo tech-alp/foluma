@@ -136,6 +136,11 @@ struct DesktopUi
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
         return true;
     }
+    bool captureCommentView(const QString &name) const
+    {
+        const auto path = qEnvironmentVariable("FOLUMA_COMMENT_CAPTURE");
+        return path.isEmpty() || window->grabWindow().save(QDir(path).filePath(name + ".png"));
+    }
     void typeText(const QByteArray &input)
     {
         for (const auto ch : input) {
@@ -4702,6 +4707,83 @@ private slots:
         QVERIFY(ui.host.model()->source().contains("Metin", Qt::CaseInsensitive));
         QCOMPARE(ui.host.model()->source().trimmed().size(), 6);
     }
+    void textCommentMarkerOpensOnlyItsThreadsAndKeepsUnchangedTarget()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {720, 760}));
+        auto *model = ui.host.model();
+        const auto session = model->session();
+        const auto first = QString::fromStdString(session->state().blocks[0].id);
+        const auto second = QString::fromStdString(session->state().blocks[1].id);
+        const auto annotate = [&](const QString &id, const QString &quote, const QString &message) {
+            return ui.host.addLocalComment({{"blockId", id},
+                                            {"revision", QString::number(session->revision())},
+                                            {"quote", quote},
+                                            {"start", 0},
+                                            {"end", quote.size()}},
+                                           message);
+        };
+        const auto marker = "blockComments_" + first;
+        QVERIFY(!ui.shown(marker));
+        QVERIFY(annotate(first, "First.", "First note"));
+        QVERIFY(annotate(first, "First.", "Another note"));
+        QVERIFY(annotate(second, "Second.", "Unrelated note"));
+        const auto firstId = ui.host.localComments().at(0).toMap().value("id").toString();
+        const auto anotherId = ui.host.localComments().at(1).toMap().value("id").toString();
+        const auto unrelatedId = ui.host.localComments().at(2).toMap().value("id").toString();
+        QVERIFY(ui.host.resolveLocalComment(anotherId, true));
+        QVERIFY(!model->blocks()->insertAfter(second, "Third.", model->revision()).isEmpty());
+        QTRY_VERIFY(ui.shown(marker));
+        QCOMPARE(ui.item(marker)->property("count").toInt(), 1);
+        QVERIFY(ui.item(marker)->mapToScene(ui.item(marker)->boundingRect().bottomRight()).x() <= ui.window->width());
+        QVERIFY(ui.captureCommentView("text-dark"));
+        if (qEnvironmentVariableIsSet("FOLUMA_COMMENT_CAPTURE")) {
+            ui.window->setProperty("darkTheme", false);
+            QTRY_VERIFY(!ui.item("documentScroll")->property("dark").toBool());
+            QVERIFY(ui.captureCommentView("text-light"));
+            ui.window->setProperty("darkTheme", true);
+        }
+        ui.item(marker)->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(ui.shown("localCommentThread_" + firstId));
+        QVERIFY(ui.item("localCommentThread_" + firstId)->width() >= 240);
+        QVERIFY(ui.shown("localCommentThread_" + anotherId));
+        QVERIFY(!ui.shown("localCommentThread_" + unrelatedId));
+        QTRY_VERIFY(ui.shown("localCommentMessage"));
+        QCOMPARE(ui.item("localCommentMessage")->property("text").toString(), "First note");
+        QVERIFY(ui.captureCommentView("text-thread"));
+        QTest::keyClick(ui.window, Qt::Key_Escape);
+        QTRY_VERIFY(!ui.shown("localCommentMessage"));
+        QVERIFY(model->blocks()->setContent(first, "Replacement.", model->revision()));
+        QTRY_VERIFY(!ui.shown(marker));
+        QVERIFY(ui.click("openDocumentMenu"));
+        QTRY_VERIFY(ui.shown("showLocalCommentsAction"));
+        QVERIFY(ui.click("showLocalCommentsAction"));
+        QTRY_VERIFY(ui.shown("localCommentThread_" + firstId));
+        QVERIFY(ui.shown("localCommentThread_" + unrelatedId));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
+    void unchangedTextInMixedChangeSetKeepsItsComment()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {1080, 760}));
+        const auto session = ui.host.model()->session();
+        const auto first = session->state().blocks[0].id;
+        const auto second = session->state().blocks[1].id;
+        QVERIFY(ui.host.addLocalComment({{"blockId", QString::fromStdString(first)},
+                                         {"revision", "0"},
+                                         {"quote", "First."},
+                                         {"start", 0},
+                                         {"end", 6}},
+                                        "Keep me"));
+        const foluma::ChangeSet edit{
+            {{"", first, "block.text", std::string("First.")}, {"", second, "block.text", std::string("Edited.")}}, {}};
+        QVERIFY(session->executeChangeSet(edit, session->revision()));
+        QVERIFY(!ui.host.localComments().at(0).toMap().value("orphaned").toBool());
+        QTRY_VERIFY(ui.shown("blockComments_" + QString::fromStdString(first)));
+    }
+
     void localCommentRemainsOrphanedWhenOneOfTwoIdenticalBlocksDisappears()
     {
         DesktopUi ui;
@@ -4937,6 +5019,17 @@ private slots:
         QVERIFY(ui.host.reload());
         QCOMPARE(ui.host.localComments().at(0).toMap().value("anchor").toMap().value("taskId"), "implement");
         QCOMPARE(ui.host.review()->messages().size(), 0);
+        QTRY_VERIFY(ui.shown("kanban-comment-implement"));
+        QCOMPARE(ui.item("kanban-comment-implement")->property("count").toInt(), 1);
+        QVERIFY(ui.captureCommentView("kanban-dark"));
+        QVERIFY(ui.click("kanban-comment-implement"));
+        QTRY_VERIFY(ui.shown("localCommentMessage"));
+        QCOMPARE(ui.item("localCommentMessage")->property("text").toString(), "Remember the task");
+        QVERIFY(ui.click("addAnotherLocalComment"));
+        QTRY_VERIFY(ui.shown("annotationComment"));
+        ui.typeText("Another task note");
+        QVERIFY(ui.click("queueAnnotation"));
+        QTRY_COMPARE(ui.item("kanban-comment-implement")->property("count").toInt(), 2);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 
@@ -4956,6 +5049,12 @@ private slots:
         QVERIFY(ui.host.reload());
         QCOMPARE(ui.host.localComments().at(0).toMap().value("anchor").toMap().value("taskId"), "send");
         QCOMPARE(ui.host.review()->messages().size(), 0);
+        QTRY_VERIFY(ui.shown("flowComment_send"));
+        QCOMPARE(ui.item("flowComment_send")->property("count").toInt(), 1);
+        QVERIFY(ui.captureCommentView("flow-dark"));
+        QVERIFY(ui.click("flowComment_send"));
+        QTRY_VERIFY(ui.shown("localCommentMessage"));
+        QCOMPARE(ui.item("localCommentMessage")->property("text").toString(), "Remember the flow step");
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 

@@ -9,22 +9,41 @@ SK.Popup {
     required property ViewerController controller
     required property DesktopTheme theme
     signal jumpRequested(var anchor)
+    signal addRequested(string sectionId, point scenePoint)
     property string selectedId
-    readonly property var threads: visible ? controller.localComments : []
+    property string targetId
+    property bool sectionTarget
+    readonly property var threads: visible ? controller.localComments.filter(matchesTarget) : []
     readonly property var currentThread: threads.find(thread => thread.id === selectedId) || null
 
+    function matchesTarget(thread: var): bool {
+        if (!targetId)
+            return true;
+        return !thread.orphaned && thread.anchor.section === sectionTarget && (sectionTarget ? thread.anchor.taskId : thread.anchor.blockId) === targetId;
+    }
+    function showFor(id: string, section: bool): void {
+        targetId = id;
+        sectionTarget = section;
+        selectedId = id ? controller.localComments.find(thread => !thread.resolved && matchesTarget(thread))?.id ?? "" : "";
+        reply.clear();
+        open();
+    }
+
     width: Math.max(1, Math.min(480, parent.width - theme.spacingLarge * 2))
-    height: Math.max(1, Math.min(530, parent.height - theme.spacingLarge * 2))
+    height: Math.max(1, Math.min(targetId ? (threads.length > 1 ? 340 : 246) : 530, parent.height - theme.spacingLarge * 2))
     anchors.centerIn: parent
-    padding: theme.spacingMedium
+    topPadding: theme.spacingMedium
+    bottomPadding: theme.spacingMedium
+    leftPadding: theme.spacingMedium
+    rightPadding: theme.spacingMedium
     focus: true
     modal: true
     closePolicy: SK.Popup.CloseOnEscape | SK.Popup.CloseOnPressOutside
-    onAboutToShow: selectedId = ""
     background: RaisedCard {
         theme: comments.theme
     }
     contentItem: ColumnLayout {
+        clip: true
         spacing: comments.theme.spacingSmall
         RowLayout {
             Layout.fillWidth: true
@@ -34,6 +53,18 @@ SK.Popup {
                 color: comments.theme.surfaceForeground
                 font: comments.theme.titleFont
                 elide: Text.ElideRight
+            }
+            DesktopTool {
+                theme: comments.theme
+                objectName: "addAnotherLocalComment"
+                visible: !!comments.targetId && comments.sectionTarget
+                symbol: "plus"
+                hint: qsTr("Add local comment")
+                onClicked: {
+                    const point = mapToItem(null, 0, height);
+                    comments.close();
+                    comments.addRequested(comments.targetId, point);
+                }
             }
             DesktopTool {
                 theme: comments.theme
@@ -52,6 +83,7 @@ SK.Popup {
         }
         ListView {
             id: list
+            visible: !comments.targetId || comments.threads.length > 1
             Layout.fillHeight: true
             Layout.fillWidth: true
             clip: true
@@ -60,6 +92,7 @@ SK.Popup {
             SK.ScrollBar.vertical: SK.ScrollBar {}
             delegate: MenuRow {
                 required property var modelData
+                objectName: "localCommentThread_" + modelData.id
                 width: list.width
                 theme: comments.theme
                 text: (modelData.orphaned ? qsTr("Target missing") : modelData.resolved ? qsTr("Resolved") : qsTr("Open")) + " · " + modelData.quote.split("\n")[0]
@@ -93,6 +126,7 @@ SK.Popup {
             SK.ScrollBar.vertical: SK.ScrollBar {}
             delegate: Text {
                 required property string modelData
+                objectName: "localCommentMessage"
                 width: messages.width
                 text: modelData
                 textFormat: Text.PlainText
