@@ -113,15 +113,24 @@ SK.ApplicationWindow {
         const active = controller.activePlan;
         confirm.closing = closing;
         confirm.file = fileName;
-        confirm.unsaved = controller.openPlans.filter((plan, index) => (closing || index === active) && (plan.edited || (index === active && !typed))).map(plan => plan.title);
+        confirm.unsaved = controller.openPlans.filter((plan, index) => (closing || index === active) && (plan.edited || (index === active && !typed))).map(plan => plan.title || qsTr("Untitled"));
         confirm.conversation = closing ? controller.workspaceHasConversation : hasConversation;
         return confirm.unsaved.length > 0 || confirm.conversation;
     }
     function continueAction(saveFirst: bool): void {
         if (saveFirst && !document.commitActiveEdit())
             return;
-        if (saveFirst && !(pendingAction === "close" ? controller.saveAllDocuments() : controller.save()))
-            return;
+        if (saveFirst && pendingAction === "close") {
+            const unnamed = controller.openPlans.findIndex(plan => plan.edited && !plan.path);
+            if (unnamed >= 0) {
+                controller.selectPlan(unnamed);
+                saveDialog.resumeClose = true;
+                saveDialog.open();
+                return;
+            }
+            if (!controller.saveAllDocuments())
+                return;
+        }
         if (pendingAction === "close") {
             allowClose = true;
             window.close();
@@ -493,11 +502,18 @@ SK.ApplicationWindow {
     }
     FileDialog {
         id: saveDialog
+        property bool resumeClose: false
         objectName: "saveDialog"
         title: qsTr("Save as a new file")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "md"
-        onAccepted: window.controller.saveAs(selectedFile)
+        onRejected: resumeClose = false
+        onAccepted: {
+            const closeAfterSave = resumeClose;
+            resumeClose = false;
+            if (window.controller.saveAs(selectedFile) && closeAfterSave)
+                window.continueAction(true);
+        }
     }
     LeaveDialog {
         id: confirm

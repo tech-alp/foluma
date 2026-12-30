@@ -103,6 +103,8 @@ private:
         std::unique_ptr<quick::PlanListModel> model;
         ReviewController primaryReview;
         CommentBook comments;
+        std::uint64_t commentRevision = 0;
+        bool commentsPending = false;
         QString commentKey() const;
         std::vector<std::unique_ptr<ReviewController>> additionalReviews;
         int activeAgentSession = 0;
@@ -117,7 +119,8 @@ private:
     static QString normalizedPath(const QString &);
     std::unique_ptr<OpenPlan> makePlan(std::unique_ptr<quick::PlanListModel>);
     bool savePlan(OpenPlan &);
-    bool writeComments(OpenPlan &, const QByteArray &checkpoint);
+    bool writeComments(OpenPlan &, bool markdownSaved = false);
+    bool saveCommentsAfterMarkdown(OpenPlan &);
     void connectReview(ReviewController *);
     std::vector<std::unique_ptr<OpenPlan>> plans_;
     int activePlan_ = 0;

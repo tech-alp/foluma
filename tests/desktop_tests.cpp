@@ -1,5 +1,6 @@
 #include "test_helpers.hpp"
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QDirIterator>
 #include <QElapsedTimer>
@@ -4737,6 +4738,186 @@ private slots:
         QVERIFY(ui.click("showLocalCommentsAction"));
         QVERIFY(ui.host.review()->messages().isEmpty());
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
+    void commentDoesNotFollowTextCopiedByTheSameChangeSet()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {1080, 760}));
+        const auto session = ui.host.model()->session();
+        const auto &blocks = session->state().blocks;
+        QCOMPARE(blocks.size(), 2);
+        const auto first = QString::fromStdString(blocks[0].id);
+        QVERIFY(ui.host.addLocalComment({{"blockId", first},
+                                         {"revision", QString::number(session->revision())},
+                                         {"quote", "First."},
+                                         {"start", 0},
+                                         {"end", 6}},
+                                        "Original"));
+        const foluma::ChangeSet edit{{{"", blocks[0].id, "block.text", std::string("Replacement.")},
+                                      {"", blocks[1].id, "block.text", std::string("First.")}},
+                                     {}};
+        QVERIFY(session->executeChangeSet(edit, session->revision()));
+        QVERIFY(ui.host.localComments().at(0).toMap().value("orphaned").toBool());
+        QVERIFY(ui.host.save());
+        QVERIFY(ui.host.reload());
+        QVERIFY(ui.host.localComments().at(0).toMap().value("orphaned").toBool());
+    }
+
+    void commentOnCopiedTextDoesNotMoveToOriginalOnUndo()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {1080, 760}));
+        const auto session = ui.host.model()->session();
+        const auto &blocks = session->state().blocks;
+        const foluma::ChangeSet edit{{{"", blocks[0].id, "block.text", std::string("Replacement.")},
+                                      {"", blocks[1].id, "block.text", std::string("First.")}},
+                                     {}};
+        QVERIFY(session->executeChangeSet(edit, session->revision()));
+        const auto copied = QString::fromStdString(session->state().blocks[1].id);
+        QVERIFY(ui.host.addLocalComment({{"blockId", copied},
+                                         {"revision", QString::number(session->revision())},
+                                         {"quote", "First."},
+                                         {"start", 0},
+                                         {"end", 6}},
+                                        "Copy only"));
+        QVERIFY(session->undo(session->revision()));
+        QVERIFY(ui.host.localComments().at(0).toMap().value("orphaned").toBool());
+    }
+
+    void savedCommentKeepsItsTargetWhenAnUnrelatedDraftIsDiscarded()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n\nSecond.\n", {1080, 760}));
+        const auto session = ui.host.model()->session();
+        const auto &blocks = session->state().blocks;
+        QVERIFY(ui.host.addLocalComment({{"blockId", QString::fromStdString(blocks[0].id)},
+                                         {"revision", "0"},
+                                         {"quote", "First."},
+                                         {"start", 0},
+                                         {"end", 6}},
+                                        "Original"));
+        const auto id = ui.host.localComments().at(0).toMap().value("id").toString();
+        QVERIFY(session->execute({{"", blocks[1].id, "block.text", std::string("Edited.")}}, session->revision()));
+        QVERIFY(ui.host.replyToLocalComment(id, "Kept reply"));
+        QVERIFY(ui.host.addLocalComment({{"blockId", QString::fromStdString(session->state().blocks[1].id)},
+                                         {"revision", QString::number(session->revision())},
+                                         {"quote", "Edited."},
+                                         {"start", 0},
+                                         {"end", 7}},
+                                        "Discarded with text"));
+        QVERIFY(ui.host.reload(true));
+        QCOMPARE(ui.host.localComments().size(), 1);
+        const auto row = ui.host.localComments().at(0).toMap();
+        QVERIFY(!row.value("orphaned").toBool());
+        QCOMPARE(row.value("messages").toStringList(), QStringList({"Original", "Kept reply"}));
+        QCOMPARE(ui.host.model()->source(), "First.\n\nSecond.\n");
+    }
+
+    void staleCommentWindowCannotOverwriteAnotherWindowsComments()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("First.\n", {1080, 760}));
+        ViewerController other;
+        QVERIFY(other.openPath(ui.file.fileName()));
+        const QVariantMap anchor{{"blockId", QString::fromStdString(ui.host.model()->session()->state().blocks[0].id)},
+                                 {"revision", "0"},
+                                 {"quote", "First."},
+                                 {"start", 0},
+                                 {"end", 6}};
+        QVERIFY(ui.host.addLocalComment(anchor, "From one"));
+        QVERIFY(!other.addLocalComment(anchor, "From two"));
+        QVERIFY(!other.error().isEmpty());
+        QVERIFY(other.reload());
+        QVERIFY(other.addLocalComment(anchor, "From two"));
+        QVERIFY(ui.host.reload());
+        QCOMPARE(ui.host.localComments().size(), 2);
+        QCOMPARE(ui.host.localComments().at(0).toMap().value("messages").toStringList(), QStringList({"From one"}));
+        QCOMPARE(ui.host.localComments().at(1).toMap().value("messages").toStringList(), QStringList({"From two"}));
+    }
+
+    void failedCommentSaveKeepsTheDraftAndCanRetryAfterMarkdownWasWritten()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Existing\n", {1080, 760}));
+        QVERIFY(ui.host.newFromTemplate("api-flow"));
+        const auto session = ui.host.model()->session();
+        const auto &first = session->state().blocks.front();
+        const QVariantMap anchor{{"blockId", QString::fromStdString(first.id)},
+                                 {"revision", QString::number(session->revision())},
+                                 {"quote", "API flow"},
+                                 {"start", 0},
+                                 {"end", 8}};
+        QVERIFY(ui.host.addLocalComment(anchor, "Do not lose"));
+        const auto path = ui.dir.filePath("partial.md");
+        const auto canonical = QFileInfo(ui.dir.path()).canonicalFilePath() + "/partial.md";
+        const auto key = QCryptographicHash::hash(canonical.toUtf8(), QCryptographicHash::Sha256).toHex();
+        const auto blocked = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
+                                 .filePath("comments/" + QString::fromLatin1(key) + ".json");
+        QVERIFY(QDir().mkpath(blocked));
+        struct Cleanup
+        {
+            QString path;
+            ~Cleanup() { QDir().rmdir(path); }
+        } cleanup{blocked};
+        QVERIFY(!ui.host.saveAs(QUrl::fromLocalFile(path)));
+        QCOMPARE(QFileInfo(ui.host.path()).canonicalFilePath(), canonical);
+        QFile written(path);
+        QVERIFY(written.open(QIODevice::ReadOnly));
+        QCOMPARE(written.readAll(), QByteArray::fromStdString(session->state().source));
+        QVERIFY(!ui.host.model()->dirty());
+        QVERIFY(ui.host.pendingChanges());
+        QVERIFY(!ui.host.reload());
+        QCOMPARE(ui.host.localComments().size(), 1);
+        QVERIFY(!ui.window->close());
+        QTRY_VERIFY(ui.shown("leaveProceed"));
+        QVERIFY(ui.click("leaveProceed"));
+        QVERIFY(ui.window->isVisible());
+        QVERIFY(ui.host.pendingChanges());
+        QVERIFY(QDir().rmdir(blocked));
+        QVERIFY(ui.host.saveAllDocuments());
+        QVERIFY(!ui.host.pendingChanges());
+        QVERIFY(ui.host.reload());
+        QCOMPARE(ui.host.localComments().at(0).toMap().value("messages").toStringList(), QStringList({"Do not lose"}));
+    }
+
+    void closeWithUnnamedTemplatePromptsSaveAsAndCanCancel()
+    {
+        DesktopUi ui;
+        QVERIFY(ui.open("Existing\n", {1080, 760}));
+        const auto existing = ui.host.model()->session();
+        const auto first = existing->state().blocks.front().id;
+        QVERIFY(existing->execute({{"", first, "block.text", std::string("Edited")}}, existing->revision()));
+        QVERIFY(ui.host.newFromTemplate("api-flow"));
+        QVERIFY(!ui.window->close());
+        QTRY_VERIFY(ui.shown("leaveProceed"));
+        QVERIFY(ui.click("leaveProceed"));
+        auto *dialog = ui.window->findChild<QObject *>("saveDialog");
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(ui.window->isVisible());
+        QVERIFY(ui.host.path().isEmpty());
+        QVERIFY(ui.host.pendingChanges());
+        QVERIFY(ui.file.open(QIODevice::ReadOnly));
+        QCOMPARE(ui.file.readAll(), "Existing\n");
+        ui.file.close();
+        QVERIFY(!ui.window->close());
+        QTRY_VERIFY(ui.shown("leaveProceed"));
+        QVERIFY(ui.click("leaveProceed"));
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        const auto path = ui.dir.filePath("close.md");
+        // Inject the system dialog result; the window must complete the real saves and close.
+        const auto selected = QUrl::fromLocalFile(path);
+        QVERIFY(dialog->setProperty("selectedFile", selected));
+        QCOMPARE(dialog->property("selectedFile").toUrl(), selected);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accepted"));
+        QTRY_VERIFY2(!ui.window->isVisible(), qPrintable(ui.host.error()));
+        QVERIFY(QFileInfo::exists(path));
+        QVERIFY(ui.file.open(QIODevice::ReadOnly));
+        QCOMPARE(ui.file.readAll(), "Edited\n");
+        QVERIFY(!ui.host.workspaceHasPendingChanges());
     }
 
     void kanbanWritesLocalCommentsToItsOwnTask()

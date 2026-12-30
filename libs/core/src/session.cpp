@@ -76,7 +76,7 @@ Result Session::executeChangeSet(const ChangeSet &set, std::uint64_t expected)
         return result;
     }
     try {
-        return commit(applyChangeSet(set));
+        return commit(applyChangeSet(set), set.replacements);
     }
     catch (const std::exception &error) {
         return {false, error.what()};
@@ -88,13 +88,18 @@ Result Session::execute(const std::vector<Edit> &edits, std::uint64_t expected)
         return result;
     }
     try {
-        return commit(codec_->apply(state_, edits));
+        return commit(codec_->apply(state_, edits), edits);
     }
     catch (const std::exception &error) {
         return {false, error.what()};
     }
 }
-Result Session::commit(State candidate)
+const std::vector<std::string> &Session::touchedTextBlocks() const
+{
+    static const std::vector<std::string> none;
+    return history_.empty() ? none : history_[lastChange_].touchedTextBlocks;
+}
+Result Session::commit(State candidate, const std::vector<Edit> &edits)
 {
     if (candidate.source == state_.source) {
         return {};
@@ -102,7 +107,12 @@ Result Session::commit(State candidate)
     // Ids never repeat in a session, also after undo, so a note cannot move to a newer block.
     const auto next = carryBlockIds(state_, candidate, std::max(nextBlockId_, state_.nextBlockId));
     // All allocations and validation precede the commit, including redo truncation.
-    Change change{state_, candidate};
+    Change change = {state_, candidate, {}};
+    for (const auto &edit : edits) {
+        if (edit.operation == "block.text" || edit.operation == "block.remove") {
+            change.touchedTextBlocks.push_back(edit.targetId);
+        }
+    }
     if (cursor_ == history_.capacity()) {
         history_.reserve(2 * cursor_ + 1);
     }
@@ -111,6 +121,7 @@ Result Session::commit(State candidate)
     state_ = std::move(candidate);
     nextBlockId_ = next;
     cursor_ = history_.size();
+    lastChange_ = cursor_ - 1;
     ++revision_;
     notify();
     return {true, {}};
@@ -125,7 +136,7 @@ Result Session::undo(std::uint64_t expected)
     }
     auto candidate = history_[cursor_ - 1].before;
     state_ = std::move(candidate);
-    --cursor_;
+    lastChange_ = --cursor_;
     ++revision_;
     notify();
     return {true, {}};
@@ -140,7 +151,7 @@ Result Session::redo(std::uint64_t expected)
     }
     auto candidate = history_[cursor_].after;
     state_ = std::move(candidate);
-    ++cursor_;
+    lastChange_ = cursor_++;
     ++revision_;
     notify();
     return {true, {}};

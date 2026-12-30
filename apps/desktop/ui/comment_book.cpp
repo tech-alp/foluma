@@ -6,8 +6,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <algorithm>
 
 namespace foluma::desktop
 {
@@ -40,7 +42,7 @@ QJsonObject encode(const CommentThread &thread)
             {"quote", thread.quote},
             {"messages", QJsonArray::fromStringList(thread.messages)},
             {"resolved", thread.resolved},
-            {"orphaned", thread.orphaned}};
+            {"orphaned", thread.savedOrphaned}};
 }
 } // namespace
 CommentBook CommentBook::load(const QString &path, const QByteArray &fileToken)
@@ -55,6 +57,11 @@ CommentBook CommentBook::load(const QString &path, const QByteArray &fileToken)
         return book;
     }
     const auto bytes = file.read(maxBytes + 1);
+    if (file.error() != QFileDevice::NoError) {
+        book.readError = file.errorString();
+        return book;
+    }
+    book.diskToken_ = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
     const auto root = QJsonDocument::fromJson(bytes).object();
     if (bytes.size() > maxBytes || root.value("version") != 1 || !root.value("threads").isArray() ||
         root.value("threads").toArray().size() > 64) {
@@ -89,14 +96,32 @@ CommentBook CommentBook::load(const QString &path, const QByteArray &fileToken)
         // An external edit could have deleted an original and left a lookalike. Domain IDs
         // are explicit identity; text fingerprints require the same saved source checkpoint.
         const bool orphaned = row.value("orphaned").toBool() || (!section && !sameSource);
-        book.threads.push_back({id, string("quote"), row.value("start").toInt(), row.value("end").toInt(),
-                                std::move(anchor), std::move(messages), row.value("resolved").toBool(), orphaned});
+        book.threads.push_back({id,
+                                string("quote"),
+                                row.value("start").toInt(),
+                                row.value("end").toInt(),
+                                std::move(anchor),
+                                std::move(messages),
+                                row.value("resolved").toBool(),
+                                orphaned,
+                                orphaned,
+                                false,
+                                {}});
     }
     return book;
 }
-bool CommentBook::save(const QString &path, const QByteArray &fileToken, QString &error) const
+bool CommentBook::save(const QString &path, const QByteArray &fileToken, QString &error)
 {
     if (path.isEmpty() || threads.empty()) {
+        return true;
+    }
+    QJsonArray list;
+    for (const auto &thread : threads) {
+        if (!thread.draftOnly) {
+            list.append(encode(thread));
+        }
+    }
+    if (list.isEmpty()) {
         return true;
     }
     if (!readError.isEmpty()) {
@@ -104,17 +129,40 @@ bool CommentBook::save(const QString &path, const QByteArray &fileToken, QString
         return false;
     }
     const auto target = fileName(path);
-    QJsonArray list;
-    for (const auto &thread : threads) {
-        list.append(encode(thread));
-    }
     const auto bytes =
         QJsonDocument(
             QJsonObject{{"version", 1}, {"snapshot", QString::fromLatin1(fileToken.toHex())}, {"threads", list}})
             .toJson(QJsonDocument::Compact);
+    const auto token = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
     if (bytes.size() > maxBytes || target.isEmpty() || !QDir().mkpath(QFileInfo(target).absolutePath())) {
         error = "Cannot store local comments";
         return false;
+    }
+    QLockFile lock(target + ".lock");
+    if (!lock.tryLock(0)) {
+        error = "Local comments are busy or unavailable; retry saving";
+        return false;
+    }
+    QByteArray currentToken;
+    if (QFileInfo::exists(target)) {
+        QFile current(target);
+        if (!current.open(QIODevice::ReadOnly)) {
+            error = current.errorString();
+            return false;
+        }
+        const auto currentBytes = current.read(maxBytes + 1);
+        if (current.error() != QFileDevice::NoError) {
+            error = current.errorString();
+            return false;
+        }
+        currentToken = QCryptographicHash::hash(currentBytes, QCryptographicHash::Sha256);
+    }
+    if (currentToken != diskToken_) {
+        error = "Local comments changed in another window; reload before saving again";
+        return false;
+    }
+    if (token == diskToken_) {
+        return true;
     }
     QSaveFile file(target);
     file.setDirectWriteFallback(false);
@@ -123,18 +171,39 @@ bool CommentBook::save(const QString &path, const QByteArray &fileToken, QString
         error = file.errorString();
         return false;
     }
+    diskToken_ = token;
     return true;
 }
-bool CommentBook::refresh(const State &state, const QString &key)
+void CommentBook::checkpoint()
 {
-    bool changed = false;
     for (auto &thread : threads) {
-        if (!thread.orphaned && !resolveAnchor(state, key.toStdString(), thread.anchor)) {
+        thread.draftOnly = false;
+        thread.savedOrphaned = thread.orphaned;
+    }
+}
+void CommentBook::newLocation()
+{
+    diskToken_.clear();
+    readError.clear();
+}
+void CommentBook::refresh(const State &state, const QString &key, std::span<const std::string> touched)
+{
+    for (auto &thread : threads) {
+        if (thread.orphaned) {
+            continue;
+        }
+        const auto *target = resolveAnchor(state, key.toStdString(), thread.anchor);
+        // The block matcher can give a replaced block's id to a lookalike in the same edit.
+        const bool replaced = thread.anchor.kind == AnchorKind::Text && !thread.boundBlockId.empty() &&
+                              (std::ranges::find(touched, thread.boundBlockId) != touched.end() ||
+                               (target && target->id != thread.boundBlockId));
+        if (!target || replaced) {
             thread.orphaned = true;
-            changed = true;
+        }
+        else {
+            thread.boundBlockId = target->id;
         }
     }
-    return changed;
 }
 QVariantList CommentBook::rows(const State &state, const QString &key, std::uint64_t revision) const
 {

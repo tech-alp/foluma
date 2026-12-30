@@ -483,6 +483,10 @@
 <context>
     <name>DesktopMain</name>
     <message>
+        <source>Untitled</source>
+        <translation>Adsız belge</translation>
+    </message>
+    <message>
         <source>No file open</source>
         <translation>Açık dosya yok</translation>
     </message>
@@ -1666,6 +1670,14 @@ Echo the original planId, sessionId and requestId, and either a message string o
 </context>
 <context>
     <name>foluma::desktop::ViewerController</name>
+    <message>
+        <source>Markdown saved, but local comments could not be saved: %1</source>
+        <translation>Markdown kaydedildi, ancak yerel yorumlar kaydedilemedi: %1</translation>
+    </message>
+    <message>
+        <source>Could not save local comments: %1</source>
+        <translation>Yerel yorumlar kaydedilemedi: %1</translation>
+    </message>
     <message>
         <source>Agent %1</source>
         <translation>Ajan %1</translation>

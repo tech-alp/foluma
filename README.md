@@ -156,6 +156,8 @@ links in the old Codex location `~/.codex/skills`.
 3. For a chat reply, return the same `requestId` and a `message` string via `foluma reply SESSION`. For a proposal, return `edits`: one `{"blockId":"…","markdown":"…"}` per changed block, using the IDs and full Markdown in the request’s `blocks`. Foluma previews the complete package in Conversation. The older single-task `replacement` format still works. Do not edit the file yourself.
 4. Poll again for the next request. One Accept applies the entire package as one undoable edit; Save writes it to disk. Reject changes neither. Edits to the plan invalidate outstanding requests.
 
+Local comments stay on this device. New comments made while a document is unsaved are kept with the draft until Save. If Markdown saves but comments do not, Foluma keeps the comments pending and asks before closing.
+
 Paste a copied bitmap into a saved document with ⌘V on macOS or Ctrl+V on Windows/Linux. Foluma saves a PNG under `images/` next to the Markdown file; text paste is unchanged.
 
 See the [editor gallery](examples/editor-gallery/README.md) for Markdown, Kanban and Plan Map samples. The editor previews GFM tables and highlights fenced code with KDE Syntax Highlighting. Click a table cell to write in it, click a column head to align the column, or a code block to edit its Markdown.
