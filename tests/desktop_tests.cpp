@@ -4746,7 +4746,7 @@ private slots:
         ui.item(marker)->forceActiveFocus(Qt::TabFocusReason);
         QTest::keyClick(ui.window, Qt::Key_Return);
         QTRY_VERIFY(ui.shown("localCommentThread_" + firstId));
-        QVERIFY(ui.item("localCommentThread_" + firstId)->width() >= 240);
+        QTRY_VERIFY(ui.item("localCommentThread_" + firstId)->width() >= 240);
         QVERIFY(ui.shown("localCommentThread_" + anotherId));
         QVERIFY(!ui.shown("localCommentThread_" + unrelatedId));
         QTRY_VERIFY(ui.shown("localCommentMessage"));
@@ -5039,11 +5039,12 @@ private slots:
         QVERIFY(sample.open(QIODevice::ReadOnly));
         DesktopUi ui;
         QVERIFY(ui.open(sample.readAll(), {1080, 1000}));
-        QVERIFY(ui.click("flowStep_send"));
-        QVERIFY(ui.click("flowAsk"));
-        QTRY_VERIFY(ui.shown("annotationComment"));
+        QTRY_VERIFY(ui.shown("flowComment_send"));
+        ui.hover(ui.item("flowComment_send"));
+        QVERIFY(ui.click("flowComment_send"));
+        QTRY_VERIFY(ui.item("annotationComment") && ui.item("annotationComment")->hasActiveFocus());
         ui.typeText("Remember the flow step");
-        QVERIFY(ui.click("saveAnnotationLocally"));
+        QVERIFY(ui.click("queueAnnotation"));
         QTRY_COMPARE(ui.host.localComments().size(), 1);
         QCOMPARE(ui.host.localComments().at(0).toMap().value("anchor").toMap().value("taskId"), "send");
         QVERIFY(ui.host.reload());
