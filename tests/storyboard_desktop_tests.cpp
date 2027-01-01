@@ -188,7 +188,20 @@ private slots:
         QTRY_COMPARE(ui.model()->frames(), 240);
         QCOMPARE(ui.controller.model()->document()->source(), original);
 
+        // Undo recreates the QML delegates. Wait for a real layout/frame before
+        // reading button coordinates; otherwise a not-yet-laid-out input at the
+        // top of the inspector can direct the synthetic click to Remove node.
+        QTRY_COMPARE(ui.item("storyGraph")->property("visibleEdges").toInt(), 5);
+        QTRY_VERIFY(
+            ui.item("storyDisconnect-b") && ui.item("storyDuration") &&
+            ui.item("storyDisconnect-b")->mapToScene(ui.item("storyDisconnect-b")->boundingRect().center()).y() >
+                ui.item("storyDuration")->mapToScene(ui.item("storyDuration")->boundingRect().center()).y());
+        QVERIFY(!ui.window->grabWindow().isNull());
+        QCOMPARE(ui.model()->nodes().size(), 6);
+        QCOMPARE(ui.model()->edges().size(), 5);
         QVERIFY(ui.click("storyDisconnect-b"));
+        QTRY_COMPARE(ui.model()->edges().size(), 4);
+        QCOMPARE(ui.model()->nodes().size(), 6);
         QTRY_COMPARE(ui.item("storyGraph")->property("visibleEdges").toInt(), 4);
         QCOMPARE(ui.model()->frames(), 0);
         QVERIFY(ui.capture("Foluma-Qraft-Storyboard-Ports.png"));
