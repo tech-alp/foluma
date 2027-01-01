@@ -80,8 +80,18 @@ struct Desktop
         const auto *body = item("qraftStoryboard");
         return body ? body->property("storyboard").value<storyboard::StoryboardModel *>() : nullptr;
     }
+    bool displayedFrame() const
+    {
+        // A document revision can recreate both Qt Quick layouts and Qanava's ports.
+        // Drive the next mouse event from the rendered frame, not provisional coordinates.
+        QTest::qWait(100);
+        return !window->grabWindow().isNull();
+    }
     bool click(const QString &objectName, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
     {
+        if (!displayedFrame()) {
+            return false;
+        }
         const auto *target = item(objectName);
         if (!target || !target->isVisible() || !target->isEnabled()) {
             return false;
@@ -95,6 +105,9 @@ struct Desktop
     }
     bool drag(const QString &sourceName, const QString &targetName)
     {
+        if (!displayedFrame()) {
+            return false;
+        }
         const auto *source = item(sourceName);
         const auto *target = item(targetName);
         if (!source || !target || !source->isVisible() || !target->isVisible()) {
@@ -115,6 +128,9 @@ struct Desktop
 
     bool dragTimeline(const QString &sourceName, const QString &targetName, bool before, bool captureMarker = false)
     {
+        if (!displayedFrame()) {
+            return false;
+        }
         const auto *source = item(sourceName);
         const auto *target = item(targetName);
         if (!source || !target || !source->isVisible() || !target->isVisible()) {
