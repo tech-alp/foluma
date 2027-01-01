@@ -172,3 +172,13 @@ Local comments stay on this device. New comments made while a document is unsave
 Paste a copied bitmap into a saved document with ⌘V on macOS or Ctrl+V on Windows/Linux. Foluma saves a PNG under `images/` next to the Markdown file; text paste is unchanged.
 
 See the [editor gallery](examples/editor-gallery/README.md) for Markdown, Kanban and Plan Map samples. The editor previews GFM tables and highlights fenced code with KDE Syntax Highlighting. Click a table cell to write in it, click a column head to align the column, or a code block to edit its Markdown.
+
+## Lisans / License
+
+Foluma'nın özgün kaynak kodu ve belgeleri [Apache License 2.0](LICENSE)
+ile lisanslanmıştır. Üçüncü taraf kaynaklar ve bağımlılıklar kendi lisans
+koşullarını korur; ayrıntılar için [üçüncü taraf bildirimlerine](THIRD_PARTY_NOTICES.md) bakın.
+
+Foluma's original source code and documentation are licensed under
+[Apache License 2.0](LICENSE). Third-party materials remain under their
+own licenses; see [Third-party notices](THIRD_PARTY_NOTICES.md).
