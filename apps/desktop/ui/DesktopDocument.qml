@@ -415,7 +415,7 @@ Item {
         }
         const group = qsTr("Document");
         if (!model.diagnostic)
-            add(group, qsTr("Export PDF…"), "export", "", () => doc.choosePdf());
+            add(group, qsTr("Export…"), "export", "", () => doc.chooseExport());
         // The keys that StandardKey gives the shortcuts of the window.
         const windows = Qt.platform.os === "windows";
         if (model.canUndo && !model.hasDrafts)
@@ -446,14 +446,10 @@ Item {
             value: Text.AlignRight
         }
     ]
-    function choosePdf(): void {
+    function chooseExport(): void {
         if (!commitActiveEdit())
             return;
-        pdfChooser.document = controller.model.document;
-        pdfChooser.expectedRevision = String(controller.model.revision);
-        if (controller.path)
-            pdfChooser.currentFolder = controller.documentFolder();
-        pdfChooser.open();
+        exportDialog.begin();
     }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
         if (!fromDraft && !page.commitActiveEdit())
@@ -571,11 +567,11 @@ Item {
             }
             DesktopMenuItem {
                 theme: doc.theme
-                objectName: "exportPdfAction"
+                objectName: "exportAction"
                 symbol: "export"
-                text: qsTr("Export PDF…")
+                text: qsTr("Export…")
                 enabled: !doc.controller.model.diagnostic
-                onTriggered: doc.choosePdf()
+                onTriggered: doc.chooseExport()
             }
             DesktopMenuItem {
                 theme: doc.theme
@@ -1474,23 +1470,11 @@ Item {
                 page.insertAfter(targetBlock, markdown);
         }
     }
-    FileDialog {
-        id: pdfChooser
-        property Editor.DocumentSession document: null
-        property string expectedRevision
-        objectName: "pdfChooser"
-        title: qsTr("Export a new PDF")
-        fileMode: FileDialog.SaveFile
-        defaultSuffix: "pdf"
-        nameFilters: [qsTr("PDF files (*.pdf)")]
-        onAccepted: {
-            if (document !== doc.controller.model.document || expectedRevision !== String(doc.controller.model.revision)) {
-                doc.notice(qsTr("The document changed. Choose Export PDF again."));
-                return;
-            }
-            if (doc.controller.exportPdf(selectedFile))
-                doc.notice(qsTr("PDF exported"));
-        }
+    DesktopExportDialog {
+        id: exportDialog
+        controller: doc.controller
+        theme: doc.theme
+        onExported: format => doc.notice(qsTr("%1 exported").arg(format))
     }
     FileDialog {
         id: imageChooser

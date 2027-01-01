@@ -43,6 +43,9 @@ int main(int argc, char **argv)
     if (argc > 1 && std::strcmp(argv[1], "pdf") == 0) {
         return foluma::cli::pdf(argc, argv);
     }
+    if (argc > 1 && std::strcmp(argv[1], "export") == 0) {
+        return foluma::cli::exportFile(argc, argv);
+    }
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName("foluma");
 
@@ -62,7 +65,8 @@ int main(int argc, char **argv)
 #ifdef FOLUMA_HAS_SPELLING
         "spell languages | spell DICTIONARY FILE: report Markdown spelling suggestions; "
 #endif
-        "pdf INPUT.md OUTPUT.pdf: static Markdown PDF; attachment DOCUMENT.md FILE: local file reference; "
+        "export formats|FORMAT INPUT.md OUTPUT: export a new file; pdf INPUT.md OUTPUT.pdf: compatibility; attachment "
+        "DOCUMENT.md FILE: local file reference; "
         "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans and flows; "
         "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
         "reply: read a JSON response from stdin; events: read proposal lifecycle events; "

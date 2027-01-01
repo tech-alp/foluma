@@ -1,8 +1,12 @@
+#include "document_export.hpp"
 #include "document_files.hpp"
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QProcess>
 #include <QTemporaryDir>
+#include <QTextDocumentWriter>
 #include <QtTest>
 #include <foluma/markdown.hpp>
 #include <foluma/render.hpp>
@@ -117,6 +121,98 @@ private slots:
         QVERIFY(!files::exportPdf("No overwrite", dir.filePath("dangling.pdf")).isEmpty());
         QVERIFY(QFileInfo(dir.filePath("dangling.pdf")).isSymLink());
         QVERIFY(!QFile::exists(dir.filePath("missing.pdf")));
+    }
+    void registryAndRealFormats()
+    {
+        using namespace files;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto formats = exportFormats();
+        QVERIFY(exportFormat("pdf") == ExportFormat::Pdf);
+        QVERIFY(exportFormat("html") == ExportFormat::Html);
+        QVERIFY(exportFormat("markdown") == ExportFormat::Markdown);
+        QVERIFY(!exportFormat("epub"));
+        QCOMPARE(exportFormat("odt").has_value(), QTextDocumentWriter::supportedDocumentFormats().contains("ODF"));
+        QCOMPARE(formats.size(), exportFormat("odt") ? 4 : 3);
+        const QByteArray source = "# Türkçe\r\n\r\n| Col | Value |\r\n| --- | --- |\r\n| ş | 42 |\r\n\r\n"
+                                  "[Qt](https://doc.qt.io/qt-6/) [local](file:///tmp/private.txt) "
+                                  "[bad](javascript:alert%281%29)\r\n\r\n"
+                                  "![alt](https://example.invalid/img.png)\r\n\r\n<script>alert('no')</script>\r\n\r\n"
+                                  "```cpp\r\nif (a < b) { run(); }\r\n```\r\n";
+        const auto text = QString::fromUtf8(source);
+        const auto md = dir.filePath("snapshot.md");
+        auto result = exportDocument(text, ExportFormat::Markdown, md);
+        QVERIFY2(result, qPrintable(result.error));
+        QCOMPARE(result.bytes, source.size());
+        QCOMPARE(readFile(md), source);
+        const auto htmlPath = dir.filePath("report.html");
+        result = exportDocument(text, ExportFormat::Html, htmlPath);
+        QVERIFY2(result, qPrintable(result.error));
+        const auto html = readFile(htmlPath);
+        QVERIFY(html.startsWith("<!doctype html>"));
+        QVERIFY(html.contains("utf-8"));
+        QVERIFY(html.contains("default-src 'none'"));
+        QVERIFY(html.contains("Türkçe"));
+        QVERIFY(html.contains("<table>"));
+        QVERIFY(html.contains("if (a &lt; b)"));
+        QVERIFY(html.contains("href="));
+        QVERIFY(html.contains("https://doc.qt.io/qt-6/"));
+        QVERIFY(!html.contains("file:///tmp/private.txt"));
+        QVERIFY(!html.contains("javascript:"));
+        QVERIFY(!html.contains("<script>"));
+        QVERIFY(!html.contains("<img"));
+        QVERIFY(!html.contains("example.invalid"));
+        QVERIFY(!exportDocument("replace", ExportFormat::Html, htmlPath));
+        QCOMPARE(readFile(htmlPath), html);
+        const auto pdfPath = dir.filePath("letter.pdf");
+        result = exportDocument(text, ExportFormat::Pdf, pdfPath, {ExportPageSize::Letter, 8});
+        QVERIFY2(result, qPrintable(result.error));
+        const auto pdf = readFile(pdfPath);
+        QVERIFY(pdf.startsWith("%PDF-"));
+        QVERIFY(pdf.contains("612.000000 792.000000") ||
+                pdf.contains("612 792")); // US Letter page dimensions in points.
+        QVERIFY(!exportDocument(text, ExportFormat::Html, dir.filePath("settings.html"), {ExportPageSize::Letter, 8}));
+        QVERIFY(!QFile::exists(dir.filePath("settings.html")));
+        QVERIFY(!exportDocument(text, ExportFormat::Pdf, dir.filePath("invalid.pdf"), {ExportPageSize::A4, 2}));
+        QVERIFY(!exportDocument(text, ExportFormat::Markdown, dir.filePath("bad.txt")));
+        if (exportFormat("odt")) {
+            const auto odt = dir.filePath("report.odt");
+            result = exportDocument(text, ExportFormat::OpenDocument, odt);
+            QVERIFY2(result, qPrintable(result.error));
+            QVERIFY(readFile(odt).startsWith(QByteArray("PK\x03\x04", 4)));
+            QVERIFY(!exportDocument("replace", ExportFormat::OpenDocument, odt));
+        }
+    }
+    void genericCli()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto source = dir.filePath("original.md");
+        const QByteArray original = "# Türkçe\r\n\r\nExact source.\r\n";
+        QVERIFY(writeFile(source, original));
+        QProcess process;
+        process.start(QStringLiteral(FOLUMA_CLI), {"export", "formats"});
+        QVERIFY(process.waitForFinished(20000));
+        QCOMPARE(process.exitCode(), 0);
+        const auto catalog = QJsonDocument::fromJson(process.readAllStandardOutput());
+        QVERIFY(catalog.isObject());
+        const auto formats = catalog.object().value("formats").toArray();
+        QCOMPARE(formats.size(), files::exportFormats().size());
+        const auto md = dir.filePath("copy.md");
+        process.start(QStringLiteral(FOLUMA_CLI), {"export", "markdown", source, md});
+        QVERIFY(process.waitForFinished(20000));
+        QCOMPARE(process.exitCode(), 0);
+        QCOMPARE(readFile(md), original);
+        QCOMPARE(readFile(source), original);
+        const auto pdf = dir.filePath("letter.pdf");
+        process.start(QStringLiteral(FOLUMA_CLI),
+                      {"export", "pdf", source, pdf, "--paper", "letter", "--margins", "24"});
+        QVERIFY(process.waitForFinished(20000));
+        QVERIFY2(process.exitCode() == 0, process.readAllStandardError().constData());
+        QVERIFY(readFile(pdf).contains("612.000000 792.000000") || readFile(pdf).contains("612 792"));
+        process.start(QStringLiteral(FOLUMA_CLI), {"export", "html", source, pdf});
+        QVERIFY(process.waitForFinished(20000));
+        QVERIFY(process.exitCode() != 0);
     }
     void actualCli()
     {

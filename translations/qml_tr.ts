@@ -552,6 +552,14 @@
         <source>Move block down</source>
         <translation>Bloğu aşağı taşı</translation>
     </message>
+    <message>
+        <source>Export…</source>
+        <translation>Dışa aktar…</translation>
+    </message>
+    <message>
+        <source>%1 exported</source>
+        <translation>%1 dışa aktarıldı</translation>
+    </message>
 </context>
 <context>
     <name>DesktopHeader</name>
@@ -1854,6 +1862,18 @@ Echo the original planId, sessionId and requestId, and either a message string o
         <source>Finish the document edits before exporting a PDF.</source>
         <translation>PDF dışa aktarmadan önce belge düzenlemelerini tamamla.</translation>
     </message>
+    <message>
+        <source>Choose a new local export file.</source>
+        <translation>Yeni bir yerel çıktı dosyası seç.</translation>
+    </message>
+    <message>
+        <source>Finish the document edits before exporting.</source>
+        <translation>Dışa aktarmadan önce belge düzenlemelerini tamamla.</translation>
+    </message>
+    <message>
+        <source>Choose an available format and paper size.</source>
+        <translation>Kullanılabilir biçim ve kağıt boyutu seç.</translation>
+    </message>
 </context>
 <context>
     <name>foluma::quick::KanbanMove</name>
@@ -1978,6 +1998,80 @@ Echo the original planId, sessionId and requestId, and either a message string o
     <message>
         <source>Show in folder</source>
         <translation>Klasörde göster</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopExportDialog</name>
+    <message>
+        <source>Export document</source>
+        <translation>Belgeyi dışa aktar</translation>
+    </message>
+    <message>
+        <source>Choose a format for the current document. A new file is created; the original stays unchanged.</source>
+        <translation>Mevcut belge için bir biçim seç. Yeni bir dosya oluşturulur, özgün belge değişmez.</translation>
+    </message>
+    <message>
+        <source>The document changed. Reopen Export.</source>
+        <translation>Belge değişti. Dışa aktarmayı yeniden aç.</translation>
+    </message>
+    <message>
+        <source>Paper size</source>
+        <translation>Kağıt boyutu</translation>
+    </message>
+    <message>
+        <source>Margins</source>
+        <translation>Kenar boşlukları</translation>
+    </message>
+    <message>
+        <source>Narrow · 8 mm</source>
+        <translation>Dar · 8 mm</translation>
+    </message>
+    <message>
+        <source>Standard · 16 mm</source>
+        <translation>Standart · 16 mm</translation>
+    </message>
+    <message>
+        <source>Wide · 24 mm</source>
+        <translation>Geniş · 24 mm</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Exporting…</source>
+        <translation>Dışa aktarılıyor…</translation>
+    </message>
+    <message>
+        <source>Choose destination…</source>
+        <translation>Konum seç…</translation>
+    </message>
+    <message>
+        <source>Export to a new file</source>
+        <translation>Yeni dosyaya dışa aktar</translation>
+    </message>
+</context>
+<context>
+    <name>DocumentExport</name>
+    <message>
+        <source>Printable static document with page settings. Interactive blocks remain source.</source>
+        <translation>Sayfa ayarlarıyla yazdırılabilir statik belge. Etkileşimli bloklar kaynak olarak kalır.</translation>
+    </message>
+    <message>
+        <source>Responsive static web page. Works offline; images appear as alt text.</source>
+        <translation>Duyarlı statik web sayfası. Çevrimdışı çalışır; görseller alternatif metin olarak gösterilir.</translation>
+    </message>
+    <message>
+        <source>Editable static document for compatible word processors.</source>
+        <translation>Uyumlu kelime işlemcilerde düzenlenebilir statik belge.</translation>
+    </message>
+    <message>
+        <source>Exact Markdown snapshot, including interactive source blocks.</source>
+        <translation>Etkileşimli kaynak blokları dahil, birebir Markdown kopyası.</translation>
+    </message>
+    <message>
+        <source>Static Markdown export. Interactive blocks are shown as source; images are represented by their alt text. Linked files are not embedded.</source>
+        <translation>Statik Markdown çıktısı. Etkileşimli bloklar kaynak olarak, görseller alternatif metin olarak gösterilir. Bağlantılı dosyalar gömülmez.</translation>
     </message>
 </context>
 </TS>

@@ -31,7 +31,7 @@ QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’i
 `FEATURE_QWINDOWKIT: true` ekleyin.
 
 [İsteğe bağlı yazım denetimi ve proje arşivi](docs/optional-tools.md), Sonnet ve QuaZip ile
-Markdown dosyalarını değiştirmeden kullanılabilir. Qt yapılarında yerel dosya eki ve statik PDF dışa aktarma da aynı belgede desteklenir.
+Markdown dosyalarını değiştirmeden kullanılabilir. Qt yapılarında yerel dosya eki ve PDF, HTML, ODT, Markdown dışa aktarma da desteklenir.
 
 ## Kaynak ağacı
 

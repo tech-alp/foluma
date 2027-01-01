@@ -60,6 +60,9 @@ public:
     Q_INVOKABLE QString attachmentMarkdown(const QUrl &selected);
     Q_INVOKABLE QVariantMap attachmentInfo(const QString &markdown, const QString &documentPath) const;
     Q_INVOKABLE bool revealAttachment(const QString &markdown);
+    Q_INVOKABLE QVariantList exportFormats() const;
+    Q_INVOKABLE bool exportDocument(const QString &format, const QUrl &destination, const QString &pageSize,
+                                    int marginMillimeters);
     Q_INVOKABLE bool exportPdf(const QUrl &destination);
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();

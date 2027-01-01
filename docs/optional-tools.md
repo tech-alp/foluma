@@ -113,7 +113,7 @@ They use native Qt file and PDF facilities; no Scrite source or new library is n
   explicit click; it does not execute the file. Files are not copied, fetched,
   moved or deleted by the card. Save As into another folder requires the same
   relative files to be present there. Removing/undoing the card never deletes files.
-- **Export PDF…** in the document menu exports the current committed Markdown
+- **Export… → PDF** in the document menu exports the current committed Markdown
   (including unsaved document edits). It creates a new A4 PDF with selectable
   Unicode text, headings, lists, code, tables and HTTP(S) links. It does not
   save the Markdown or include private comment/conversation sidecars. The
@@ -134,3 +134,32 @@ foluma archive pack . plan.md review.zip assets/notes.txt  # optional QuaZip too
 ```
 
 The archive remains opt-in and includes only the explicitly named assets.
+
+## Document export formats
+
+The Qt SDK provides one typed format catalog and writer through
+`Foluma::DocumentFiles` (`document_export.hpp`). The desktop **Export…**
+dialog reads that catalog and shows paper size and margin options only for PDF.
+A document change while the dialog is open invalidates the selected snapshot.
+
+- PDF: native Qt writer, A4 or US Letter, 8/16/24 mm page margins.
+- HTML: standalone responsive static page with a restrictive CSP; no scripts,
+  external images or dependencies. HTTP(S) links require a reader click.
+- ODT: native Qt OpenDocument writer when the current Qt kit supports it.
+- Markdown: exact UTF-8 source snapshot, including interactive block source.
+
+The rendered formats include a visible note explaining that interactive blocks are
+shown as source, images as alt text, and files are not embedded. Export never
+writes the original, saves its dirty state, or replaces an existing destination.
+The project-package command continues to require an explicit saved document and
+a list of assets; it is intentionally separate from snapshot export.
+
+```sh
+foluma export formats
+foluma export pdf plan.md review.pdf --paper letter --margins 16
+foluma export html plan.md review.html
+foluma export odt plan.md review.odt
+foluma export markdown plan.md review.md
+# Existing PDF interface still works:
+foluma pdf plan.md review.pdf
+```

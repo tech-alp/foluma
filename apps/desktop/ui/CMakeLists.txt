@@ -12,6 +12,7 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopMain.qml
         DesktopDocument.qml
         DesktopAttachmentCard.qml
+        DesktopExportDialog.qml
         DesktopNavigation.qml
         DesktopNavigationRow.qml
         searchtext.js

@@ -1,4 +1,5 @@
 #include "viewer_controller.hpp"
+#include "document_export.hpp"
 #include "document_files.hpp"
 #include <QBuffer>
 #include <QClipboard>
@@ -396,24 +397,48 @@ bool ViewerController::revealAttachment(const QString &markdown)
     }
     return true;
 }
-bool ViewerController::exportPdf(const QUrl &destination)
+QVariantList ViewerController::exportFormats() const
+{
+    QVariantList formats;
+    for (const auto &descriptor : files::exportFormats()) {
+        formats.append(QVariantMap{{"id", descriptor.id},
+                                   {"title", descriptor.title},
+                                   {"suffix", descriptor.suffix},
+                                   {"description", descriptor.description},
+                                   {"pageOptions", descriptor.pageOptions}});
+    }
+    return formats;
+}
+bool ViewerController::exportDocument(const QString &format, const QUrl &destination, const QString &pageSize,
+                                      int marginMillimeters)
 {
     if (!destination.isLocalFile() || !destination.authority().isEmpty() || destination.hasQuery() ||
         destination.hasFragment()) {
-        report(tr("Choose a new local PDF file."));
+        report(tr("Choose a new local export file."));
         return false;
     }
     if (!model()->session()->editable() || model()->hasDrafts()) {
-        report(tr("Finish the document edits before exporting a PDF."));
+        report(tr("Finish the document edits before exporting."));
         return false;
     }
-    const auto error = files::exportPdf(model()->source(), destination.toLocalFile());
-    if (!error.isEmpty()) {
-        report(error);
+    const auto selected = files::exportFormat(format);
+    if (!selected || (pageSize != "a4" && pageSize != "letter")) {
+        report(tr("Choose an available format and paper size."));
+        return false;
+    }
+    const auto result = files::exportDocument(
+        model()->source(), *selected, destination.toLocalFile(),
+        {pageSize == "letter" ? files::ExportPageSize::Letter : files::ExportPageSize::A4, marginMillimeters});
+    if (!result) {
+        report(result.error);
         return false;
     }
     clearError();
     return true;
+}
+bool ViewerController::exportPdf(const QUrl &destination)
+{
+    return exportDocument("pdf", destination, "a4", 16);
 }
 bool ViewerController::requestLink(const QUrl &url)
 {

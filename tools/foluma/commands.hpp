@@ -13,6 +13,7 @@ int spell(const QStringList &args);
 #endif
 int attachment(const QStringList &args);
 int pdf(int argc, char **argv);
+int exportFile(int argc, char **argv);
 // Parses each Markdown file as the desktop does. Returns 0 when every file is a valid Foluma plan.
 int check(const QStringList &files, bool json);
 
