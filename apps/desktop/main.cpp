@@ -5,6 +5,9 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <functional>
 #include <memory>
@@ -42,6 +45,8 @@ protected:
 } // namespace
 int main(int argc, char **argv)
 {
+    // The smoke-test settings must outlive both the engine and application.
+    std::unique_ptr<QTemporaryDir> smokeSettings;
     FolumaApplication app(argc, argv);
     foluma::desktop::ViewerController controller;
     QCoreApplication::setApplicationName(QStringLiteral("Fomula"));
@@ -52,6 +57,19 @@ int main(int argc, char **argv)
     parser.addPositionalArgument(QStringLiteral("plan"), QStringLiteral("Markdown plans to open."),
                                  QStringLiteral("[plan...]"));
     parser.process(app);
+    if (parser.isSet(QStringLiteral("smoke-test"))) {
+        // This test mode must not write preferences used by a running Foluma window.
+        smokeSettings = std::make_unique<QTemporaryDir>();
+        if (!smokeSettings->isValid()) {
+            qCritical("Could not allocate private smoke-test settings.");
+            return 2;
+        }
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("FolumaSmokeTest"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, smokeSettings->path());
+        QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, smokeSettings->path());
+    }
     for (const auto &path : parser.positionalArguments()) {
         if (!controller.openPath(path)) {
             return 2;
