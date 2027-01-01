@@ -280,17 +280,27 @@ private slots:
         QVERIFY(archive && parent && folderName);
         QVERIFY(archive->setProperty("selectedFile", QUrl::fromLocalFile(zip)));
         QVERIFY(QMetaObject::invokeMethod(archive, "accepted"));
-        // FolderDialog stores selectedFolder in its platform helper, which exists only after opening.
+        // In Cocoa, invoking accept() in a synthetic test does not deliver the native panel's
+        // selection event. Use the actual Qt Quick picker only for this test; production keeps
+        // the native FolderDialog and its normal user-driven selection.
+        const auto optionIndex = parent->metaObject()->indexOfProperty("options");
+        QVERIFY(optionIndex >= 0);
+        const auto options = parent->metaObject()->property(optionIndex);
+        bool found = false;
+        const int nonNative = options.enumerator().keyToValue("DontUseNativeDialog", &found);
+        QVERIFY(found);
+        QVERIFY(parent->setProperty("options", nonNative));
         QVERIFY(parent->setProperty("currentFolder", QUrl::fromLocalFile(dir.path())));
         QVERIFY(QMetaObject::invokeMethod(parent, "open"));
         QTRY_VERIFY(parent->property("visible").toBool());
         QVERIFY(parent->setProperty("selectedFolder", QUrl::fromLocalFile(dir.path())));
-        QTRY_COMPARE_WITH_TIMEOUT(QDir(parent->property("selectedFolder").toUrl().toLocalFile()).canonicalPath(),
-                                  QDir(dir.path()).canonicalPath(), 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(
+            QFileInfo(parent->property("selectedFolder").toUrl().toLocalFile()).canonicalFilePath(),
+            QDir(dir.path()).canonicalPath(), 2000);
         QVERIFY(QMetaObject::invokeMethod(parent, "accept"));
         QVERIFY(folderName->setProperty("text", "extracted"));
         QTRY_COMPARE(popup->property("zipFile").toUrl(), QUrl::fromLocalFile(zip));
-        QTRY_COMPARE(QDir(popup->property("parentFolder").toUrl().toLocalFile()).canonicalPath(),
+        QTRY_COMPARE(QFileInfo(popup->property("parentFolder").toUrl().toLocalFile()).canonicalFilePath(),
                      QDir(dir.path()).canonicalPath());
         QTRY_COMPARE(folderName->property("text").toString(), QStringLiteral("extracted"));
         QTRY_VERIFY(named(window->contentItem(), "packageSubmit") &&
