@@ -37,6 +37,7 @@ class ViewerController final : public QObject
     Q_PROPERTY(bool pendingChanges READ pendingChanges NOTIFY stateChanged)
 public:
     explicit ViewerController(QObject *parent = nullptr);
+    ~ViewerController() override;
     foluma::quick::PlanListModel *model() const { return current().model.get(); }
     QUrl pendingLink() const { return pendingLink_; }
     Q_INVOKABLE QString newPlanMarkdown() const;
@@ -73,6 +74,7 @@ public:
     // Used by the isolated worker, never by QML.
     bool openVisualSnapshot(const QString &markdown, const QString &originalPath);
     void setVisualExportExecutable(const QString &path) { visualExecutable_ = path; }
+    void setVisualExportTimeout(int milliseconds) { visualTimeout_ = milliseconds; }
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();
     Q_INVOKABLE void cancelLink();
@@ -152,6 +154,8 @@ private:
     QProcess *visualProcess_ = nullptr;
     std::unique_ptr<QTemporaryDir> visualStage_;
     QString visualExecutable_;
+    QString visualDestination_;
+    int visualTimeout_ = 90000;
     void finishVisualExport(bool success, const QString &message);
 };
 } // namespace foluma::desktop

@@ -304,7 +304,8 @@ int runVisualExportWorker(int argc, char **argv)
     qputenv("QT_SCALE_FACTOR", "2");
     qputenv("QML_DISABLE_DISK_CACHE", "1");
     QGuiApplication app(argc, argv);
-    const QTemporaryDir settings;
+    // Keep even the worker's isolated settings inside the parent-owned stage.
+    const QTemporaryDir settings(QFileInfo(path).dir().filePath("settings-XXXXXX"));
     if (!settings.isValid()) {
         return fail(QStringLiteral("Could not allocate isolated visual settings."));
     }

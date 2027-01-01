@@ -18,6 +18,7 @@
 #include <QMimeData>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QTemporaryFile>
 #include <QTimer>
 #include <QUuid>
 #include <algorithm>
@@ -51,6 +52,38 @@ std::shared_ptr<const Codec> documentCodec()
     }();
     return std::make_shared<MarkdownCodec>(registry);
 }
+// The worker writes only in our private stage. QTemporaryFile::rename is atomic and,
+// unlike QFile::rename, never falls back to a non-atomic copy/delete.
+bool publishVisualOutput(const QTemporaryDir &stage, const QString &destination)
+{
+    if (project::newDestination(destination) != destination) {
+        return false;
+    }
+    const auto path = project::ordinaryFile(stage.path(), QFileInfo(destination).fileName());
+    QFile source(path);
+    if (path.isEmpty() || !source.open(QIODevice::ReadOnly) || source.size() < 100 ||
+        source.size() > 128LL * 1024 * 1024) {
+        return false;
+    }
+    QTemporaryFile output(stage.filePath("publish-XXXXXX"));
+    if (!output.open()) {
+        return false;
+    }
+    const auto expected = source.size();
+    qint64 copied = 0;
+    while (copied < expected) {
+        const auto data = source.read((std::min) (expected - copied, 1024LL * 1024));
+        if (data.isEmpty() || output.write(data) != data.size()) {
+            return false;
+        }
+        copied += data.size();
+    }
+    if (!output.flush() || output.error() != QFileDevice::NoError || !output.rename(destination)) {
+        return false;
+    }
+    output.setAutoRemove(false);
+    return true;
+}
 } // namespace
 bool ViewerController::linkPreviewAvailable() const
 {
@@ -73,6 +106,16 @@ ViewerController::ViewerController(QObject *parent) : QObject(parent)
     plans_.push_back(makePlan(std::make_unique<quick::PlanListModel>(
         std::make_shared<Session>(documentCodec(), "# Foluma\n\nOpen a plan file.\n"))));
 }
+ViewerController::~ViewerController()
+{
+    // Stop the worker before members (especially the private stage) are destroyed.
+    if (visualProcess_) {
+        disconnect(visualProcess_, nullptr, this, nullptr);
+        delete visualProcess_; // QProcess terminates and waits for the running child.
+        visualProcess_ = nullptr;
+    }
+}
+
 std::unique_ptr<ViewerController::OpenPlan> ViewerController::makePlan(std::unique_ptr<quick::PlanListModel> model)
 {
     auto plan = std::make_unique<OpenPlan>();
@@ -475,10 +518,10 @@ bool ViewerController::startVisualExport(const QString &format, const QUrl &dest
         return false;
     }
     const auto selected = files::exportFormat(format);
-    const auto path = destination.toLocalFile();
+    const auto path = project::newDestination(destination.toLocalFile());
     if (!selected || (*selected != files::ExportFormat::Pdf && *selected != files::ExportFormat::Html) ||
         !destination.isLocalFile() || !destination.authority().isEmpty() || destination.hasQuery() ||
-        destination.hasFragment() || project::newDestination(path).isEmpty() ||
+        destination.hasFragment() || path.isEmpty() ||
         QFileInfo(path).suffix().compare(format, Qt::CaseInsensitive) != 0) {
         report(tr("Choose a new local PDF or HTML file."));
         return false;
@@ -493,7 +536,7 @@ bool ViewerController::startVisualExport(const QString &format, const QUrl &dest
         report(tr("Choose valid paper settings."));
         return false;
     }
-    visualStage_ = std::make_unique<QTemporaryDir>();
+    visualStage_ = std::make_unique<QTemporaryDir>(QFileInfo(path).dir().filePath(".foluma-visual-XXXXXX"));
     if (!visualStage_->isValid()) {
         visualStage_.reset();
         report(tr("Could not prepare the private export snapshot."));
@@ -502,7 +545,7 @@ bool ViewerController::startVisualExport(const QString &format, const QUrl &dest
     const auto request = visualStage_->filePath("request.json");
     const auto bytes = QJsonDocument(QJsonObject{{"source", model()->source()},
                                                  {"documentPath", this->path()},
-                                                 {"destination", QFileInfo(path).absoluteFilePath()},
+                                                 {"destination", visualStage_->filePath(QFileInfo(path).fileName())},
                                                  {"format", format},
                                                  {"pageSize", pageSize},
                                                  {"marginMillimeters", marginMillimeters},
@@ -516,6 +559,7 @@ bool ViewerController::startVisualExport(const QString &format, const QUrl &dest
         return false;
     }
     input.close();
+    visualDestination_ = path;
     auto *process = new QProcess(this);
     visualProcess_ = process;
     auto environment = QProcessEnvironment::systemEnvironment();
@@ -536,11 +580,15 @@ bool ViewerController::startVisualExport(const QString &format, const QUrl &dest
         const auto reply = QJsonDocument::fromJson(process->readAllStandardOutput());
         const auto result = reply.isObject() ? reply.object() : QJsonObject{};
         const auto ok = status == QProcess::NormalExit && code == 0 && result.value("ok").toBool();
+        if (ok && !publishVisualOutput(*visualStage_, visualDestination_)) {
+            finishVisualExport(false, tr("Could not publish visual export without replacing an existing file."));
+            return;
+        }
         const auto message = ok ? tr("Visual export created (%1 pages).").arg(result.value("pages").toInt())
                                 : result.value("error").toString(tr("Visual rendering did not finish."));
         finishVisualExport(ok, message);
     });
-    QTimer::singleShot(90000, process, [process] {
+    QTimer::singleShot(visualTimeout_, process, [process] {
         if (process->state() != QProcess::NotRunning) {
             process->kill();
         }
@@ -557,6 +605,7 @@ void ViewerController::finishVisualExport(bool success, const QString &message)
         visualProcess_ = nullptr;
     }
     visualStage_.reset();
+    visualDestination_.clear();
     if (success) {
         clearError();
     }
