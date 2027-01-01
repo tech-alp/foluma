@@ -75,9 +75,10 @@ public:
     Q_INVOKABLE bool applySpellingSuggestion(foluma::quick::DocumentSession *document, qulonglong revision,
                                              const QString &dictionary, const QString &blockId, int rawOffset,
                                              const QString &word, const QString &suggestion);
+    Q_INVOKABLE QString archiveDocumentPath() const;
     Q_INVOKABLE QString archiveAssetPath(const QUrl &file) const;
     Q_INVOKABLE bool packProject(foluma::quick::DocumentSession *document, qulonglong revision,
-                                 const QStringList &assets, const QUrl &destination);
+                                 const QString &expectedPath, const QStringList &assets, const QUrl &destination);
     Q_INVOKABLE QString unpackProject(const QUrl &archiveFile, const QUrl &parent, const QString &newName);
     Q_INVOKABLE QVariantList exportFormats() const;
     Q_INVOKABLE bool exportDocument(const QString &format, const QUrl &destination, const QString &pageSize,

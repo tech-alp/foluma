@@ -449,6 +449,10 @@ bool ViewerController::hasClipboardImage() const
 }
 QString ViewerController::importClipboardImage()
 {
+    if (model()->document()->blockNative()) {
+        report(tr("This action is only available for Markdown documents."));
+        return {};
+    }
     if (!hasClipboardImage()) {
         return {};
     }

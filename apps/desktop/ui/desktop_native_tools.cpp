@@ -201,6 +201,15 @@ bool ViewerController::applySpellingSuggestion(quick::DocumentSession *document,
     return false;
 #endif
 }
+QString ViewerController::archiveDocumentPath() const
+{
+#ifdef FOLUMA_WITH_PROJECT_ARCHIVE
+    if (!model()->document()->blockNative() && !archiveRoot(path()).isEmpty()) {
+        return QFileInfo(path()).canonicalFilePath();
+    }
+#endif
+    return {};
+}
 QString ViewerController::archiveAssetPath(const QUrl &file) const
 {
 #ifdef FOLUMA_WITH_PROJECT_ARCHIVE
@@ -229,8 +238,8 @@ QString ViewerController::archiveAssetPath(const QUrl &file) const
     return {};
 #endif
 }
-bool ViewerController::packProject(quick::DocumentSession *document, qulonglong revision, const QStringList &assets,
-                                   const QUrl &destination)
+bool ViewerController::packProject(quick::DocumentSession *document, qulonglong revision, const QString &expectedPath,
+                                   const QStringList &assets, const QUrl &destination)
 {
 #ifdef FOLUMA_WITH_PROJECT_ARCHIVE
     if (model()->document()->blockNative()) {
@@ -239,7 +248,8 @@ bool ViewerController::packProject(quick::DocumentSession *document, qulonglong 
     }
     const auto root = archiveRoot(path());
     if (document != model()->document() || revision != model()->revision() || model()->dirty() ||
-        model()->hasDrafts() || root.isEmpty() || !model()->session()->editable()) {
+        model()->hasDrafts() || root.isEmpty() || expectedPath.isEmpty() || expectedPath != archiveDocumentPath() ||
+        !model()->session()->editable()) {
         report(tr("Save the current Markdown document before packaging it."));
         return false;
     }
@@ -269,6 +279,7 @@ bool ViewerController::packProject(quick::DocumentSession *document, qulonglong 
 #else
     Q_UNUSED(document);
     Q_UNUSED(revision);
+    Q_UNUSED(expectedPath);
     Q_UNUSED(assets);
     Q_UNUSED(destination);
     report(tr("ZIP support is not installed."));

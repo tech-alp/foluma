@@ -427,7 +427,7 @@ Item {
         if (!nativeDocument && controller.spellingAvailable && !model.diagnostic)
             add(group, qsTr("Check spelling…"), "text-aa", "", () => doc.chooseSpelling());
         if (controller.archiveAvailable) {
-            if (!nativeDocument && controller.path)
+            if (!nativeDocument && controller.path && controller.archiveDocumentPath())
                 add(group, qsTr("Package project ZIP…"), "export", "", () => doc.choosePackage(false));
             add(group, qsTr("Unpack project ZIP…"), "folder-open", "", () => doc.choosePackage(true));
         }
@@ -466,7 +466,7 @@ Item {
             spellingDialog.begin();
     }
     function choosePackage(unpack: bool): void {
-        if (controller.archiveAvailable && (unpack || (!nativeDocument && commitActiveEdit())))
+        if (controller.archiveAvailable && (unpack || (!nativeDocument && controller.archiveDocumentPath() && commitActiveEdit())))
             packageDialog.begin(unpack);
     }
     function chooseExport(): void {
@@ -630,7 +630,7 @@ Item {
                 text: qsTr("Package project ZIP…")
                 visible: !doc.nativeDocument && doc.controller.archiveAvailable
                 height: visible ? implicitHeight : 0
-                enabled: !!doc.controller.path
+                enabled: !!doc.controller.path && !!doc.controller.archiveDocumentPath()
                 onTriggered: doc.choosePackage(false)
             }
             DesktopMenuItem {

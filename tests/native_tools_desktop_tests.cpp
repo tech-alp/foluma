@@ -237,21 +237,26 @@ private slots:
         QCOMPARE(read(path), source);
         const auto zipBytes = read(zip);
         auto *document = host.model()->document();
-        QVERIFY(!host.packProject(document, document->revision(), {"assets/notes.txt"}, QUrl::fromLocalFile(zip)));
+        QVERIFY(!host.packProject(document, document->revision(), host.archiveDocumentPath(), {"assets/notes.txt"},
+                                  QUrl::fromLocalFile(zip)));
         QCOMPARE(read(zip), zipBytes);
         const auto unsafe = dir.filePath("unsafe.zip");
-        QVERIFY(!host.packProject(document, document->revision(), {"../outside.txt"}, QUrl::fromLocalFile(unsafe)));
+        QVERIFY(!host.packProject(document, document->revision(), host.archiveDocumentPath(), {"../outside.txt"},
+                                  QUrl::fromLocalFile(unsafe)));
         QVERIFY(!QFileInfo::exists(unsafe));
-        QVERIFY(!host.packProject(document, document->revision(), {"assets/link.txt"}, QUrl::fromLocalFile(unsafe)));
+        QVERIFY(!host.packProject(document, document->revision(), host.archiveDocumentPath(), {"assets/link.txt"},
+                                  QUrl::fromLocalFile(unsafe)));
         QVERIFY(!QFileInfo::exists(unsafe));
         QVERIFY(!host.model()
                      ->blocks()
                      ->insertAfter(host.model()->blocks()->idAt(0), "Dirty text.", document->revision())
                      .isEmpty());
-        QVERIFY(!host.packProject(document, document->revision(), {}, QUrl::fromLocalFile(unsafe)));
+        QVERIFY(!host.packProject(document, document->revision(), host.archiveDocumentPath(), {},
+                                  QUrl::fromLocalFile(unsafe)));
         QVERIFY(host.model()->undo());
         QVERIFY(write(path, "# Changed externally\n", QIODevice::Truncate));
-        QVERIFY(!host.packProject(document, document->revision(), {}, QUrl::fromLocalFile(unsafe)));
+        QVERIFY(!host.packProject(document, document->revision(), host.archiveDocumentPath(), {},
+                                  QUrl::fromLocalFile(unsafe)));
         QVERIFY(write(path, source, QIODevice::Truncate));
         QVERIFY(QMetaObject::invokeMethod(popup, "close"));
         QTRY_VERIFY(!popup->property("opened").toBool());
@@ -293,6 +298,73 @@ private slots:
             QVERIFY(window->grabWindow().save(QDir(evidence).filePath("Unpack-Project.png")));
             QVERIFY(QFile::copy(zip, QDir(evidence).filePath("Sample-Project.zip")));
         }
+    }
+    void packageSnapshotCannotFollowSaveAs()
+    {
+        ViewerController host;
+        if (!host.archiveAvailable()) {
+            QSKIP("Archive support disabled.");
+        }
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir(dir.path()).mkpath("first/assets"));
+        QVERIFY(QDir(dir.path()).mkpath("second/assets"));
+        const auto original = dir.filePath("first/plan.md");
+        const auto moved = dir.filePath("second/plan.md");
+        const auto asset = dir.filePath("first/assets/notes.txt");
+        QVERIFY(write(original, "# Plan\n"));
+        QVERIFY(write(asset, "first asset"));
+        QVERIFY(write(dir.filePath("second/assets/notes.txt"), "second asset"));
+        QVERIFY(host.openPath(original));
+        QQmlApplicationEngine engine;
+        QVERIFY(configureViewerEngine(engine));
+        engine.setInitialProperties({{"controller", QVariant::fromValue(&host)}});
+        engine.loadFromModule("Foluma.Desktop", "DesktopMain");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1100, 750);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(click(window, "openDocumentMenu"));
+        QTRY_VERIFY(named(window->contentItem(), "packageAction"));
+        QVERIFY(click(window, "packageAction"));
+        auto *popup = window->findChild<QObject *>("projectPackageDialog");
+        auto *chooser = window->findChild<QObject *>("packageAssetChooser");
+        auto *destination = window->findChild<QObject *>("packageDestination");
+        QVERIFY(popup && chooser && destination);
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QTRY_VERIFY(popup->property("currentSnapshot").toBool());
+        const auto expected = host.archiveDocumentPath();
+        QVERIFY(!expected.isEmpty());
+        QVERIFY(chooser->setProperty("selectedFile", QUrl::fromLocalFile(asset)));
+        QCOMPARE(chooser->property("selectedFiles").value<QList<QUrl>>(), QList<QUrl>{QUrl::fromLocalFile(asset)});
+        QVERIFY(QMetaObject::invokeMethod(chooser, "accepted"));
+        auto *assets = named(window->contentItem(), "packageAssets");
+        QVERIFY(assets);
+        QTRY_COMPARE(assets->property("count").toInt(), 1);
+        auto *document = host.model()->document();
+        const auto revision = document->revision();
+        QVERIFY(host.saveAs(QUrl::fromLocalFile(moved)));
+        QCOMPARE(host.model()->document(), document);
+        QCOMPARE(document->revision(), revision);
+        QVERIFY(host.archiveDocumentPath() != expected);
+        QTRY_VERIFY(!popup->property("currentSnapshot").toBool());
+        const auto zip = dir.filePath("wrong-root.zip");
+        QVERIFY(destination->setProperty("selectedFile", QUrl::fromLocalFile(zip)));
+        QVERIFY(QMetaObject::invokeMethod(destination, "accepted"));
+        QVERIFY(!popup->property("failure").toString().isEmpty());
+        QVERIFY(!host.packProject(document, revision, expected, {"assets/notes.txt"}, QUrl::fromLocalFile(zip)));
+        QVERIFY(!QFileInfo::exists(zip));
+        QCOMPARE(read(asset), QByteArray("first asset"));
+        QCOMPARE(read(dir.filePath("second/assets/notes.txt")), QByteArray("second asset"));
+        QVERIFY(QMetaObject::invokeMethod(popup, "close"));
+        QTRY_VERIFY(!popup->property("opened").toBool());
+        const auto longExtension = dir.filePath("second/plan.markdown");
+        QVERIFY(write(longExtension, "# Markdown note\n"));
+        QVERIFY(host.openPath(longExtension));
+        QVERIFY(host.archiveDocumentPath().isEmpty());
+        QVERIFY(click(window, "openDocumentMenu"));
+        QTRY_VERIFY(named(window->contentItem(), "packageAction"));
+        QVERIFY(!named(window->contentItem(), "packageAction")->isEnabled());
     }
     void optionalActionsMatchBuild()
     {

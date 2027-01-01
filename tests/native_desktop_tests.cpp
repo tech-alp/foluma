@@ -1,4 +1,6 @@
+#include <QClipboard>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
 #include <QJsonArray>
@@ -74,6 +76,28 @@ class NativeDesktopTests : public QObject
 {
     Q_OBJECT
 private slots:
+    void nativeClipboardImportCannotWriteFiles()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto path = dir.filePath("native.foluma.json");
+        QVERIFY(write(path, nativeSource));
+        ViewerController host;
+        QVERIFY(host.openPath(path));
+        const auto revision = host.model()->revision();
+        if (QGuiApplication::platformName() == "offscreen") {
+            // Only seed the private offscreen clipboard, never the user's real Cocoa clipboard.
+            QImage image(20, 20, QImage::Format_RGB32);
+            image.fill(Qt::red);
+            QGuiApplication::clipboard()->setImage(image);
+            QVERIFY(host.hasClipboardImage());
+        }
+        QVERIFY(host.importClipboardImage().isEmpty());
+        QVERIFY(!host.error().isEmpty());
+        QVERIFY(!QFileInfo::exists(dir.filePath("images")));
+        QCOMPARE(host.model()->revision(), revision);
+        QCOMPARE(read(path), nativeSource);
+    }
     void rejectsUnrelatedOrMalformedJsonWithoutReplacingActiveDocument()
     {
         QTemporaryDir dir;
@@ -281,7 +305,8 @@ private slots:
         }
         if (host.archiveAvailable()) {
             const auto zip = dir.filePath("not-packaged.zip");
-            QVERIFY(!host.packProject(host.model()->document(), revisionBeforeTools, {}, QUrl::fromLocalFile(zip)));
+            QVERIFY(!host.packProject(host.model()->document(), revisionBeforeTools, host.archiveDocumentPath(), {},
+                                      QUrl::fromLocalFile(zip)));
             QVERIFY(!QFile::exists(zip));
         }
         QCOMPARE(host.model()->revision(), revisionBeforeTools);

@@ -11,13 +11,14 @@ SK.Popup {
     required property DesktopTheme theme
     property bool unpackMode: false
     property Editor.DocumentSession document: null
+    property string expectedPath
     property string expectedRevision
     property list<string> assets: []
     property url zipFile
     property url parentFolder
     property string failure
     property string completed
-    readonly property bool currentSnapshot: document !== null && document === controller.model.document && expectedRevision === String(document.revision) && !document.dirty
+    readonly property bool currentSnapshot: document !== null && document === controller.model.document && expectedRevision === String(document.revision) && !document.dirty && !!controller.path && !!expectedPath && expectedPath === controller.archiveDocumentPath()
     signal notice(string message)
     objectName: "projectPackageDialog"
     anchors.centerIn: parent
@@ -35,6 +36,7 @@ SK.Popup {
         unpackMode = unpack;
         document = controller.model.document;
         expectedRevision = String(document.revision);
+        expectedPath = controller.archiveDocumentPath();
         assets = [];
         zipFile = "";
         parentFolder = "";
@@ -44,6 +46,10 @@ SK.Popup {
         open();
     }
     function acceptAssets(files: list<url>): void {
+        if (!currentSnapshot) {
+            failure = qsTr("Save the current Markdown document and reopen this dialog.");
+            return;
+        }
         const chosen = Array.from(assets);
         for (const file of files) {
             const relative = controller.archiveAssetPath(file);
@@ -62,7 +68,7 @@ SK.Popup {
             failure = qsTr("Save the current Markdown document and reopen this dialog.");
             return;
         }
-        if (controller.packProject(document, document.revision, assets, destination)) {
+        if (controller.packProject(document, document.revision, expectedPath, assets, destination)) {
             failure = "";
             completed = qsTr("Project ZIP created. The source files were not changed.");
             notice(completed);
