@@ -30,6 +30,9 @@ Linux preset’leri mevcut ancak bu doğrulama macOS’ta yapıldı.
 QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’ine
 `FEATURE_QWINDOWKIT: true` ekleyin.
 
+[İsteğe bağlı yazım denetimi ve proje arşivi](docs/optional-tools.md), Sonnet ve QuaZip ile
+Markdown dosyalarını değiştirmeden kullanılabilir.
+
 ## Kaynak ağacı
 
 - `apps/desktop`: Qavsi Material 3 masaüstü uygulaması ve isteğe bağlı QWindowKit; QML ve denetleyiciler `apps/desktop/ui` altında.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QJsonValue>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 #include <foluma/document.hpp>
@@ -32,6 +33,7 @@ public:
         ImageCaption,
         ExtensionType,
         ExtensionText,
+        BlockProperties,
     };
     explicit DocumentBlocks(DocumentSession &owner);
     int rowCount(const QModelIndex &parent = {}) const override;
@@ -49,6 +51,9 @@ public:
     Q_INVOKABLE bool setContent(const QString &id, const QString &content, qulonglong expected);
     // Edit only the content between a registered block's fences.
     Q_INVOKABLE bool setExtensionText(const QString &id, const QString &text, qulonglong expected);
+    // Native property edits retain all other properties and share the document revision and undo.
+    Q_INVOKABLE bool setBlockProperty(const QString &id, const QString &key, const QJsonValue &value,
+                                      qulonglong expected);
     // The same for several blocks, block id to content, as one undo step.
     Q_INVOKABLE bool setContents(const QVariantMap &contents, qulonglong expected);
     // Returns the new block's id, or an empty string on failure. An empty id appends. Empty Markdown adds
@@ -73,7 +78,8 @@ private:
     struct Row
     {
         Block block;
-        QString text, extensionText;
+        QString text, extensionText, extensionType;
+        QVariantMap properties;
     };
     static QString content(const Row &);
     static QString markdown(const Row &, const QString &content);

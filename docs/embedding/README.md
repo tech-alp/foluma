@@ -148,6 +148,67 @@ bileşenleri uygulama seçer. Belgenin asıl kaynağı düz Markdown, düzenleme
 AFFiNE'in [BlockSuite yaklaşımından](https://blocksuite.io/guide/component-types) alınan fikir, blok doğrulama ve görünümün
 editör dışında kaydedilmesidir. Yjs, yeni bir blok deposu, kalıcı blok kimliği veya graph bu pilotun parçası değildir.
 
+## Native blok belgeleri (isteğe bağlı)
+
+Markdown varsayılan ve değişmeyen formattır. Plan/BD verisi Markdown yolunda aynı eklentilerce yönetilir.
+Zengin blok içeriği için host, yeni bir belgeyi açıkça JsonBlockCodec ile açabilir (örneğin example.foluma.json).
+Bu formatta C++ BlockDocument, kalıcı id'leri olan sıralı BlockNode nesnelerini ve JSON türleriyle
+saklanan properties alanlarını tutar. Markdown'dan farklı olarak konum veya içerik değişimi id'yi değiştirmez.
+
+```json
+{
+  "format": "foluma.blocks",
+  "version": 1,
+  "id": "production",
+  "blocks": [
+    {"id": "payment-check", "type": "foluma-milestone",
+     "properties": {"title": "Verify payment", "done": false}}
+  ]
+}
+```
+
+İki format da aynı Session, DocumentSession, DocumentBlocks, DocumentView, değişiklik kontrolü ve
+undo/redo'yu kullanır. Native model değişmez bir snapshot'tır: codec bir adayı düzenler, doğrular, ardından
+Session yeni durumu atomik olarak yayınlar. JSON baytları kayıt ve geçmiş için üretilmiş bir snapshot'tır,
+ikinci düzenlenebilir bir depo değildir. Değişiklik yoksa dosya ilk baytlarıyla aynen korunur; değişiklikten sonra
+sürümlü standart JSON üretilir. Tam sayılar signed/unsigned 64 bit olarak korunur, ondalık sayılar
+sonlu IEEE-754 binary64 tipindedir (büyüklük 2^63'ten küçük). Keyfi hassasiyet için string tercih edilir.
+Bilinmeyen tür ve alanların desteklenen JSON değerleri diğer alanlarla beraber saklanır;
+örneğin Qraft sahne ayarları ve özel eklenti verileri metin içine gömülmek zorunda değildir.
+
+```cpp
+auto codec = std::make_shared<foluma::JsonBlockCodec>(foluma::example::milestoneValidators());
+auto session = std::make_shared<foluma::Session>(codec, fileBytes);
+foluma::quick::DocumentSession document(session);
+```
+
+'Foluma.Examples.Blocks' modülündeki aynı MilestoneBlock, Markdown için replaceText, native belge için
+replaceProperty kullanır. Native görünüm properties snapshot'ını okur; tek alan değişirse diğer alanlar yazılmaz.
+
+```qml
+import Foluma.Editor
+import Foluma.Examples.Blocks
+
+DocumentView {
+    session: host.document
+    views: [MilestoneBlock {}]
+}
+```
+
+**Kayıt backend'i:** Session, dosya sistemine bağımlı değildir. Host dosya/servis/bellek kaynağından
+baytları verir; save için snapshot alır ve başarılı kayıt sonrası markSaved çağırır.
+Mevcut LocalStore (SHA-256 içerik token'ı) her iki formatta aynıdır. Yeni dosya aynı dizindeki geçici
+dosyanın atomik ve overwrite yapmayan rename işlemiyle oluşturulur. Var olan dosya QSaveFile ile atomik
+olarak değiştirilir; token dış düzenlemeyi tespit eder, fakat bağımsız bir harici yazıcıya karşı token kontrolüyle
+son rename arasındaki yarış penceresi mevcut sözleşmenin sınırıdır. Başarısız kayıt Session'ı temizlemez.
+
+**V1 kapsamı:** Düz blok listesi, boyut ve derinlik sınırları, geçerli/birbirinden farklı id'ler ve sürüm kontrolü.
+Kayıtlı türlerin özelliklerini host doğrulayıcıları denetler. Tanınmayan tipler salt okunur JSON görünümüne
+düşer; yeni ve tanınmayan envelope alanları reddedilir. Yalnız property değişikliği ve undo/redo bu pilotta
+native edit işlemleridir. Ağaç/children, blok ekleme/çıkarma/sıralama, kalıcı Markdown yorum anchor'ları,
+genel masaüstü dosya açıcı, CLI/agent bridge ve tüm storyboard arayüzünün native formata aktarılması bu
+pilotun kapsamı değildir. JSON formatı açılmak için açıkça seçilir; hiçbir mevcut Markdown dosyası dönüştürülmez.
+
 ## Sunum ve tema sınırı
 
 `Foluma.Text`, Plan/Session/depolama bağımlılığı olmayan bir sunum modülüdür; mevcut cmark-gfm ve Qt Quick kullanır. Bağımsız tüketici `foluma_text_quick` ve `foluma_text_quickplugin` hedeflerini linkler. Qt gerektirmeyen tüketici `<foluma/render.hpp>` içindeki `renderMarkdown(std::string_view)` ile `html`, `linkTargets` ve `omittedImages` alır; dosya veya ağ erişimi yapılmaz.

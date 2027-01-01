@@ -5,6 +5,12 @@
 
 namespace foluma::cli
 {
+#ifdef FOLUMA_HAS_PROJECT_ARCHIVE
+int archive(const QStringList &args);
+#endif
+#ifdef FOLUMA_HAS_SPELLING
+int spell(const QStringList &args);
+#endif
 // Parses each Markdown file as the desktop does. Returns 0 when every file is a valid Foluma plan.
 int check(const QStringList &files, bool json);
 

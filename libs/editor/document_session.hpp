@@ -16,6 +16,7 @@ class DocumentSession final : public QObject
     QML_UNCREATABLE("The host supplies the document Session")
     Q_PROPERTY(bool editable READ editable NOTIFY changed)
     Q_PROPERTY(bool dirty READ dirty NOTIFY changed)
+    Q_PROPERTY(bool blockNative READ blockNative CONSTANT)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY changed)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY changed)
     Q_PROPERTY(qulonglong revision READ revision NOTIFY changed)
@@ -30,6 +31,7 @@ public:
     ~DocumentSession() override;
     bool editable() const { return session_->editable(); }
     bool dirty() const { return session_->dirty(); }
+    bool blockNative() const;
     bool canUndo() const { return session_->canUndo(); }
     bool canRedo() const { return session_->canRedo(); }
     qulonglong revision() const { return session_->revision(); }

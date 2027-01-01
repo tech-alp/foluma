@@ -1,5 +1,6 @@
 #include "document_session.hpp"
 #include <QPointer>
+#include <foluma/block_document.hpp>
 #include <stdexcept>
 
 namespace foluma::quick
@@ -28,6 +29,10 @@ DocumentSession::DocumentSession(std::shared_ptr<Session> session, QObject *pare
 DocumentSession::~DocumentSession()
 {
     session_->unsubscribe(observer_);
+}
+bool DocumentSession::blockNative() const
+{
+    return dynamic_cast<const BlockDocument *>(session_->state().model.get()) != nullptr;
 }
 bool DocumentSession::submit(const std::vector<Edit> &edits, qulonglong expected)
 {

@@ -1,12 +1,15 @@
+#include <QFile>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QtTest>
 #include <document_session.hpp>
 #include <foluma/markdown.hpp>
+#include <local_store.hpp>
 #include <milestone.hpp>
 
 using namespace foluma;
@@ -138,6 +141,108 @@ private slots:
         QVERIFY(card->property("completed").toBool());
         QVERIFY(mirror->property("completed").toBool());
     }
+    void nativeProjectUsesSameQmlCardAndFileStore()
+    {
+        const auto codec = std::make_shared<JsonBlockCodec>(example::milestoneValidators());
+        const QByteArray source = R"({
+ "id":"demo", "version":1, "format":"foluma.blocks",
+ "blocks":[{"id":"payment-check","type":"foluma-milestone","properties":{"title":"Verify payment","done":false,
+ "unknown":{"large":9007199254740993,"preserve":[1,2,3]}}},
+ {"id":"scene-2","type":"vendor.graph","properties":{"fps":30,"nodes":[{"frames":90}],"edges":[]}}]
+})";
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const auto path = directory.filePath("native.foluma.json");
+        const auto firstToken = foluma::desktop::LocalStore::save(path, source, {});
+        const auto opened = foluma::desktop::LocalStore::load(path);
+        QCOMPARE(opened.token, firstToken);
+        QCOMPARE(opened.source, source);
+        DocumentSession document(std::make_shared<Session>(codec, opened.source.toStdString()));
+        QVERIFY(document.blockNative());
+        QVERIFY(document.editable());
+        QCOMPARE(document.blocks()->idAt(0), "payment-check");
+        QCOMPARE(document.source().toUtf8(), source);
+
+        QQmlEngine engine;
+        QQmlComponent component(&engine, "Foluma.Examples.Blocks", "MilestoneDocument");
+        QQmlComponent fallback(&engine, "Foluma.Editor", "DocumentView");
+        QQuickWindow window;
+        window.resize(640, 400);
+        const QVariantMap properties{{"session", QVariant::fromValue(&document)}};
+        const std::unique_ptr<QObject> object(component.createWithInitialProperties(properties));
+        const std::unique_ptr<QObject> raw(fallback.createWithInitialProperties(properties));
+        QVERIFY2(object, qPrintable(component.errorString()));
+        QVERIFY2(raw, qPrintable(fallback.errorString()));
+        auto *view = qobject_cast<QQuickItem *>(object.get());
+        auto *plainView = qobject_cast<QQuickItem *>(raw.get());
+        view->setParentItem(window.contentItem());
+        view->setSize({320, 400});
+        plainView->setParentItem(window.contentItem());
+        plainView->setPosition({320, 0});
+        plainView->setSize({320, 400});
+        window.show();
+        QTRY_VERIFY(findItem(view, "milestoneCard"));
+        QTRY_COMPARE(plainView->property("count").toInt(), 2);
+        QVERIFY(!findItem(plainView, "milestoneCard"));
+        const QPointer<QQuickItem> card(findItem(view, "milestoneCard"));
+        QVERIFY(card->property("nativeBlock").toBool());
+        QVERIFY(!card->property("completed").toBool());
+        const auto *button = findItem(card, "milestoneToggle");
+        QVERIFY(button);
+        QTRY_VERIFY(button->width() > 0 && button->height() > 0);
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier,
+                          button->mapToScene({button->width() / 2, button->height() / 2}).toPoint());
+        QTRY_COMPARE(document.revision(), 1);
+        QVERIFY(card->property("completed").toBool());
+        QCOMPARE(document.blocks()->idAt(0), "payment-check");
+        const auto &native = dynamic_cast<const BlockDocument &>(*document.session()->state().model);
+        QCOMPARE(native.blocks.at(0).properties.at("unknown").at("large").get<qulonglong>(), 9007199254740993ULL);
+        QVERIFY(native.blocks.at(0).properties.at("done").get<bool>());
+        QVERIFY(!document.blocks()->setBlockProperty("payment-check", "done", false, 0));
+        QVERIFY(!document.blocks()->setBlockProperty("payment-check", "done", QString("wrong"), document.revision()));
+        QCOMPARE(document.revision(), 1);
+        const auto snapshot = document.session()->snapshot();
+        const auto savedToken =
+            foluma::desktop::LocalStore::save(path, QByteArray::fromStdString(snapshot.source), opened.token);
+        document.session()->markSaved(snapshot);
+        QVERIFY(!document.dirty());
+        const auto saved = foluma::desktop::LocalStore::load(path);
+        QCOMPARE(saved.token, savedToken);
+        const Session reopened(codec, saved.source.toStdString());
+        QVERIFY(reopened.editable());
+        const auto &reopenedModel = dynamic_cast<const BlockDocument &>(*reopened.state().model);
+        QCOMPARE(reopenedModel.blocks.at(0).id, "payment-check");
+        QVERIFY(reopenedModel.blocks.at(0).properties.at("done").get<bool>());
+        QVERIFY(reopenedModel.blocks.at(1).properties == native.blocks.at(1).properties);
+
+        DocumentSession reopenedDocument(std::make_shared<Session>(codec, saved.source.toStdString()));
+        const std::unique_ptr<QObject> reopenedView(
+            component.createWithInitialProperties({{"session", QVariant::fromValue(&reopenedDocument)}}));
+        QVERIFY2(reopenedView, qPrintable(component.errorString()));
+        auto *reopenedItem = qobject_cast<QQuickItem *>(reopenedView.get());
+        plainView->setVisible(false);
+        reopenedItem->setParentItem(window.contentItem());
+        reopenedItem->setPosition({320, 0});
+        reopenedItem->setSize({320, 400});
+        QTRY_VERIFY(findItem(reopenedItem, "milestoneCard"));
+        QVERIFY(findItem(reopenedItem, "milestoneCard")->property("completed").toBool());
+        QCOMPARE(reopenedDocument.blocks()->idAt(0), "payment-check");
+        // File create refuses an existing destination. External writes invalidate the writer token.
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, foluma::desktop::LocalStore::save(path, "must not clobber", {}));
+        QFile external(path);
+        QVERIFY(external.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        QCOMPARE(external.write(source), source.size());
+        external.close();
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, foluma::desktop::LocalStore::save(path, saved.source, savedToken));
+        QCOMPARE(foluma::desktop::LocalStore::load(path).source, source);
+
+        QVERIFY(document.undo());
+        QVERIFY(!card->property("completed").toBool());
+        QCOMPARE(document.source().toUtf8(), source);
+        QVERIFY(document.redo());
+        QVERIFY(card->property("completed").toBool());
+    }
+
     void undoBlockRefusesBothDirections()
     {
         DocumentSession document(std::make_shared<Session>(std::make_shared<MarkdownCodec>(Registry{}), "One\n"));

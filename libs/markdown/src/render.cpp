@@ -73,6 +73,36 @@ MarkdownTable readTable(cmark_node *node)
     }
     return table;
 }
+void appendProse(cmark_node *node, std::string &out, unsigned depth = 0)
+{
+    if (depth > 128) {
+        return;
+    }
+    switch (cmark_node_get_type(node)) {
+    case CMARK_NODE_TEXT:
+        if (const char *text = cmark_node_get_literal(node)) {
+            out += text;
+        }
+        return;
+    case CMARK_NODE_HTML_BLOCK:
+    case CMARK_NODE_CODE_BLOCK:
+    case CMARK_NODE_CODE:
+        out += ' ';
+        return;
+    case CMARK_NODE_SOFTBREAK:
+    case CMARK_NODE_LINEBREAK:
+        out += '\n';
+        return;
+    default:
+        break;
+    }
+    for (auto child = cmark_node_first_child(node); child; child = cmark_node_next(child)) {
+        appendProse(child, out, depth + 1);
+    }
+    if ((cmark_node_get_type(node) & CMARK_NODE_TYPE_MASK) == CMARK_NODE_TYPE_BLOCK) {
+        out += '\n';
+    }
+}
 void render(cmark_node *node, RenderedMarkdown &result, unsigned depth, bool preserveLineSpacing)
 {
     if (depth > 128) {
@@ -232,5 +262,13 @@ RenderedMarkdown renderMarkdown(std::string_view source, bool preserveLineSpacin
         render(ast.get(), result, 0, preserveLineSpacing);
     }
     return result;
+}
+std::string markdownProse(std::string_view source)
+{
+    std::string prose;
+    if (const auto ast = parseMarkdownAst(source, true)) {
+        appendProse(ast.get(), prose);
+    }
+    return prose;
 }
 } // namespace foluma

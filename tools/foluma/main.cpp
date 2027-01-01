@@ -51,14 +51,31 @@ int main(int argc, char **argv)
     const QCommandLineOption afterOption("after", "events: last observed event cursor.", "cursor", "0");
     parser.addOptions({jsonOption, agentOption, dryRunOption, afterOption});
     parser.addPositionalArgument(
-        "command", "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans and flows; "
-                   "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
-                   "reply: read a JSON response from stdin; events: read proposal lifecycle events; "
-                   "templates list|new ID|skill ID: list or use bundled Markdown templates.");
+        "command",
+#ifdef FOLUMA_HAS_PROJECT_ARCHIVE
+        "archive pack|unpack: package Markdown and selected local assets; "
+#endif
+#ifdef FOLUMA_HAS_SPELLING
+        "spell languages | spell DICTIONARY FILE: report Markdown spelling suggestions; "
+#endif
+        "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans and flows; "
+        "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
+        "reply: read a JSON response from stdin; events: read proposal lifecycle events; "
+        "templates list|new ID|skill ID: list or use bundled Markdown templates.");
     parser.addPositionalArgument("SESSION", "Session identifier provided by Foluma.", "[SESSION]");
     parser.process(app); // Handles --help and unknown options, then exits.
 
     const auto args = parser.positionalArguments();
+#ifdef FOLUMA_HAS_PROJECT_ARCHIVE
+    if (!args.isEmpty() && args[0] == "archive") {
+        return foluma::cli::archive(args.mid(1));
+    }
+#endif
+#ifdef FOLUMA_HAS_SPELLING
+    if (!args.isEmpty() && args[0] == "spell") {
+        return foluma::cli::spell(args.mid(1));
+    }
+#endif
     if (!args.isEmpty() && args[0] == "check") {
         if (args.size() < 2) {
             QCommandLineParser::showMessageAndExit(QCommandLineParser::MessageType::Error,

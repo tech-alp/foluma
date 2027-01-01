@@ -1,5 +1,6 @@
 #pragma once
 
+#include <foluma/block_document.hpp>
 #include <foluma/markdown.hpp>
 
 namespace foluma::example
@@ -23,5 +24,17 @@ inline FencedBlockSpec milestoneBlock()
                        title.find_first_not_of(" \t") != title.npos && title.find_first_of("\r\n") == title.npos;
             },
     };
+}
+inline BlockValidators milestoneValidators()
+{
+    return {{"foluma-milestone", [](const nlohmann::json &properties) {
+                 if (!properties.contains("title") || !properties.at("title").is_string() ||
+                     !properties.contains("done") || !properties.at("done").is_boolean()) {
+                     return false;
+                 }
+                 const auto &title = properties.at("title").get_ref<const std::string &>();
+                 return title.size() <= 160 && title.find_first_not_of(" \t") != std::string::npos &&
+                        title.find_first_of("\r\n") == std::string::npos;
+             }}};
 }
 } // namespace foluma::example

@@ -1,7 +1,11 @@
 #include "document_blocks.hpp"
 #include "document_session.hpp"
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <algorithm>
+#include <foluma/block_document.hpp>
 
 namespace foluma::quick
 {
@@ -92,9 +96,11 @@ QVariant DocumentBlocks::data(const QModelIndex &index, int role) const
     case ImageCaption:
         return row.block.type == "image" ? imageCaption(row.text) : QString{};
     case ExtensionType:
-        return QString::fromUtf8(extensionType(row.block));
+        return row.extensionType;
     case ExtensionText:
         return row.extensionText;
+    case BlockProperties:
+        return row.properties;
     default:
         return {};
     }
@@ -114,6 +120,7 @@ QHash<int, QByteArray> DocumentBlocks::roleNames() const
         {ImageCaption, "imageCaption"},
         {ExtensionType, "extensionType"},
         {ExtensionText, "extensionText"},
+        {BlockProperties, "blockProperties"},
     };
 }
 int DocumentBlocks::sectionNumber(const QString &taskId) const
@@ -140,11 +147,29 @@ std::vector<DocumentBlocks::Row> DocumentBlocks::current() const
     if (!owner_.session()->editable()) {
         return result;
     }
+    if (const auto *document = dynamic_cast<const BlockDocument *>(state.model.get())) {
+        for (const auto &node : document->blocks) {
+            const auto json = QByteArray::fromStdString(node.properties.dump());
+            Row row;
+            row.block.id = node.id;
+            row.block.type = "view-source";
+            row.text = QString::fromStdString(node.properties.dump(2));
+            const auto view = QJsonDocument::fromJson(json);
+            if (view.isObject()) {
+                row.extensionType = QString::fromStdString(node.type);
+                row.properties = view.object().toVariantMap();
+            } // Otherwise the original JSON remains visible as a read-only source block.
+            result.push_back(std::move(row));
+        }
+        return result;
+    }
     for (const auto &block : state.blocks) {
         result.push_back({
             .block = block,
             .text = QString::fromUtf8(std::string_view(state.source).substr(block.begin, block.end - block.begin)),
             .extensionText = block.extension ? QString::fromUtf8(block.extension->text(state.source)) : QString{},
+            .extensionType = QString::fromUtf8(extensionType(block)),
+            .properties = {},
         });
     }
     return result;
@@ -181,10 +206,10 @@ void DocumentBlocks::sync()
         }
         auto &existing = rows_.at(i);
         auto &incoming = next.at(i);
-        const bool changed = existing.text != incoming.text || existing.block.type != incoming.block.type ||
-                             existing.block.level != incoming.block.level ||
-                             existing.block.taskId != incoming.block.taskId ||
-                             extensionType(existing.block) != extensionType(incoming.block);
+        const bool changed =
+            existing.text != incoming.text || existing.block.type != incoming.block.type ||
+            existing.block.level != incoming.block.level || existing.block.taskId != incoming.block.taskId ||
+            existing.extensionType != incoming.extensionType || existing.properties != incoming.properties;
         existing = std::move(incoming);
         if (changed) {
             emit dataChanged(index(row), index(row));
@@ -247,6 +272,17 @@ bool DocumentBlocks::setContent(const QString &id, const QString &text, qulonglo
 bool DocumentBlocks::setExtensionText(const QString &id, const QString &text, qulonglong expected)
 {
     return submit("block.extensionText", id, text, expected);
+}
+bool DocumentBlocks::setBlockProperty(const QString &id, const QString &key, const QJsonValue &value,
+                                      qulonglong expected)
+{
+    if (value.isUndefined()) {
+        return false;
+    }
+    const auto array = QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact);
+    return owner_.submit({{owner_.session()->state().documentId, id.toStdString(), "block.property",
+                           array.mid(1, array.size() - 2).toStdString(), key.toStdString()}},
+                         expected);
 }
 bool DocumentBlocks::setContents(const QVariantMap &contents, qulonglong expected)
 {

@@ -1,0 +1,5 @@
+add_library(foluma_blocks STATIC block_document.cpp)
+add_library(Foluma::Blocks ALIAS foluma_blocks)
+target_include_directories(foluma_blocks PUBLIC include)
+target_link_libraries(foluma_blocks PUBLIC foluma_core nlohmann_json::nlohmann_json)
+foluma_enable_warnings(foluma_blocks)

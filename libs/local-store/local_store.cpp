@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSaveFile>
+#include <QTemporaryFile>
 #include <stdexcept>
 
 namespace foluma::desktop
@@ -44,6 +45,15 @@ QByteArray LocalStore::save(const QString &path, const QByteArray &bytes, const 
     }
     else if (!expectedToken.isEmpty()) {
         fail("File was removed outside Foluma");
+    }
+    if (expectedToken.isEmpty()) {
+        QTemporaryFile file(path + QStringLiteral(".XXXXXX"));
+        // Qt temporary rename is atomic and refuses an existing destination.
+        if (!file.open() || file.write(bytes) != bytes.size() || !file.flush() || !file.rename(path)) {
+            fail(file.errorString());
+        }
+        file.setAutoRemove(false);
+        return hash(bytes);
     }
     QSaveFile file(path);
     file.setDirectWriteFallback(false);

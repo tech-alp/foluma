@@ -288,56 +288,62 @@ BlockExtensionView {
         dim: true
         focus: true
         closePolicy: SK.Popup.CloseOnEscape
-        padding: 18
+        padding: 0
         onOpened: cancelRender.forceActiveFocus(Qt.PopupFocusReason)
         background: ViewCard {
             theme: body.theme
         }
-        contentItem: ColumnLayout {
-            spacing: 12
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Render local QML sources?")
-                font.family: body.theme.fontFamily
-                font.pixelSize: 18
-                font.weight: Font.DemiBold
-                color: body.theme.contentPrimary
-                wrapMode: Text.Wrap
-                Accessible.role: Accessible.Heading
-            }
-            Text {
-                Layout.fillWidth: true
-                text: qsTr("Qraft will run the local QML scenes referenced by this storyboard. Continue only if you trust the document and its source files.")
-                font.family: body.theme.fontFamily
-                font.pixelSize: 13
-                color: body.theme.contentBody
-                wrapMode: Text.Wrap
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Item {
+        contentItem: Item {
+            implicitHeight: confirmationRows.implicitHeight + 36
+            ColumnLayout {
+                id: confirmationRows
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 12
+                Text {
                     Layout.fillWidth: true
+                    text: qsTr("Render local QML sources?")
+                    font.family: body.theme.fontFamily
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                    color: body.theme.contentPrimary
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.Heading
                 }
-                ViewButton {
-                    id: cancelRender
-                    theme: body.theme
-                    text: qsTr("Cancel")
-                    objectName: "storyCancelTrust"
-                    onClicked: trustRender.close()
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Qraft will run the local QML scenes referenced by this storyboard. Continue only if you trust the document and its source files.")
+                    font.family: body.theme.fontFamily
+                    font.pixelSize: 13
+                    color: body.theme.contentBody
+                    wrapMode: Text.Wrap
                 }
-                ViewButton {
-                    theme: body.theme
-                    role: ViewButton.Primary
-                    text: qsTr("Render video")
-                    objectName: "storyConfirmRender"
-                    onClicked: {
-                        trustRender.close();
-                        if (body.requestedSources !== body.sourceSignature) {
-                            body.editError = qsTr("Scene sources changed. Review them and render again.");
-                            return;
+                RowLayout {
+                    Layout.fillWidth: true
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    ViewButton {
+                        id: cancelRender
+                        theme: body.theme
+                        text: qsTr("Cancel")
+                        objectName: "storyCancelTrust"
+                        onClicked: trustRender.close()
+                    }
+                    ViewButton {
+                        theme: body.theme
+                        role: ViewButton.Primary
+                        text: qsTr("Render video")
+                        objectName: "storyConfirmRender"
+                        onClicked: {
+                            trustRender.close();
+                            if (body.requestedSources !== body.sourceSignature) {
+                                body.editError = qsTr("Scene sources changed. Review them and render again.");
+                                return;
+                            }
+                            body.trustedSources = body.requestedSources;
+                            body.runRender();
                         }
-                        body.trustedSources = body.requestedSources;
-                        body.runRender();
                     }
                 }
             }

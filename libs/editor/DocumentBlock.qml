@@ -21,6 +21,7 @@ BlockSweep {
     required property string imageCaption
     required property string extensionType
     required property string extensionText
+    required property var blockProperties
     readonly property DocumentView view: documentView
     readonly property bool hovered: pointer.hovered
     // What the block shows, without its gutter.
@@ -200,14 +201,14 @@ BlockSweep {
         width: Math.max(0, block.width - x - Math.max(block.notes ? 72 : 0, markers.width ? markers.width + 8 : 0))
         // Text selected in a view of a plugin ends the selection of the document, as in any other block.
         onActiveFocusChanged: {
-            if (activeFocus && block.customBody && block.blockType !== "view-source") {
+            if (activeFocus && block.customBody && block.customBody !== block.view.blockViews["view-source"]) {
                 view.clearRange();
                 view.clearSelection();
             }
         }
         sourceComponent: block.customBody ?? (block.blockType === "image" ? imageBody : textBody)
         onLoaded: {
-            if (block.blockType === "view-source") {
+            if (sourceComponent === block.view.blockViews["view-source"]) {
                 item.sourceMarkdown = Qt.binding(() => block.markdown);
             }
             // A view that reads its own text has `property DocumentBlock block: null`.

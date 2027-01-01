@@ -337,7 +337,7 @@ ListView {
     }
 
     function blockViewFor(type: string, extensionType: string): Component {
-        return blockViews[extensionType || type] ?? null;
+        return blockViews[extensionType || type] ?? blockViews[type] ?? null;
     }
 
     Component {

@@ -1,6 +1,17 @@
 add_executable(foluma_cli main.cpp check.cpp skills.cpp commands.hpp)
 set_target_properties(foluma_cli PROPERTIES OUTPUT_NAME foluma)
 target_link_libraries(foluma_cli PRIVATE foluma_agent_bridge foluma_catalog)
+if(TARGET foluma_spelling)
+    target_sources(foluma_cli PRIVATE spell.cpp)
+    target_link_libraries(foluma_cli PRIVATE Foluma::Spelling)
+    target_compile_definitions(foluma_cli PRIVATE FOLUMA_HAS_SPELLING)
+endif()
+
+if(TARGET foluma_project_archive)
+    target_sources(foluma_cli PRIVATE archive.cpp)
+    target_link_libraries(foluma_cli PRIVATE Foluma::ProjectArchive)
+    target_compile_definitions(foluma_cli PRIVATE FOLUMA_HAS_PROJECT_ARCHIVE)
+endif()
 
 # The build tree links to source skills, so development edits do not need a reinstall.
 cmake_path(SET foluma_skills_source NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../../skills")
@@ -10,6 +21,10 @@ file(MAKE_DIRECTORY "${foluma_skills_parent}")
 file(CREATE_LINK "${foluma_skills_source}" "${foluma_skills_build}" SYMBOLIC COPY_ON_ERROR)
 
 include(GNUInstallDirs)
+if(TARGET foluma_spelling OR TARGET foluma_project_archive)
+    # A local install still uses the opt-in shared libraries from the selected prefix.
+    set_property(TARGET foluma_cli PROPERTY INSTALL_RPATH_USE_LINK_PATH TRUE)
+endif()
 set(foluma_skills_install "${CMAKE_INSTALL_DATADIR}/foluma/skills")
 # Relative destinations must stay relative to the executable when --prefix changes.
 if(IS_ABSOLUTE "${foluma_skills_install}")

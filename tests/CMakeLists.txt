@@ -2,6 +2,7 @@ find_package(Catch2 3.15.3 EXACT CONFIG REQUIRED)
 add_executable(
     foluma_tests
     block_tests.cpp
+    native_block_tests.cpp
     document_tests.cpp
     session_tests.cpp
     render_tests.cpp
@@ -9,7 +10,7 @@ add_executable(
     review_tests.cpp
     flow_tests.cpp
     question_tests.cpp)
-target_link_libraries(foluma_tests PRIVATE foluma_plan foluma_flow foluma_question Catch2::Catch2WithMain)
+target_link_libraries(foluma_tests PRIVATE foluma_blocks foluma_plan foluma_flow foluma_question Catch2::Catch2WithMain)
 target_compile_definitions(foluma_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 add_test(NAME foluma_headless COMMAND foluma_tests)
 
@@ -49,6 +50,22 @@ if(FOLUMA_BUILD_STORYBOARD)
     endif()
 endif()
 
+if(TARGET foluma_project_archive)
+    qt_add_executable(foluma_project_archive_tests archive_tests.cpp)
+    target_link_libraries(foluma_project_archive_tests PRIVATE Foluma::ProjectArchive QuaZip::QuaZip Qt6::Test)
+    target_compile_definitions(foluma_project_archive_tests PRIVATE FOLUMA_CLI="$<TARGET_FILE:foluma_cli>")
+    add_dependencies(foluma_project_archive_tests foluma_cli)
+    add_test(NAME foluma_project_archive COMMAND foluma_project_archive_tests)
+endif()
+
+if(TARGET foluma_spelling)
+    qt_add_executable(foluma_spelling_tests spelling_tests.cpp)
+    target_link_libraries(foluma_spelling_tests PRIVATE Foluma::Spelling foluma_spellingplugin Qt6::Test)
+    target_compile_definitions(foluma_spelling_tests PRIVATE FOLUMA_CLI="$<TARGET_FILE:foluma_cli>")
+    add_dependencies(foluma_spelling_tests foluma_cli)
+    add_test(NAME foluma_spelling COMMAND foluma_spelling_tests)
+endif()
+
 qt_add_executable(foluma_text_tests text_tests.cpp)
 target_link_libraries(foluma_text_tests PRIVATE foluma_text_quick foluma_text_quickplugin Qt6::Test)
 add_test(NAME foluma_text COMMAND foluma_text_tests)
@@ -65,6 +82,7 @@ target_link_libraries(
         foluma_editor_quick
         foluma_editor_quickplugin
         foluma_markdown
+        foluma_local_store
         Qt6::Test)
 add_test(NAME foluma_editor COMMAND foluma_editor_tests)
 set_tests_properties(foluma_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")

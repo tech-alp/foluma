@@ -27,14 +27,33 @@ Rectangle {
         anchors.margins: 7
         anchors.rightMargin: card.catalog && card.timeline.canEdit ? 29 : 7
         spacing: 6
-        Image {
+        Item {
             Layout.preferredWidth: card.catalog ? 56 : 64
             Layout.fillHeight: true
-            source: card.record.poster ?? ""
-            sourceSize.width: 160
-            sourceSize.height: 90
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width
+                height: width * 9 / 16
+                radius: card.timeline.theme.radiusExtraSmall
+                color: card.timeline.theme.surfaceContainer
+                visible: thumbnail.status !== Image.Ready
+                Text {
+                    anchors.centerIn: parent
+                    text: qsTr("QML")
+                    font.family: card.timeline.theme.codeFamily
+                    font.pixelSize: 10
+                    color: card.timeline.theme.contentSecondary
+                }
+            }
+            Image {
+                id: thumbnail
+                anchors.fill: parent
+                source: card.record.poster ?? ""
+                sourceSize.width: 160
+                sourceSize.height: 90
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+            }
         }
         ColumnLayout {
             Layout.fillWidth: true

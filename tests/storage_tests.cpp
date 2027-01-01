@@ -4,9 +4,12 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QtTest/QTest>
+#include <atomic>
+#include <barrier>
 #include <foluma/session.hpp>
 #include <local_store.hpp>
 #include <stdexcept>
+#include <thread>
 
 using namespace foluma;
 using namespace foluma::desktop;
@@ -76,6 +79,31 @@ private slots:
         auto opened = LocalStore::load(path);
         QVERIFY(LocalStore::save(path, opened.source, opened.token) == opened.token);
         QVERIFY(QFileInfo(path).lastModified() == time);
+    }
+    void simultaneousCreationNeverOverwritesTheWinner()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto path = dir.filePath("new.foluma.json");
+        std::barrier start(2);
+        std::atomic<int> successes{0};
+        const auto create = [&](const QByteArray &bytes) {
+            start.arrive_and_wait();
+            try {
+                LocalStore::save(path, bytes, {});
+                ++successes;
+            }
+            catch (const std::runtime_error &) {
+                // Exactly the racing loser must be rejected.
+            }
+        };
+        std::thread first(create, QByteArray("first"));
+        std::thread second(create, QByteArray("second"));
+        first.join();
+        second.join();
+        QCOMPARE(successes.load(), 1);
+        const auto result = LocalStore::load(path).source;
+        QVERIFY(result == "first" || result == "second");
     }
     void saveAsRefusesOverwriteAndIoFailureLeavesEditsDirty()
     {

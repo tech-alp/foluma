@@ -1,0 +1,9 @@
+{
+  "format": "foluma.blocks",
+  "version": 1,
+  "id": "launch-demo",
+  "blocks": [
+    {"id": "payment-check", "type": "foluma-milestone",
+     "properties": {"title": "Ödeme akışını doğrula", "done": false}}
+  ]
+}
