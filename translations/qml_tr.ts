@@ -572,6 +572,18 @@
         <source>Edit supported block properties directly. Unsupported blocks retain their original JSON.</source>
         <translation>Desteklenen blok özelliklerini doğrudan düzenle. Desteklenmeyen bloklar özgün JSON verisini korur.</translation>
     </message>
+    <message>
+        <source>Check spelling…</source>
+        <translation>Yazım denetimi…</translation>
+    </message>
+    <message>
+        <source>Package project ZIP…</source>
+        <translation>Projeyi ZIP olarak paketle…</translation>
+    </message>
+    <message>
+        <source>Unpack project ZIP…</source>
+        <translation>Proje ZIP dosyasını aç…</translation>
+    </message>
 </context>
 <context>
     <name>DesktopHeader</name>
@@ -1990,6 +2002,50 @@ Echo the original planId, sessionId and requestId, and either a message string o
         <source>Markdown cannot be saved as a JSON block document.</source>
         <translation>Markdown, JSON blok belgesi olarak kaydedilemez.</translation>
     </message>
+    <message>
+        <source>Commit the active document edit before checking spelling.</source>
+        <translation>Yazım denetiminden önce etkin belge düzenlemesini tamamla.</translation>
+    </message>
+    <message>
+        <source>Spelling support is not installed.</source>
+        <translation>Yazım denetimi desteği kurulu değil.</translation>
+    </message>
+    <message>
+        <source>The document changed. Check spelling again.</source>
+        <translation>Belge değişti. Yazımı yeniden denetle.</translation>
+    </message>
+    <message>
+        <source>Choose a single-word suggestion or edit this block yourself.</source>
+        <translation>Tek kelimelik bir öneri seç veya bloğu elle düzenle.</translation>
+    </message>
+    <message>
+        <source>The spelling suggestion is no longer safe to apply. Check again.</source>
+        <translation>Yazım önerisi artık güvenli şekilde uygulanamıyor. Yeniden denetle.</translation>
+    </message>
+    <message>
+        <source>The spelling correction could not be applied.</source>
+        <translation>Yazım düzeltmesi uygulanamadı.</translation>
+    </message>
+    <message>
+        <source>Save the current Markdown document before packaging it.</source>
+        <translation>Paketlemeden önce mevcut Markdown belgesini kaydet.</translation>
+    </message>
+    <message>
+        <source>Choose a new local ZIP filename.</source>
+        <translation>Yeni bir yerel ZIP dosya adı seç.</translation>
+    </message>
+    <message>
+        <source>The Markdown file changed on disk. Reload or save it before packaging.</source>
+        <translation>Markdown dosyası diskte değişti. Paketlemeden önce yeniden yükle veya kaydet.</translation>
+    </message>
+    <message>
+        <source>ZIP support is not installed.</source>
+        <translation>ZIP desteği kurulu değil.</translation>
+    </message>
+    <message>
+        <source>Choose a ZIP, an existing parent folder and a safe new folder name.</source>
+        <translation>Bir ZIP, mevcut bir üst klasör ve güvenli bir yeni klasör adı seç.</translation>
+    </message>
 </context>
 <context>
     <name>foluma::quick::KanbanMove</name>
@@ -2251,6 +2307,184 @@ Echo the original planId, sessionId and requestId, and either a message string o
     <message>
         <source>Apply</source>
         <translation>Uygula</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopSpellingDialog</name>
+    <message>
+        <source>This dictionary is unavailable on this device.</source>
+        <translation>Bu sözlük bu cihazda mevcut değil.</translation>
+    </message>
+    <message>
+        <source>Check spelling</source>
+        <translation>Yazım denetimi</translation>
+    </message>
+    <message>
+        <source>Review suggestions for the open document. Code and technical identifiers are skipped; changes are never automatic.</source>
+        <translation>Açık belgenin yazım önerilerini incele. Kod ve teknik tanımlayıcılar atlanır; değişiklikler otomatik yapılmaz.</translation>
+    </message>
+    <message>
+        <source>Dictionary</source>
+        <translation>Sözlük</translation>
+    </message>
+    <message>
+        <source>Turkish</source>
+        <translation>Türkçe</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>İngilizce</translation>
+    </message>
+    <message>
+        <source>Check</source>
+        <translation>Denetle</translation>
+    </message>
+    <message>
+        <source>Checking the updated document…</source>
+        <translation>Güncellenen belge denetleniyor…</translation>
+    </message>
+    <message>
+        <source>No spelling suggestions.</source>
+        <translation>Yazım önerisi yok.</translation>
+    </message>
+    <message>
+        <source>Suggestions: %1%2</source>
+        <translation>Öneriler: %1%2</translation>
+    </message>
+    <message>
+        <source> (limited report)</source>
+        <translation> (sınırlı rapor)</translation>
+    </message>
+    <message>
+        <source>Suggestion</source>
+        <translation>Öneri</translation>
+    </message>
+    <message>
+        <source>Edit this formatted or ambiguous occurrence manually.</source>
+        <translation>Bu biçimlendirilmiş veya belirsiz kullanımı elle düzenle.</translation>
+    </message>
+    <message>
+        <source>Show block</source>
+        <translation>Bloğu göster</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Apply suggestion</source>
+        <translation>Öneriyi uygula</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopPackageDialog</name>
+    <message>
+        <source>Only existing regular non-Markdown files inside this document’s folder can be included.</source>
+        <translation>Yalnızca belge klasöründeki mevcut, bağlantı olmayan Markdown dışı dosyalar eklenebilir.</translation>
+    </message>
+    <message>
+        <source>Save the current Markdown document and reopen this dialog.</source>
+        <translation>Mevcut Markdown belgesini kaydet ve bu pencereyi yeniden aç.</translation>
+    </message>
+    <message>
+        <source>Project ZIP created. The source files were not changed.</source>
+        <translation>Proje ZIP dosyası oluşturuldu. Kaynak dosyalar değişmedi.</translation>
+    </message>
+    <message>
+        <source>Extracted document: %1</source>
+        <translation>Çıkarılan belge: %1</translation>
+    </message>
+    <message>
+        <source>Project ZIP unpacked</source>
+        <translation>Proje ZIP dosyası açıldı</translation>
+    </message>
+    <message>
+        <source>Unpack project ZIP</source>
+        <translation>Proje ZIP dosyasını aç</translation>
+    </message>
+    <message>
+        <source>Package project ZIP</source>
+        <translation>Projeyi ZIP olarak paketle</translation>
+    </message>
+    <message>
+        <source>Extract one Markdown document and its assets into a new folder. Existing folders and files are never replaced.</source>
+        <translation>Bir Markdown belgesini ve varlıklarını yeni bir klasöre çıkar. Mevcut klasörler ve dosyalar değiştirilmez.</translation>
+    </message>
+    <message>
+        <source>Include the saved Markdown file and only the assets you choose. No folder scan or automatic saving.</source>
+        <translation>Kaydedilmiş Markdown dosyasını ve yalnızca seçtiğin varlıkları ekle. Klasör taranmaz, otomatik kayıt yapılmaz.</translation>
+    </message>
+    <message>
+        <source>No saved document</source>
+        <translation>Kaydedilmiş belge yok</translation>
+    </message>
+    <message>
+        <source>Selected assets: %1</source>
+        <translation>Seçilen varlıklar: %1</translation>
+    </message>
+    <message>
+        <source>Choose files…</source>
+        <translation>Dosya seç…</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>Temizle</translation>
+    </message>
+    <message>
+        <source>No assets selected</source>
+        <translation>Seçilen varlık yok</translation>
+    </message>
+    <message>
+        <source>No ZIP selected</source>
+        <translation>ZIP seçilmedi</translation>
+    </message>
+    <message>
+        <source>Choose ZIP…</source>
+        <translation>ZIP seç…</translation>
+    </message>
+    <message>
+        <source>No destination parent selected</source>
+        <translation>Hedef üst klasör seçilmedi</translation>
+    </message>
+    <message>
+        <source>Choose folder…</source>
+        <translation>Klasör seç…</translation>
+    </message>
+    <message>
+        <source>New folder name</source>
+        <translation>Yeni klasör adı</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Unpack</source>
+        <translation>Çıkar</translation>
+    </message>
+    <message>
+        <source>Choose ZIP destination…</source>
+        <translation>ZIP konumunu seç…</translation>
+    </message>
+    <message>
+        <source>Choose assets inside the document folder</source>
+        <translation>Belge klasörü içinden varlıkları seç</translation>
+    </message>
+    <message>
+        <source>Create new project ZIP</source>
+        <translation>Yeni proje ZIP dosyası oluştur</translation>
+    </message>
+    <message>
+        <source>ZIP archives (*.zip)</source>
+        <translation>ZIP arşivleri (*.zip)</translation>
+    </message>
+    <message>
+        <source>Choose project ZIP</source>
+        <translation>Proje ZIP dosyasını seç</translation>
+    </message>
+    <message>
+        <source>Choose parent for the new folder</source>
+        <translation>Yeni klasörün üst klasörünü seç</translation>
     </message>
 </context>
 </TS>

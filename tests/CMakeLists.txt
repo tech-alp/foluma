@@ -45,6 +45,20 @@ if(TARGET foluma_desktop)
     set_tests_properties(
         foluma_document_files_desktop
         PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
+    qt_add_executable(foluma_native_tools_desktop_tests native_tools_desktop_tests.cpp)
+    target_link_libraries(
+        foluma_native_tools_desktop_tests
+        PRIVATE
+            foluma_desktop_ui
+            foluma_desktop_uiplugin
+            foluma_plan_quickplugin
+            Qt6::Test)
+    qavsi_icons_add_material_fonts(foluma_native_tools_desktop_tests ALL)
+    qavsi_icons_add_phosphor_fonts(foluma_native_tools_desktop_tests ALL BOLD)
+    add_test(NAME foluma_native_tools_desktop COMMAND foluma_native_tools_desktop_tests)
+    set_tests_properties(
+        foluma_native_tools_desktop
+        PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
 endif()
 
 if(FOLUMA_BUILD_STORYBOARD)

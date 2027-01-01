@@ -31,6 +31,8 @@ class ViewerController final : public QObject
     Q_PROPERTY(bool visualExportBusy READ visualExportBusy NOTIFY visualExportBusyChanged)
     Q_PROPERTY(bool linkPreviewAvailable READ linkPreviewAvailable CONSTANT)
     Q_PROPERTY(bool storyboardAvailable READ storyboardAvailable CONSTANT)
+    Q_PROPERTY(bool spellingAvailable READ spellingAvailable CONSTANT)
+    Q_PROPERTY(bool archiveAvailable READ archiveAvailable CONSTANT)
     Q_PROPERTY(QString path READ path NOTIFY modelChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QUrl pendingLink READ pendingLink NOTIFY pendingLinkChanged)
@@ -65,6 +67,18 @@ public:
     Q_INVOKABLE QString attachmentMarkdown(const QUrl &selected);
     Q_INVOKABLE QVariantMap attachmentInfo(const QString &markdown, const QString &documentPath) const;
     Q_INVOKABLE bool revealAttachment(const QString &markdown);
+    // Optional desktop tools use the existing Sonnet and QuaZip SDKs.
+    bool spellingAvailable() const;
+    bool archiveAvailable() const;
+    Q_INVOKABLE QStringList spellingDictionaries() const;
+    Q_INVOKABLE QVariantMap checkSpelling(const QString &dictionary) const;
+    Q_INVOKABLE bool applySpellingSuggestion(foluma::quick::DocumentSession *document, qulonglong revision,
+                                             const QString &dictionary, const QString &blockId, int rawOffset,
+                                             const QString &word, const QString &suggestion);
+    Q_INVOKABLE QString archiveAssetPath(const QUrl &file) const;
+    Q_INVOKABLE bool packProject(foluma::quick::DocumentSession *document, qulonglong revision,
+                                 const QStringList &assets, const QUrl &destination);
+    Q_INVOKABLE QString unpackProject(const QUrl &archiveFile, const QUrl &parent, const QString &newName);
     Q_INVOKABLE QVariantList exportFormats() const;
     Q_INVOKABLE bool exportDocument(const QString &format, const QUrl &destination, const QString &pageSize,
                                     int marginMillimeters);

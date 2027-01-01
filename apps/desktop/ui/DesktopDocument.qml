@@ -424,6 +424,13 @@ Item {
         const group = qsTr("Document");
         if (!nativeDocument && !model.diagnostic)
             add(group, qsTr("Export…"), "export", "", () => doc.chooseExport());
+        if (controller.spellingAvailable && !model.diagnostic)
+            add(group, qsTr("Check spelling…"), "text-aa", "", () => doc.chooseSpelling());
+        if (controller.archiveAvailable) {
+            if (controller.path)
+                add(group, qsTr("Package project ZIP…"), "export", "", () => doc.choosePackage(false));
+            add(group, qsTr("Unpack project ZIP…"), "folder-open", "", () => doc.choosePackage(true));
+        }
         // The keys that StandardKey gives the shortcuts of the window.
         const windows = Qt.platform.os === "windows";
         if (model.canUndo && !model.hasDrafts)
@@ -454,6 +461,14 @@ Item {
             value: Text.AlignRight
         }
     ]
+    function chooseSpelling(): void {
+        if (controller.spellingAvailable && commitActiveEdit())
+            spellingDialog.begin();
+    }
+    function choosePackage(unpack: bool): void {
+        if (controller.archiveAvailable && (unpack || commitActiveEdit()))
+            packageDialog.begin(unpack);
+    }
     function chooseExport(): void {
         if (nativeDocument || !commitActiveEdit())
             return;
@@ -597,6 +612,35 @@ Item {
                 text: qsTr("Export…")
                 enabled: !doc.controller.model.diagnostic
                 onTriggered: doc.chooseExport()
+            }
+            DesktopMenuItem {
+                theme: doc.theme
+                objectName: "spellingAction"
+                symbol: "text-aa"
+                text: qsTr("Check spelling…")
+                visible: doc.controller.spellingAvailable
+                height: visible ? implicitHeight : 0
+                enabled: !doc.controller.model.diagnostic
+                onTriggered: doc.chooseSpelling()
+            }
+            DesktopMenuItem {
+                theme: doc.theme
+                objectName: "packageAction"
+                symbol: "export"
+                text: qsTr("Package project ZIP…")
+                visible: doc.controller.archiveAvailable
+                height: visible ? implicitHeight : 0
+                enabled: !!doc.controller.path
+                onTriggered: doc.choosePackage(false)
+            }
+            DesktopMenuItem {
+                theme: doc.theme
+                objectName: "unpackAction"
+                symbol: "folder-open"
+                text: qsTr("Unpack project ZIP…")
+                visible: doc.controller.archiveAvailable
+                height: visible ? implicitHeight : 0
+                onTriggered: doc.choosePackage(true)
             }
             DesktopMenuItem {
                 theme: doc.theme
@@ -1550,6 +1594,18 @@ Item {
             if (markdown)
                 page.insertAfter(targetBlock, markdown);
         }
+    }
+    DesktopSpellingDialog {
+        id: spellingDialog
+        controller: doc.controller
+        theme: doc.theme
+        onSelectBlock: blockId => page.selectBlock(blockId)
+    }
+    DesktopPackageDialog {
+        id: packageDialog
+        controller: doc.controller
+        theme: doc.theme
+        onNotice: message => doc.notice(message)
     }
     DesktopExportDialog {
         id: exportDialog

@@ -84,6 +84,19 @@ private slots:
         QVERIFY(report.issues.front().suggestions.contains(QStringLiteral("Teşekkür")));
     }
 
+    void exactWordRangesSkipTechnicalTokens()
+    {
+        const QString source =
+            QStringLiteral("recieve_word https://recieve.example (recieve), Teşekür. camelCase NASA");
+        const auto spans = wordsInProse(source);
+        QCOMPARE(spans.size(), 2);
+        QCOMPARE(spans.at(0).word, QStringLiteral("recieve"));
+        QCOMPARE(spans.at(1).word, QStringLiteral("Teşekür"));
+        for (const auto &span : spans) {
+            QCOMPARE(source.mid(span.offset, span.length), span.word);
+        }
+    }
+
     void boundsAreExplicit()
     {
         const auto report = checkMarkdown(QString(maxMarkdownBytes / 2 + 1, QChar{u'ş'}), QStringLiteral("zz_missing"));

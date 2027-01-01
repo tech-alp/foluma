@@ -66,8 +66,13 @@ Column {
 }
 ~~~
 
-Bu manuel, salt okunur bir denetimdir. Masaüstü editöründe otomatik alt çizgi,
-yazarken denetim veya otomatik değiştirme eklemez.
+Masaüstünde belge menüsündeki **Yazım denetimi…** komutunu aç. Türkçe veya
+İngilizce sözlüğünü seç, öneriyi ve bulunduğu metni incele. Uygula düğmesi yalnız
+tam olarak eşleştirilebilen düz metin kelimeleri için kullanılır. Biçimlendirilmiş
+ya da belirsiz konumlarda **Bloğu göster** ile elle düzenleyebilirsin. Her düzeltme
+bir belge geri-alma adımıdır. Dosya otomatik kaydedilmez veya değiştirilmez.
+Denetim yalnız pencere açıkken, belge değişikliği sonrası kısa gecikmeyle
+yenilenir; satır içi alt çizgi eklemez. Eksik sözlük açıkça belirtilir.
 
 ## Proje arşivi
 
@@ -87,6 +92,14 @@ mutlak, bağlantı türündeki veya çakışan üyeler reddedilir. Sınırlar: 2
 dosya başına 64 MiB ve toplam 256 MiB açılmış veri. Çıktı tamamlanmadan hedef
 adında görünmez. Başarısız bir işlem özgün dosyalara dokunmaz. ZIP, Foluma’nın
 açık belge biçimi değil, dosyaları taşıma kabıdır.
+
+Masaüstünde **Projeyi ZIP olarak paketle…** komutu yalnız kaydedilmiş,
+değişmemiş Markdown belgesini ve dosya seçiciden açıkça seçtiğin proje
+varlıklarını paketler. Kaynak dosya otomatik kaydedilmez. **Proje ZIP dosyasını
+aç…** komutunda ZIP dosyasını, mevcut üst klasörü ve yeni klasörün adını
+seçerek aynı doğrulanmış çıkarma SDK’sını kullanırsın. Mevcut dosya ya da klasör
+üzerine yazılmaz; çıkarılan belge otomatik açılmaz. İki komut da QuaZip
+desteği kapalıysa menüde görünmez.
 
 ## Kaynak ve lisans
 

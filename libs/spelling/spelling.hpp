@@ -12,6 +12,15 @@ struct Issue
     QStringList suggestions;
 };
 
+// Source ranges in already-extracted prose, before Unicode normalization.
+struct WordSpan
+{
+    QString word;
+    qsizetype offset;
+    qsizetype length;
+};
+QList<WordSpan> wordsInProse(const QString &prose);
+
 struct Report
 {
     QList<Issue> issues = {};

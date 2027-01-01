@@ -13,6 +13,8 @@ if(FOLUMA_BUILD_DESKTOP)
         DesktopDocument.qml
         DesktopAttachmentCard.qml
         DesktopExportDialog.qml
+        DesktopSpellingDialog.qml
+        DesktopPackageDialog.qml
         DesktopNavigation.qml
         DesktopNavigationRow.qml
         searchtext.js
@@ -79,6 +81,7 @@ qt_add_qml_module(
     review_controller.cpp
     viewer_controller.hpp
     viewer_controller.cpp
+    desktop_native_tools.cpp
     viewer_engine.hpp
     QML_FILES
     ${desktop_qml_files}
@@ -108,6 +111,16 @@ target_link_libraries(
 if(FOLUMA_BUILD_LINK_PREVIEW)
     target_link_libraries(foluma_desktop_ui PRIVATE foluma_link_preview foluma_link_previewplugin)
     target_compile_definitions(foluma_desktop_ui PRIVATE FOLUMA_WITH_LINK_PREVIEW)
+endif()
+
+if(FOLUMA_BUILD_SPELLING)
+    target_link_libraries(foluma_desktop_ui PRIVATE Foluma::Spelling foluma_markdown_render)
+    target_compile_definitions(foluma_desktop_ui PRIVATE FOLUMA_WITH_SPELLING)
+endif()
+
+if(FOLUMA_BUILD_PROJECT_ARCHIVE)
+    target_link_libraries(foluma_desktop_ui PRIVATE Foluma::ProjectArchive)
+    target_compile_definitions(foluma_desktop_ui PRIVATE FOLUMA_WITH_PROJECT_ARCHIVE)
 endif()
 
 if(FOLUMA_BUILD_STORYBOARD)
