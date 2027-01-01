@@ -111,7 +111,11 @@ ViewerController::~ViewerController()
     // Stop the worker before members (especially the private stage) are destroyed.
     if (visualProcess_) {
         disconnect(visualProcess_, nullptr, this, nullptr);
-        delete visualProcess_; // QProcess terminates and waits for the running child.
+        if (visualProcess_->state() != QProcess::NotRunning) {
+            visualProcess_->kill();
+            visualProcess_->waitForFinished();
+        }
+        delete visualProcess_;
         visualProcess_ = nullptr;
     }
 }

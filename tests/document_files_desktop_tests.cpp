@@ -458,6 +458,7 @@ Verified output.
         QVERIFY(QMetaObject::invokeMethod(picker, "accepted"));
         QTRY_VERIFY_WITH_TIMEOUT(!host.visualExportBusy(), 90000);
         QVERIFY2(QFileInfo(pdf).size() > 10000, qPrintable(host.error()));
+        QVERIFY(QDir(outputFolder).entryList({".foluma-visual-*"}, QDir::Dirs | QDir::Hidden).isEmpty());
         QFile actual(pdf);
         QVERIFY(actual.open(QIODevice::ReadOnly));
         const auto bytes = actual.readAll();
