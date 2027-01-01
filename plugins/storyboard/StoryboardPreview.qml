@@ -38,7 +38,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: preview.viewportHeight > 0 ? preview.viewportHeight : Math.max(120, Math.min(315, width * 9 / 16))
-        color: "#101010"
+        color: preview.theme.mediaMatte
         radius: preview.theme.radiusSmall
         objectName: "storyPreviewViewport"
         clip: true

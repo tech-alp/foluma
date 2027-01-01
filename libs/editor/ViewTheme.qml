@@ -15,6 +15,8 @@ QtObject {
     property color surfaceCanvas: "#f7f9fc"
     property color surfaceContainer: "#ffffff"
     property color surfaceRaised: "#eef3fa"
+    // A neutral matte around aspect-fitted media, intentionally independent of UI light/dark surfaces.
+    property color mediaMatte: "#101010"
     property color outlineSubtle: "#dfe5ee"
     property color contentPrimary: "#1e2c45"
     // Running text; contentPrimary is for titles and items.
