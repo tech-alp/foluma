@@ -207,12 +207,6 @@ Item {
                 symbol: "image",
                 image: true
             });
-        if (controller.path)
-            entries.push({
-                label: qsTr("Attach local file…"),
-                symbol: "paperclip",
-                attachment: true
-            });
         entries.push({
             label: qsTr("Code block"),
             symbol: "code",
@@ -245,6 +239,12 @@ Item {
                 plan: true
             });
         }
+        if (controller.path)
+            entries.push({
+                label: qsTr("Attach local file…"),
+                symbol: "paperclip",
+                attachment: true
+            });
         return entries;
     }
     function addBlock(entry: var): void {
