@@ -27,6 +27,8 @@ struct RenderedMarkdown
 };
 // Read-only projection. Internal link tokens require a host intent handler.
 RenderedMarkdown renderMarkdown(std::string_view source, bool preserveLineSpacing = false);
+// A standalone Markdown link explicitly marked as an attachment. No file access.
+std::optional<std::string> attachmentTarget(std::string_view source);
 // Visible prose only, without code, HTML syntax, or link destinations. Not a source map.
 std::string markdownProse(std::string_view source);
 } // namespace foluma

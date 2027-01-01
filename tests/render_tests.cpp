@@ -85,3 +85,13 @@ TEST_CASE("GFM table data keeps escaped pipes, alignment and missing cells")
     CHECK(preview.html.find("<th><strong>Metric</strong></th>") != std::string::npos);
     CHECK_FALSE(renderMarkdown("This | is not a table").table);
 }
+
+TEST_CASE("Attachment titles opt in only on standalone Markdown links")
+{
+    CHECK(attachmentTarget("[File](assets/notes.txt \"foluma-attachment\")") == "assets/notes.txt");
+    CHECK_FALSE(attachmentTarget("[File](assets/notes.txt)"));
+    CHECK_FALSE(attachmentTarget("[File](assets/notes.txt \"ordinary title\")"));
+    CHECK_FALSE(attachmentTarget("See [File](assets/notes.txt \"foluma-attachment\")"));
+    CHECK_FALSE(attachmentTarget("`[File](assets/notes.txt \"foluma-attachment\")`"));
+    CHECK_FALSE(attachmentTarget("[File](assets/notes.txt \"foluma-attachment\")\n\nAnother block"));
+}

@@ -21,6 +21,30 @@ endif()
 find_package(Qt6 6.12 REQUIRED COMPONENTS Test)
 add_subdirectory(qt-host)
 
+qt_add_executable(foluma_document_files_tests document_files_tests.cpp)
+target_link_libraries(foluma_document_files_tests PRIVATE Foluma::DocumentFiles foluma_markdown Qt6::Gui Qt6::Test)
+target_compile_definitions(foluma_document_files_tests PRIVATE FOLUMA_CLI="$<TARGET_FILE:foluma_cli>")
+add_dependencies(foluma_document_files_tests foluma_cli)
+add_test(NAME foluma_document_files COMMAND foluma_document_files_tests)
+set_tests_properties(foluma_document_files PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+if(TARGET foluma_desktop)
+    qt_add_executable(foluma_document_files_desktop_tests document_files_desktop_tests.cpp)
+    target_link_libraries(
+        foluma_document_files_desktop_tests
+        PRIVATE
+            foluma_desktop_ui
+            foluma_desktop_uiplugin
+            foluma_plan_quickplugin
+            Qt6::Test)
+    qavsi_icons_add_material_fonts(foluma_document_files_desktop_tests ALL)
+    qavsi_icons_add_phosphor_fonts(foluma_document_files_desktop_tests ALL BOLD)
+    add_test(NAME foluma_document_files_desktop COMMAND foluma_document_files_desktop_tests)
+    set_tests_properties(
+        foluma_document_files_desktop
+        PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
+endif()
+
 if(FOLUMA_BUILD_STORYBOARD)
     set(storyboard_fixture "${PROJECT_SOURCE_DIR}/examples/qraft-storyboard/Launch storyboard.md")
     qt_add_executable(foluma_storyboard_tests storyboard_tests.cpp)

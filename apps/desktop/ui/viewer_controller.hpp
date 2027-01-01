@@ -55,6 +55,11 @@ public:
     // Natural pixel size of a local image from its header, without decoding it; empty when unknown.
     Q_INVOKABLE QSize imageSize(const QUrl &url) const;
     Q_INVOKABLE QList<QUrl> localTaskImages(const QString &markdown, const QString &documentPath) const;
+    Q_INVOKABLE QUrl documentFolder() const;
+    Q_INVOKABLE QString attachmentMarkdown(const QUrl &selected);
+    Q_INVOKABLE QVariantMap attachmentInfo(const QString &markdown, const QString &documentPath) const;
+    Q_INVOKABLE bool revealAttachment(const QString &markdown);
+    Q_INVOKABLE bool exportPdf(const QUrl &destination);
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();
     Q_INVOKABLE void cancelLink();

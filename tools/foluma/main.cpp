@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QUuid>
 #include <cstdio>
+#include <cstring>
 #include <foluma/catalog.hpp>
 #include <foluma/templates.hpp>
 
@@ -39,6 +40,9 @@ int fail(const QString &message, int code)
 
 int main(int argc, char **argv)
 {
+    if (argc > 1 && std::strcmp(argv[1], "pdf") == 0) {
+        return foluma::cli::pdf(argc, argv);
+    }
     QCoreApplication app(argc, argv);
     QCoreApplication::setApplicationName("foluma");
 
@@ -58,6 +62,7 @@ int main(int argc, char **argv)
 #ifdef FOLUMA_HAS_SPELLING
         "spell languages | spell DICTIONARY FILE: report Markdown spelling suggestions; "
 #endif
+        "pdf INPUT.md OUTPUT.pdf: static Markdown PDF; attachment DOCUMENT.md FILE: local file reference; "
         "capabilities: list supported blocks; check FILE...: validate Foluma Markdown plans and flows; "
         "skills link|unlink|status: manage agent skill links; poll: wait for feedback; "
         "reply: read a JSON response from stdin; events: read proposal lifecycle events; "
@@ -66,6 +71,9 @@ int main(int argc, char **argv)
     parser.process(app); // Handles --help and unknown options, then exits.
 
     const auto args = parser.positionalArguments();
+    if (!args.isEmpty() && args[0] == "attachment") {
+        return foluma::cli::attachment(args.mid(1));
+    }
 #ifdef FOLUMA_HAS_PROJECT_ARCHIVE
     if (!args.isEmpty() && args[0] == "archive") {
         return foluma::cli::archive(args.mid(1));

@@ -256,7 +256,7 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
                 add(first, last, active ? kind : "view-source", 0);
             }
             else {
-                add(first, last, onlyImage(node) ? "image" : "paragraph", 0);
+                add(first, last, onlyImage(node) ? "image" : attachmentLink(node) ? "attachment" : "paragraph", 0);
             }
         }
         else if (std::string_view(cmark_node_get_type_string(node)) == "table") {

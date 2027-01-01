@@ -1,4 +1,5 @@
 #include "viewer_controller.hpp"
+#include "document_files.hpp"
 #include <QBuffer>
 #include <QClipboard>
 #include <QDesktopServices>
@@ -10,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QMimeData>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -346,6 +348,60 @@ QList<QUrl> ViewerController::localTaskImages(const QString &markdown, const QSt
         }
     }
     return images;
+}
+QUrl ViewerController::documentFolder() const
+{
+    return path().isEmpty() ? QUrl{} : QUrl::fromLocalFile(QFileInfo(path()).absolutePath());
+}
+QString ViewerController::attachmentMarkdown(const QUrl &selected)
+{
+    const auto markdown = files::attachmentMarkdown(path(), selected);
+    if (markdown.isEmpty()) {
+        report(tr("Choose a file in the saved Markdown document’s folder (or a subfolder), up to 64 MiB."));
+    }
+    return markdown;
+}
+QVariantMap ViewerController::attachmentInfo(const QString &markdown, const QString &documentPath) const
+{
+    const auto attachment = files::inspectAttachment(documentPath, markdown);
+    if (!attachment) {
+        return {};
+    }
+    return {{"available", true},
+            {"name", attachment.name},
+            {"path", attachment.relativePath},
+            {"type", attachment.mimeType},
+            {"size", QLocale().formattedDataSize(attachment.bytes)}};
+}
+bool ViewerController::revealAttachment(const QString &markdown)
+{
+    // Revalidate at the explicit click, not when the card is first drawn. Never launch an attachment.
+    const auto attachment = files::inspectAttachment(path(), markdown);
+    if (!attachment ||
+        !QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(attachment.absolutePath).absolutePath()))) {
+        report(tr("The attachment could not be found in the document folder."));
+        return false;
+    }
+    return true;
+}
+bool ViewerController::exportPdf(const QUrl &destination)
+{
+    if (!destination.isLocalFile() || !destination.authority().isEmpty() || destination.hasQuery() ||
+        destination.hasFragment()) {
+        report(tr("Choose a new local PDF file."));
+        return false;
+    }
+    if (!model()->session()->editable() || model()->hasDrafts()) {
+        report(tr("Finish the document edits before exporting a PDF."));
+        return false;
+    }
+    const auto error = files::exportPdf(model()->source(), destination.toLocalFile());
+    if (!error.isEmpty()) {
+        report(error);
+        return false;
+    }
+    clearError();
+    return true;
 }
 bool ViewerController::requestLink(const QUrl &url)
 {

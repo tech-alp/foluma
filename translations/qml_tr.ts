@@ -492,6 +492,42 @@
         <source>Local comments</source>
         <translation>Yerel yorumlar</translation>
     </message>
+    <message>
+        <source>Attach local file…</source>
+        <translation>Yerel dosya ekle…</translation>
+    </message>
+    <message>
+        <source>Export PDF…</source>
+        <translation>PDF dışa aktar…</translation>
+    </message>
+    <message>
+        <source>Attachment</source>
+        <translation>Dosya eki</translation>
+    </message>
+    <message>
+        <source>Choose a file inside the document folder</source>
+        <translation>Belge klasöründen bir dosya seç</translation>
+    </message>
+    <message>
+        <source>The document changed. Select the attachment again.</source>
+        <translation>Belge değişti. Dosya ekini yeniden seç.</translation>
+    </message>
+    <message>
+        <source>Export a new PDF</source>
+        <translation>Yeni PDF dışa aktar</translation>
+    </message>
+    <message>
+        <source>PDF files (*.pdf)</source>
+        <translation>PDF dosyaları (*.pdf)</translation>
+    </message>
+    <message>
+        <source>The document changed. Choose Export PDF again.</source>
+        <translation>Belge değişti. PDF dışa aktar seçeneğini yeniden aç.</translation>
+    </message>
+    <message>
+        <source>PDF exported</source>
+        <translation>PDF dışa aktarıldı</translation>
+    </message>
 </context>
 <context>
     <name>DesktopHeader</name>
@@ -1774,6 +1810,22 @@ Echo the original planId, sessionId and requestId, and either a message string o
         <source>This file is already open in another plan.</source>
         <translation>Bu dosya başka bir planda zaten açık.</translation>
     </message>
+    <message>
+        <source>Choose a file in the saved Markdown document’s folder (or a subfolder), up to 64 MiB.</source>
+        <translation>Kaydedilmiş Markdown belgesinin klasöründen (veya alt klasörden) en fazla 64 MiB büyüklüğünde bir dosya seç.</translation>
+    </message>
+    <message>
+        <source>The attachment could not be found in the document folder.</source>
+        <translation>Dosya eki belge klasöründe bulunamadı.</translation>
+    </message>
+    <message>
+        <source>Choose a new local PDF file.</source>
+        <translation>Yeni bir yerel PDF dosyası seç.</translation>
+    </message>
+    <message>
+        <source>Finish the document edits before exporting a PDF.</source>
+        <translation>PDF dışa aktarmadan önce belge düzenlemelerini tamamla.</translation>
+    </message>
 </context>
 <context>
     <name>foluma::quick::KanbanMove</name>
@@ -1883,6 +1935,21 @@ Echo the original planId, sessionId and requestId, and either a message string o
     <message>
         <source>Resolve</source>
         <translation>Çöz</translation>
+    </message>
+</context>
+<context>
+    <name>DesktopAttachmentCard</name>
+    <message>
+        <source>Attachment unavailable</source>
+        <translation>Dosya eki bulunamadı</translation>
+    </message>
+    <message>
+        <source>Select a file inside this document folder.</source>
+        <translation>Bu belgenin klasöründen bir dosya seç.</translation>
+    </message>
+    <message>
+        <source>Show in folder</source>
+        <translation>Klasörde göster</translation>
     </message>
 </context>
 </TS>

@@ -1,6 +1,6 @@
-add_executable(foluma_cli main.cpp check.cpp skills.cpp commands.hpp)
+add_executable(foluma_cli main.cpp check.cpp skills.cpp commands.hpp document_files.cpp)
 set_target_properties(foluma_cli PROPERTIES OUTPUT_NAME foluma)
-target_link_libraries(foluma_cli PRIVATE foluma_agent_bridge foluma_catalog)
+target_link_libraries(foluma_cli PRIVATE foluma_agent_bridge foluma_catalog Foluma::DocumentFiles Qt6::Gui)
 if(TARGET foluma_spelling)
     target_sources(foluma_cli PRIVATE spell.cpp)
     target_link_libraries(foluma_cli PRIVATE Foluma::Spelling)

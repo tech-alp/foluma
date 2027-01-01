@@ -1,0 +1,5 @@
+qt_add_library(foluma_document_files STATIC document_files.hpp document_files.cpp)
+add_library(Foluma::DocumentFiles ALIAS foluma_document_files)
+target_include_directories(foluma_document_files PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(foluma_document_files PUBLIC Qt6::Core PRIVATE Qt6::Gui foluma_markdown_render foluma_local_store)
+foluma_enable_warnings(foluma_document_files)

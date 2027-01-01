@@ -207,6 +207,12 @@ Item {
                 symbol: "image",
                 image: true
             });
+        if (controller.path)
+            entries.push({
+                label: qsTr("Attach local file…"),
+                symbol: "paperclip",
+                attachment: true
+            });
         entries.push({
             label: qsTr("Code block"),
             symbol: "code",
@@ -244,7 +250,16 @@ Item {
     function addBlock(entry: var): void {
         if (entry.image)
             imageChooser.open();
-        else
+        else if (entry.attachment) {
+            if (!commitActiveEdit())
+                return;
+            attachmentChooser.document = controller.model.document;
+            attachmentChooser.expectedRevision = String(controller.model.revision);
+            attachmentChooser.targetBlock = insertTarget;
+            attachmentChooser.documentPath = controller.path;
+            attachmentChooser.currentFolder = controller.documentFolder();
+            attachmentChooser.open();
+        } else
             insertBlock(entry.plan ? controller.newPlanMarkdown() : entry.markdown);
     }
     // Task and step sections use level 2, so other headings start one level lower in their documents.
@@ -386,6 +401,8 @@ Item {
                 add(qsTr("Add"), entry.label, entry.symbol, "", () => addBlock(entry));
         }
         const group = qsTr("Document");
+        if (!model.diagnostic)
+            add(group, qsTr("Export PDF…"), "export", "", () => doc.choosePdf());
         // The keys that StandardKey gives the shortcuts of the window.
         const windows = Qt.platform.os === "windows";
         if (model.canUndo && !model.hasDrafts)
@@ -416,6 +433,15 @@ Item {
             value: Text.AlignRight
         }
     ]
+    function choosePdf(): void {
+        if (!commitActiveEdit())
+            return;
+        pdfChooser.document = controller.model.document;
+        pdfChooser.expectedRevision = String(controller.model.revision);
+        if (controller.path)
+            pdfChooser.currentFolder = controller.documentFolder();
+        pdfChooser.open();
+    }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
         if (!fromDraft && !page.commitActiveEdit())
             return;
@@ -529,6 +555,14 @@ Item {
                 text: qsTr("Save As…")
                 enabled: !!doc.controller.path || doc.controller.model.dirty
                 onTriggered: doc.saveAsRequested()
+            }
+            DesktopMenuItem {
+                theme: doc.theme
+                objectName: "exportPdfAction"
+                symbol: "export"
+                text: qsTr("Export PDF…")
+                enabled: !doc.controller.model.diagnostic
+                onTriggered: doc.choosePdf()
             }
             DesktopMenuItem {
                 theme: doc.theme
@@ -1042,6 +1076,17 @@ Item {
         headingFont: doc.headingFace(3, 600)
         subheadingFont: doc.headingFace(1, 600)
         views: [
+            Editor.ViewBlock {
+                documentType: ""
+                type: "attachment"
+                title: qsTr("Attachment")
+                view: Component {
+                    DesktopAttachmentCard {
+                        controller: doc.controller
+                        theme: doc.theme
+                    }
+                }
+            },
             Kanban.KanbanBlock {
                 host: page
                 actionSpacing: doc.theme.spacingUnit
@@ -1387,6 +1432,42 @@ Item {
                 text: qsTr("Open Markdown file…")
                 onClicked: doc.openRequested()
             }
+        }
+    }
+    FileDialog {
+        id: attachmentChooser
+        property Editor.DocumentSession document: null
+        property string expectedRevision
+        property string targetBlock
+        property string documentPath
+        objectName: "attachmentChooser"
+        title: qsTr("Choose a file inside the document folder")
+        onAccepted: {
+            if (document !== doc.controller.model.document || expectedRevision !== String(doc.controller.model.revision) || documentPath !== doc.controller.path) {
+                doc.notice(qsTr("The document changed. Select the attachment again."));
+                return;
+            }
+            const markdown = doc.controller.attachmentMarkdown(selectedFile);
+            if (markdown)
+                page.insertAfter(targetBlock, markdown);
+        }
+    }
+    FileDialog {
+        id: pdfChooser
+        property Editor.DocumentSession document: null
+        property string expectedRevision
+        objectName: "pdfChooser"
+        title: qsTr("Export a new PDF")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "pdf"
+        nameFilters: [qsTr("PDF files (*.pdf)")]
+        onAccepted: {
+            if (document !== doc.controller.model.document || expectedRevision !== String(doc.controller.model.revision)) {
+                doc.notice(qsTr("The document changed. Choose Export PDF again."));
+                return;
+            }
+            if (doc.controller.exportPdf(selectedFile))
+                doc.notice(qsTr("PDF exported"));
         }
     }
     FileDialog {

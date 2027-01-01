@@ -8,6 +8,7 @@ if(FOLUMA_BUILD_DESKTOP)
         desktop_qml_files
         DesktopMain.qml
         DesktopDocument.qml
+        DesktopAttachmentCard.qml
         DesktopNavigation.qml
         DesktopNavigationRow.qml
         searchtext.js
@@ -93,7 +94,7 @@ target_link_libraries(
         foluma_question_quickplugin
         foluma_local_store
         Qt6::QuickControls2
-    PRIVATE foluma_agent_bridge foluma_catalog)
+    PRIVATE foluma_agent_bridge foluma_catalog Foluma::DocumentFiles)
 
 if(FOLUMA_BUILD_STORYBOARD)
     target_link_libraries(foluma_desktop_ui PRIVATE foluma_storyboard foluma_storyboardplugin)

@@ -185,7 +185,7 @@ BlockSweep {
     }
     Rectangle {
         objectName: "blockRange_" + block.blockId
-        visible: (block.blockType === "image" || block.blockType === "table" || (!!block.extensionType && !!block.customBody)) && block.view.inRange(block.index)
+        visible: (block.blockType === "image" || block.blockType === "table" || (block.blockType === "attachment" && !!block.customBody) || (!!block.extensionType && !!block.customBody)) && block.view.inRange(block.index)
         z: 2
         x: body.x - 6
         width: block.width - x

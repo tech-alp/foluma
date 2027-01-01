@@ -1,5 +1,5 @@
 qt_add_library(foluma_project_archive STATIC project_archive.hpp project_archive.cpp)
 add_library(Foluma::ProjectArchive ALIAS foluma_project_archive)
 target_include_directories(foluma_project_archive PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(foluma_project_archive PUBLIC Qt6::Core PRIVATE QuaZip::QuaZip)
+target_link_libraries(foluma_project_archive PUBLIC Qt6::Core PRIVATE QuaZip::QuaZip foluma_local_store)
 foluma_enable_warnings(foluma_project_archive)

@@ -6,6 +6,19 @@
 
 namespace foluma
 {
+inline cmark_node *attachmentLink(cmark_node *paragraph)
+{
+    if (!paragraph || cmark_node_get_type(paragraph) != CMARK_NODE_PARAGRAPH) {
+        return nullptr;
+    }
+    auto link = cmark_node_first_child(paragraph);
+    if (!link || cmark_node_get_type(link) != CMARK_NODE_LINK || cmark_node_next(link)) {
+        return nullptr;
+    }
+    const auto title = cmark_node_get_title(link);
+    return title && std::string_view(title) == "foluma-attachment" ? link : nullptr;
+}
+
 inline std::unique_ptr<cmark_node, decltype(&cmark_node_free)> parseMarkdownAst(std::string_view source,
                                                                                 bool taskLists = false)
 {

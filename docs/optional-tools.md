@@ -97,3 +97,40 @@ LGPL-2.1-or-later; [QuaZip 1.7.2](https://github.com/stachenov/quazip/blob/v1.7.
 LGPL-2.1-or-later ve altındaki Minizip kodu zlib ailesi lisanslıdır.
 Dağıtıma kütüphane eklenirse ilgili lisans bildirimleri, sağlayıcı bağımlılıkları
 ve dağıtım koşulları ayrıca ele alınmalıdır.
+
+## Local attachments and PDF
+
+These two tools are included in Qt builds (the Qt-free core is unchanged).
+They use native Qt file and PDF facilities; no Scrite source or new library is needed.
+
+- In a saved Markdown document, choose **Attach local file…** in the block
+  menu or command palette. Select an existing file in the document's folder
+  or a subfolder. Foluma creates a standard Markdown link with the optional
+  title `foluma-attachment`, e.g. `[Notes](assets/notes.txt "foluma-attachment")`.
+  Other Markdown readers still see a normal link; unmarked links retain their
+  existing presentation. The attachment card shows the actual name, MIME type,
+  size and relative path. **Show in folder** opens the containing folder on an
+  explicit click; it does not execute the file. Files are not copied, fetched,
+  moved or deleted by the card. Save As into another folder requires the same
+  relative files to be present there. Removing/undoing the card never deletes files.
+- **Export PDF…** in the document menu exports the current committed Markdown
+  (including unsaved document edits). It creates a new A4 PDF with selectable
+  Unicode text, headings, lists, code, tables and HTTP(S) links. It does not
+  save the Markdown or include private comment/conversation sidecars. The
+  static export labels its limits: interactive views are rendered as source,
+  images as alt text, and attachments are not embedded. There is no arbitrary
+  HTML, network loading, bundled attachment, or active local-file link.
+- Attachment references reject unsafe, missing or linked paths, with the same
+  portable path rules as the archive tool, and a 64 MiB file limit. PDF export
+  requires a new local `.pdf` path and refuses existing files and symlinks.
+  The text input limit is 2 MiB.
+
+SDK: `Foluma::DocumentFiles` (`document_files.hpp`), and the CLI:
+
+```sh
+foluma attachment plan.md assets/notes.txt  # JSON with Markdown and file metadata; no write
+foluma pdf plan.md plan-review.pdf          # prints the new PDF path
+foluma archive pack . plan.md review.zip assets/notes.txt  # optional QuaZip tool
+```
+
+The archive remains opt-in and includes only the explicitly named assets.

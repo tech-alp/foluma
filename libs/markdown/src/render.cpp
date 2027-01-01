@@ -263,6 +263,22 @@ RenderedMarkdown renderMarkdown(std::string_view source, bool preserveLineSpacin
     }
     return result;
 }
+std::optional<std::string> attachmentTarget(std::string_view source)
+{
+    if (source.size() > 4096) {
+        return std::nullopt;
+    }
+    if (const auto ast = parseMarkdownAst(source)) {
+        if (auto paragraph = cmark_node_first_child(ast.get()); paragraph && !cmark_node_next(paragraph)) {
+            if (auto link = attachmentLink(paragraph)) {
+                if (const auto target = cmark_node_get_url(link)) {
+                    return std::string(target);
+                }
+            }
+        }
+    }
+    return std::nullopt;
+}
 std::string markdownProse(std::string_view source)
 {
     std::string prose;
