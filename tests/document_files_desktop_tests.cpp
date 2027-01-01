@@ -2,13 +2,18 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QImage>
+#include <QJsonDocument>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
+#include <cmath>
 #include <viewer_controller.hpp>
 #include <viewer_engine.hpp>
 
@@ -145,6 +150,8 @@ private slots:
         QTRY_VERIFY(named(window->contentItem(), "exportFormat_pdf"));
         QCOMPARE(popup->property("formats").toList().size(), host.exportFormats().size());
         QCOMPARE(picker->property("defaultSuffix").toString(), QStringLiteral("pdf"));
+        auto *layoutMode = named(window->contentItem(), "exportLayoutMode");
+        QVERIFY(layoutMode && layoutMode->setProperty("currentIndex", 1));
         auto *paper = named(window->contentItem(), "exportPaperSize");
         auto *margins = named(window->contentItem(), "exportMargins");
         QVERIFY(paper && margins && paper->isVisible() && margins->isVisible());
@@ -171,6 +178,7 @@ private slots:
         QTRY_VERIFY(named(window->contentItem(), "exportFormat_html"));
         QVERIFY(click("exportFormat_html"));
         QTRY_COMPARE(picker->property("defaultSuffix").toString(), QStringLiteral("html"));
+        QVERIFY(layoutMode->setProperty("currentIndex", 1));
         QTRY_VERIFY(!paper->isVisible());
         const auto html = dir.filePath("report.html");
         QVERIFY(picker->setProperty("selectedFile", QUrl::fromLocalFile(html)));
@@ -217,6 +225,164 @@ private slots:
         QCOMPARE(snapshot.readAll(), host.model()->source().toUtf8());
         QCOMPARE(source.readAll(), original);
         QVERIFY(host.model()->dirty());
+    }
+    void actualVisualExport_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("light") << false;
+        QTest::newRow("dark") << true;
+    }
+    void actualVisualExport()
+    {
+        QFETCH(bool, dark);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QByteArray source = R"md(# Foluma · Visual document
+
+```foluma
+{"schemaVersion":1,"documentId":"visual-demo","blockId":"main","type":"foluma.plan","title":"Visual demo","tasks":[{"id":"a","status":"todo","note":"","reviewed":false},{"id":"b","status":"doing","note":"","reviewed":false},{"id":"c","status":"done","note":"","reviewed":true}]}
+```
+
+Editor typography, native cards and tables.
+
+| Module | Status |
+| --- | --- |
+| Visual export | Ready |
+| Theme tokens | Verified |
+
+```cpp
+if (ready) {
+    exportVisual();
+}
+```
+
+{{kanban source="main"}}
+{{/kanban}}
+
+## Design
+<!-- foluma-task:a -->
+
+Prepare visual tokens.
+
+## Native renderer
+<!-- foluma-task:b -->
+
+Draw the actual document.
+
+## Quality check
+<!-- foluma-task:c -->
+
+Verified output.
+
+```text
+)md";
+        for (int line = 0; line < 100; ++line) {
+            source +=
+                QStringLiteral("Long block row %1 — preserve every line.\n").arg(line, 3, 10, QChar('0')).toUtf8();
+        }
+        source += "```\n\n## End of document\n\nFINAL VISUAL MARKER\n";
+        const auto path = dir.filePath("visual.md");
+        QVERIFY(write(path, source));
+        ViewerController host;
+        host.setVisualExportExecutable(QStringLiteral(FOLUMA_VISUAL_EXECUTABLE));
+        QVERIFY(host.openPath(path));
+        QQmlApplicationEngine engine;
+        QVERIFY(configureViewerEngine(engine));
+        engine.setInitialProperties({{"controller", QVariant::fromValue(&host)}});
+        engine.loadFromModule("Foluma.Desktop", "DesktopMain");
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        window->resize(1360, 1000);
+        QVERIFY(window->setProperty("darkTheme", dark));
+        QVERIFY(window->setProperty("textWidth", 640));
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *document = named(window->contentItem(), "desktopDocument");
+        auto *view = named(window->contentItem(), "documentScroll");
+        QVERIFY(document && view);
+        auto *blocks = host.model()->blocks();
+        QVERIFY(!blocks->insertAfter(blocks->idAt(1), "Unsaved committed editor text.", host.model()->revision())
+                     .isEmpty());
+        QVERIFY(host.model()->dirty());
+        const auto revision = host.model()->revision();
+        QTest::qWait(200);
+        const auto beforeY = view->property("contentY").toReal();
+        const auto appearanceWidth = document->width();
+        const auto evidence = qEnvironmentVariable("FOLUMA_VISUAL_QA");
+        const QString stem = dark ? "Dark" : "Light";
+        const auto outputFolder = evidence.isEmpty() ? dir.path() : evidence;
+        if (!evidence.isEmpty()) {
+            // Actual live editor content, cropped to the same column geometry as the isolated renderer.
+            const auto frame = window->grabWindow();
+            const auto scale = qreal(frame.width()) / window->width();
+            const auto left = (std::max) (0, int(std::floor(view->property("contentInset").toReal() - 8)));
+            const auto right =
+                (std::min) (int(std::floor(view->width())),
+                            int(std::ceil(view->width() - view->property("trailingInset").toReal() + 8)));
+            const auto scene = view->mapToScene(QPointF(0, 0));
+            const QRect area(qRound((scene.x() + left) * scale), qRound(scene.y() * scale),
+                             qRound((right - left) * scale), qRound((view->height() - 55) * scale));
+            QVERIFY(frame.rect().contains(area));
+            QVERIFY(frame.copy(area).save(QDir(outputFolder).filePath("Editor-" + stem + ".png")));
+        }
+        const auto click = [&](const QString &name) {
+            auto *item = named(window->contentItem(), name);
+            if (!item || !item->isVisible() || item->width() <= 0 || item->height() <= 0) {
+                return false;
+            }
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+            return true;
+        };
+        auto *popup = window->findChild<QObject *>("documentExportDialog");
+        auto *picker = window->findChild<QObject *>("exportDestination");
+        QVERIFY(popup && picker);
+        QVERIFY(click("openDocumentMenu"));
+        QTRY_VERIFY(named(window->contentItem(), "exportAction"));
+        QVERIFY(click("exportAction"));
+        QTRY_VERIFY(popup->property("opened").toBool());
+        QVERIFY(popup->property("visualMode").toBool());
+        const auto pdf = QDir(outputFolder).filePath("Foluma-Visual-" + stem + ".pdf");
+        QVERIFY(picker->setProperty("selectedFile", QUrl::fromLocalFile(pdf)));
+        QVERIFY(QMetaObject::invokeMethod(picker, "accepted"));
+        QTRY_VERIFY_WITH_TIMEOUT(!host.visualExportBusy(), 90000);
+        QVERIFY2(QFileInfo(pdf).size() > 10000, qPrintable(host.error()));
+        QFile actual(pdf);
+        QVERIFY(actual.open(QIODevice::ReadOnly));
+        const auto bytes = actual.readAll();
+        QVERIFY(bytes.startsWith("%PDF-"));
+        QVERIFY(bytes.count("/Type /Page") > 3);
+        // Same destination must fail before launching a worker, without replacing the completed output.
+        QVERIFY(!host.startVisualExport("pdf", QUrl::fromLocalFile(pdf), "a4", 16, {}));
+        QVERIFY(!host.visualExportBusy());
+        QVERIFY(actual.seek(0));
+        QCOMPARE(actual.readAll(), bytes);
+        QTRY_VERIFY(!popup->property("opened").toBool());
+        QCOMPARE(host.model()->revision(), revision);
+        QCOMPARE(view->property("contentY").toReal(), beforeY);
+        QCOMPARE(document->width(), appearanceWidth);
+        QVERIFY(host.model()->dirty());
+        QFile sourceFile(path);
+        QVERIFY(sourceFile.open(QIODevice::ReadOnly));
+        QCOMPARE(sourceFile.readAll(), source);
+        if (!dark) {
+            QVERIFY(QMetaObject::invokeMethod(popup, "begin"));
+            QTRY_VERIFY(popup->property("opened").toBool());
+            QVERIFY(click("exportFormat_html"));
+            QTRY_VERIFY(popup->property("visualMode").toBool());
+            const auto html = QDir(outputFolder).filePath("Foluma-Visual.html");
+            QVERIFY(picker->setProperty("selectedFile", QUrl::fromLocalFile(html)));
+            QVERIFY(QMetaObject::invokeMethod(picker, "accepted"));
+            QTRY_VERIFY_WITH_TIMEOUT(!host.visualExportBusy(), 90000);
+            QVERIFY2(QFileInfo(html).size() > 10000, qPrintable(host.error()));
+            QFile page(html);
+            QVERIFY(page.open(QIODevice::ReadOnly));
+            const auto raster = page.readAll();
+            QVERIFY(raster.count("data:image/png;base64,") >= 3);
+            QVERIFY(!raster.contains("<script"));
+            QVERIFY(raster.contains("default-src 'none'"));
+            QCOMPARE(host.model()->revision(), revision);
+            QCOMPARE(view->property("contentY").toReal(), beforeY);
+        }
     }
 };
 int main(int argc, char **argv)

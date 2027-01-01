@@ -882,6 +882,10 @@
         <source>Block %1 of %2</source>
         <translation>Blok %1 / %2</translation>
     </message>
+    <message>
+        <source>Static source · visual block not supported</source>
+        <translation>Statik kaynak · görsel blok desteklenmiyor</translation>
+    </message>
 </context>
 <context>
     <name>EditorToolbar</name>
@@ -1874,6 +1878,42 @@ Echo the original planId, sessionId and requestId, and either a message string o
         <source>Choose an available format and paper size.</source>
         <translation>Kullanılabilir biçim ve kağıt boyutu seç.</translation>
     </message>
+    <message>
+        <source>An export is already running.</source>
+        <translation>Zaten bir dışa aktarma işlemi sürüyor.</translation>
+    </message>
+    <message>
+        <source>Choose a new local PDF or HTML file.</source>
+        <translation>Yeni bir yerel PDF veya HTML dosyası seç.</translation>
+    </message>
+    <message>
+        <source>Visual export supports committed documents of up to 300 blocks and 2 MiB.</source>
+        <translation>Görsel çıktı, en fazla 300 blok ve 2 MiB boyutundaki belgeleri destekler.</translation>
+    </message>
+    <message>
+        <source>Choose valid paper settings.</source>
+        <translation>Geçerli kağıt ayarları seç.</translation>
+    </message>
+    <message>
+        <source>Could not prepare the private export snapshot.</source>
+        <translation>Özel çıktı kopyası hazırlanamadı.</translation>
+    </message>
+    <message>
+        <source>Could not write the private export snapshot.</source>
+        <translation>Özel çıktı kopyası yazılamadı.</translation>
+    </message>
+    <message>
+        <source>Could not start the isolated visual renderer.</source>
+        <translation>Yalıtılmış görsel oluşturucu başlatılamadı.</translation>
+    </message>
+    <message>
+        <source>Visual export created (%1 pages).</source>
+        <translation>Görsel çıktı oluşturuldu (%1 sayfa).</translation>
+    </message>
+    <message>
+        <source>Visual rendering did not finish.</source>
+        <translation>Görsel çıktı tamamlanamadı.</translation>
+    </message>
 </context>
 <context>
     <name>foluma::quick::KanbanMove</name>
@@ -2049,6 +2089,26 @@ Echo the original planId, sessionId and requestId, and either a message string o
     <message>
         <source>Export to a new file</source>
         <translation>Yeni dosyaya dışa aktar</translation>
+    </message>
+    <message>
+        <source>Actual editor pages as images. Not selectable text; unsupported visual blocks show labeled source.</source>
+        <translation>Gerçek editör sayfaları görsel olarak aktarılır. Metin seçilemez; desteklenmeyen görsel bloklar etiketli kaynak olarak gösterilir.</translation>
+    </message>
+    <message>
+        <source>Layout</source>
+        <translation>Düzen</translation>
+    </message>
+    <message>
+        <source>Editor appearance</source>
+        <translation>Editör görünümü</translation>
+    </message>
+    <message>
+        <source>Selectable text</source>
+        <translation>Seçilebilir metin</translation>
+    </message>
+    <message>
+        <source>Rendering pages…</source>
+        <translation>Sayfalar oluşturuluyor…</translation>
     </message>
 </context>
 <context>

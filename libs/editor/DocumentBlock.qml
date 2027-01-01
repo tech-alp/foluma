@@ -23,7 +23,7 @@ BlockSweep {
     required property string extensionText
     required property var blockProperties
     readonly property DocumentView view: documentView
-    readonly property bool hovered: pointer.hovered
+    readonly property bool hovered: !view.visualExport && pointer.hovered
     // What the block shows, without its gutter.
     readonly property Item shownItem: body
     readonly property Component customBody: view.blockViewFor(blockType, extensionType)
@@ -31,7 +31,7 @@ BlockSweep {
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
     // The pointer is on the unsaved line below this block, so the gutter belongs to that line.
     readonly property bool onDraft: !!draft.item && pointer.point.position.y >= rowHeight
-    readonly property bool showGutter: view.blocks.editable && ((hovered && !view.keyboardUsed) || gutterFocused || view.dragBlockId === blockId)
+    readonly property bool showGutter: !view.visualExport && view.blocks.editable && ((hovered && !view.keyboardUsed) || gutterFocused || view.dragBlockId === blockId)
     readonly property real firstLineCenter: body.y + (body.item ? body.item.firstLineCenter : 12)
     // Set in below the heading of its section.
     readonly property int inset: taskId && blockType !== "task" ? view.sectionInset : 0
@@ -397,6 +397,7 @@ BlockSweep {
             readonly property url url: view.resolveImage(block.markdown)
             readonly property size natural: view.imageSize(url)
             // A picture of known size keeps its place while it is decoded again for a wider column.
+            readonly property bool visualReady: picture.status !== Image.Loading
             readonly property bool shown: picture.status === Image.Ready || (picture.status === Image.Loading && natural.width > 0)
             readonly property bool drawing: String(url).toLowerCase().endsWith(".svg")
             // As many pixels as the screen can show in the whole column, and no more than a photo has.

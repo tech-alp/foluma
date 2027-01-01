@@ -114,12 +114,9 @@ They use native Qt file and PDF facilities; no Scrite source or new library is n
   moved or deleted by the card. Save As into another folder requires the same
   relative files to be present there. Removing/undoing the card never deletes files.
 - **Export… → PDF** in the document menu exports the current committed Markdown
-  (including unsaved document edits). It creates a new A4 PDF with selectable
-  Unicode text, headings, lists, code, tables and HTTP(S) links. It does not
-  save the Markdown or include private comment/conversation sidecars. The
-  static export labels its limits: interactive views are rendered as source,
-  images as alt text, and attachments are not embedded. There is no arbitrary
-  HTML, network loading, bundled attachment, or active local-file link.
+  (including unsaved document edits) as either the actual editor appearance or
+  a selectable-text document. It does not save the Markdown or include private
+  comment/conversation sidecars. See the rendering differences below.
 - Attachment references reject unsafe, missing or linked paths, with the same
   portable path rules as the archive tool, and a 64 MiB file limit. PDF export
   requires a new local `.pdf` path and refuses existing files and symlinks.
@@ -142,14 +139,30 @@ The Qt SDK provides one typed format catalog and writer through
 dialog reads that catalog and shows paper size and margin options only for PDF.
 A document change while the dialog is open invalidates the selected snapshot.
 
-- PDF: native Qt writer, A4 or US Letter, 8/16/24 mm page margins.
-- HTML: standalone responsive static page with a restrictive CSP; no scripts,
-  external images or dependencies. HTTP(S) links require a reader click.
+- PDF: native Qt writer, A4 or US Letter, 8/16/24 mm page margins. Choose
+  **Editor appearance** (desktop default) for actual visual pages, or
+  **Selectable text** for Unicode text, tables, code and HTTP(S) links.
+- HTML: choose the actual editor appearance as embedded raster pages (offline)
+  or the selectable-text layout as a responsive static page. Both have a
+  restrictive CSP; there are no scripts, external images or dependencies.
+  HTTP(S) links in selectable-text mode require a reader click.
 - ODT: native Qt OpenDocument writer when the current Qt kit supports it.
 - Markdown: exact UTF-8 source snapshot, including interactive block source.
 
-The rendered formats include a visible note explaining that interactive blocks are
-shown as source, images as alt text, and files are not embedded. Export never
+Editor appearance reuses the native QML editor delegates in a separate
+software-rendered process. It retains the captured editor width, theme,
+font settings, tables, code cards, Kanban and safely referenced local images,
+while excluding interactive controls and application chrome. Ordinary content
+keeps its original block geometry; oversized blocks are divided into continuous
+raster slices across pages. Interactive blocks without a supported static view
+(e.g. Plan Map, Flow, Storyboard) show labeled source; arbitrary storyboard QML
+and remote link previews are not executed. Appearance mode limits: 320–1800
+logical-pixel editor width, 300 blocks, 100 pages, 2 MiB Markdown and 128 MiB
+output. It uses 2× native screenshots, so PDF/HTML text cannot be selected,
+searched or read as semantic content; select the text layout for those needs.
+The CLI continues to use selectable-text/static formats. Those formats include
+a visible note explaining that interactive blocks are shown as source, images
+as alt text, and files are not embedded. Export never
 writes the original, saves its dirty state, or replaces an existing destination.
 The project-package command continues to require an explicit saved document and
 a list of assets; it is intentionally separate from snapshot export.

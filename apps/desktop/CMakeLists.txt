@@ -3,7 +3,7 @@ if(NOT FOLUMA_BUILD_DESKTOP)
     return() # Tests only need the Foluma.Desktop module.
 endif()
 
-qt_add_executable(foluma_desktop main.cpp)
+qt_add_executable(foluma_desktop main.cpp visual_export_worker.cpp visual_export_worker.hpp)
 add_dependencies(foluma_desktop foluma_cli)
 option(FOLUMA_ENABLE_QML_PREVIEW "Enable QML live preview in Debug desktop builds" OFF)
 if(FOLUMA_ENABLE_QML_PREVIEW)

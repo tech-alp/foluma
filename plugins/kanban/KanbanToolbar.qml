@@ -11,13 +11,14 @@ RowLayout {
     required property color foreground
     required property real actionSpacing
     required property ViewTheme theme
-    spacing: actionSpacing
+    property bool visualExport: false
     required property bool stacked
     required property bool readOnly
     required property bool canEdit
     required property bool editable
     required property bool showColumnBorder
     required property bool showProgress
+    spacing: actionSpacing
     signal addRequested(string status)
     signal columnBorderRequested(bool value)
     signal progressRequested(bool value)
@@ -61,7 +62,7 @@ RowLayout {
     ViewIconButton {
         id: addButton
         // A group has its own button.
-        visible: !root.stacked
+        visible: !root.visualExport && !root.stacked
         objectName: "kanbanAddTask"
         symbol: "plus"
         theme: root.theme
@@ -99,6 +100,7 @@ RowLayout {
     }
     ViewIconButton {
         id: settingsButton
+        visible: !root.visualExport
         objectName: "kanbanBoardSettings"
         symbol: "sliders-horizontal"
         theme: root.theme

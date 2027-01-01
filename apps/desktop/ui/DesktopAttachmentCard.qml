@@ -63,7 +63,7 @@ Item {
         }
         DesktopButton {
             objectName: "revealAttachment_" + (root.block?.blockId ?? "")
-            visible: root.available
+            visible: root.available && !root.block?.view.visualExport
             symbol: "folder-open"
             text: root.width >= 330 ? qsTr("Show in folder") : ""
             enabled: root.block !== null && root.block.view.session === root.controller.model.document

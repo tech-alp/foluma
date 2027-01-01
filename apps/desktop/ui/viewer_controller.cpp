@@ -1,8 +1,10 @@
 #include "viewer_controller.hpp"
 #include "document_export.hpp"
 #include "document_files.hpp"
+#include "project_paths.hpp"
 #include <QBuffer>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -16,6 +18,7 @@
 #include <QMimeData>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QTimer>
 #include <QUuid>
 #include <algorithm>
 #include <foluma/catalog.hpp>
@@ -405,7 +408,8 @@ QVariantList ViewerController::exportFormats() const
                                    {"title", descriptor.title},
                                    {"suffix", descriptor.suffix},
                                    {"description", descriptor.description},
-                                   {"pageOptions", descriptor.pageOptions}});
+                                   {"pageOptions", descriptor.pageOptions},
+                                   {"visualInDesktop", descriptor.visualInDesktop}});
     }
     return formats;
 }
@@ -439,6 +443,128 @@ bool ViewerController::exportDocument(const QString &format, const QUrl &destina
 bool ViewerController::exportPdf(const QUrl &destination)
 {
     return exportDocument("pdf", destination, "a4", 16);
+}
+bool ViewerController::openVisualSnapshot(const QString &markdown, const QString &originalPath)
+{
+    const auto source = markdown.toUtf8();
+    if (source.size() > 2 * 1024 * 1024 || !markdown.isValidUtf16() || markdown.contains(QChar::Null)) {
+        return false;
+    }
+    auto session = std::make_shared<Session>(documentCodec(), source.toStdString());
+    if (!session->editable()) {
+        return false;
+    }
+    auto snapshot = makePlan(std::make_unique<quick::PlanListModel>(std::move(session)));
+    if (snapshot->model->blocks()->rowCount() < 1 || snapshot->model->blocks()->rowCount() > 300) {
+        return false;
+    }
+    // The original path is only a base for existing local image/attachment references. Do not load the file or
+    // sidecars.
+    snapshot->path = originalPath;
+    plans_.clear();
+    plans_.push_back(std::move(snapshot));
+    activePlan_ = 0;
+    notifyPlanChanged();
+    return true;
+}
+bool ViewerController::startVisualExport(const QString &format, const QUrl &destination, const QString &pageSize,
+                                         int marginMillimeters, const QVariantMap &appearance)
+{
+    if (visualExportBusy()) {
+        report(tr("An export is already running."));
+        return false;
+    }
+    const auto selected = files::exportFormat(format);
+    const auto path = destination.toLocalFile();
+    if (!selected || (*selected != files::ExportFormat::Pdf && *selected != files::ExportFormat::Html) ||
+        !destination.isLocalFile() || !destination.authority().isEmpty() || destination.hasQuery() ||
+        destination.hasFragment() || project::newDestination(path).isEmpty() ||
+        QFileInfo(path).suffix().compare(format, Qt::CaseInsensitive) != 0) {
+        report(tr("Choose a new local PDF or HTML file."));
+        return false;
+    }
+    if (!model()->session()->editable() || model()->hasDrafts() || model()->blocks()->rowCount() < 1 ||
+        model()->blocks()->rowCount() > 300 || model()->source().toUtf8().size() > 2 * 1024 * 1024) {
+        report(tr("Visual export supports committed documents of up to 300 blocks and 2 MiB."));
+        return false;
+    }
+    if ((pageSize != "a4" && pageSize != "letter") ||
+        (marginMillimeters != 8 && marginMillimeters != 16 && marginMillimeters != 24)) {
+        report(tr("Choose valid paper settings."));
+        return false;
+    }
+    visualStage_ = std::make_unique<QTemporaryDir>();
+    if (!visualStage_->isValid()) {
+        visualStage_.reset();
+        report(tr("Could not prepare the private export snapshot."));
+        return false;
+    }
+    const auto request = visualStage_->filePath("request.json");
+    const auto bytes = QJsonDocument(QJsonObject{{"source", model()->source()},
+                                                 {"documentPath", this->path()},
+                                                 {"destination", QFileInfo(path).absoluteFilePath()},
+                                                 {"format", format},
+                                                 {"pageSize", pageSize},
+                                                 {"marginMillimeters", marginMillimeters},
+                                                 {"appearance", QJsonObject::fromVariantMap(appearance)}})
+                           .toJson(QJsonDocument::Compact);
+    QFile input(request);
+    if (!input.open(QIODevice::WriteOnly | QIODevice::NewOnly) || input.write(bytes) != bytes.size() ||
+        !input.flush()) {
+        visualStage_.reset();
+        report(tr("Could not write the private export snapshot."));
+        return false;
+    }
+    input.close();
+    auto *process = new QProcess(this);
+    visualProcess_ = process;
+    auto environment = QProcessEnvironment::systemEnvironment();
+    environment.insert("QT_QPA_PLATFORM", "offscreen");
+    environment.insert("QT_QUICK_BACKEND", "software");
+    environment.insert("QT_SCALE_FACTOR", "2");
+    environment.insert("QML_DISABLE_DISK_CACHE", "1");
+    process->setProcessEnvironment(environment);
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart && visualProcess_ == process) {
+            finishVisualExport(false, tr("Could not start the isolated visual renderer."));
+        }
+    });
+    connect(process, &QProcess::finished, this, [this, process](int code, QProcess::ExitStatus status) {
+        if (visualProcess_ != process) {
+            return;
+        }
+        const auto reply = QJsonDocument::fromJson(process->readAllStandardOutput());
+        const auto result = reply.isObject() ? reply.object() : QJsonObject{};
+        const auto ok = status == QProcess::NormalExit && code == 0 && result.value("ok").toBool();
+        const auto message = ok ? tr("Visual export created (%1 pages).").arg(result.value("pages").toInt())
+                                : result.value("error").toString(tr("Visual rendering did not finish."));
+        finishVisualExport(ok, message);
+    });
+    QTimer::singleShot(90000, process, [process] {
+        if (process->state() != QProcess::NotRunning) {
+            process->kill();
+        }
+    });
+    emit visualExportBusyChanged();
+    process->start(visualExecutable_.isEmpty() ? QCoreApplication::applicationFilePath() : visualExecutable_,
+                   {"--visual-export-worker", request});
+    return true;
+}
+void ViewerController::finishVisualExport(bool success, const QString &message)
+{
+    if (visualProcess_) {
+        visualProcess_->deleteLater();
+        visualProcess_ = nullptr;
+    }
+    visualStage_.reset();
+    if (success) {
+        clearError();
+    }
+    else {
+        report(message);
+    }
+    emit visualExportBusyChanged();
+    emit visualExportFinished(success, message);
 }
 bool ViewerController::requestLink(const QUrl &url)
 {

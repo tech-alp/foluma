@@ -111,7 +111,7 @@ Control {
                 ViewIconButton {
                     theme: root.theme
                     objectName: root.stacked ? "kanbanAdd-" + root.status : ""
-                    visible: root.stacked
+                    visible: !root.dragLayer.visualExport && root.stacked
                     size: 24
                     symbol: "plus"
                     iconSize: 14
@@ -149,8 +149,8 @@ Control {
             sourceComponent: root.fitContents ? embeddedList : scrollingList
         }
         ViewButton {
+            visible: !root.dragLayer.visualExport && !root.stacked
             Layout.alignment: Qt.AlignHCenter
-            visible: !root.stacked
             theme: root.theme
             role: ViewButton.Quiet
             enabled: root.dragLayer.editable && !root.dragLayer.dragging

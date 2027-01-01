@@ -28,6 +28,7 @@ struct ExportDescriptor
     ExportFormat format;
     QString id, title, suffix, description;
     bool pageOptions = false;
+    bool visualInDesktop = false;
 };
 struct ExportResult
 {

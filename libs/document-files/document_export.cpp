@@ -154,10 +154,11 @@ QList<ExportDescriptor> exportFormats()
         {ExportFormat::Pdf, "pdf", "PDF", "pdf",
          description(QT_TRANSLATE_NOOP(
              "DocumentExport", "Printable static document with page settings. Interactive blocks remain source.")),
-         true},
+         true, true},
         {ExportFormat::Html, "html", "HTML", "html",
          description(QT_TRANSLATE_NOOP("DocumentExport",
-                                       "Responsive static web page. Works offline; images appear as alt text."))},
+                                       "Responsive static web page. Works offline; images appear as alt text.")),
+         false, true},
     };
     if (QTextDocumentWriter::supportedDocumentFormats().contains("ODF")) {
         formats.append({ExportFormat::OpenDocument, "odt", "OpenDocument (ODT)", "odt",

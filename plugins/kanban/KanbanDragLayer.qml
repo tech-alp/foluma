@@ -9,6 +9,7 @@ Item {
     property var commentTask: null
     property var commentCounts: ({})
     required property PlanListModel sourceModel
+    property bool visualExport: false
     property bool editable: sourceModel.editable
     onEditableChanged: if (!editable && dragging)
         cancel(moveController.token)

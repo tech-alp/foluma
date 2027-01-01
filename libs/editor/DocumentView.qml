@@ -7,6 +7,7 @@ import Foluma.Text as Rich
 ListView {
     id: view
     required property DocumentSession session
+    property bool visualExport: false
     readonly property DocumentBlocks blocks: session.blocks
     readonly property string revision: String(session.revision)
 
@@ -352,7 +353,26 @@ ListView {
     }
 
     function blockViewFor(type: string, extensionType: string): Component {
-        return blockViews[extensionType || type] ?? blockViews[type] ?? null;
+        const component = blockViews[extensionType || type] ?? blockViews[type] ?? null;
+        if (visualExport && (extensionType || component) && type !== "kanban" && type !== "attachment")
+            return sourceView;
+        return component;
+    }
+
+    // Snapshot worker only: all delegates must have real measured geometry, not ListView estimates.
+    function visualRows(): var {
+        forceLayout();
+        const rows = [];
+        for (let i = 0; i < count; ++i) {
+            const row = itemAtIndex(i);
+            if (!row || !row.shownItem || !row.shownItem.item || row.shownItem.item.visualReady === false)
+                return [];
+            rows.push({
+                top: row.y,
+                bottom: row.y + row.height
+            });
+        }
+        return rows;
     }
 
     Component {
@@ -361,7 +381,7 @@ ListView {
             property string sourceMarkdown: ""
             readonly property real firstLineCenter: 12
             readonly property Item editor: null
-            text: sourceMarkdown
+            text: view.visualExport ? qsTr("Static source · visual block not supported") + "\n" + sourceMarkdown : sourceMarkdown
             textFormat: Text.PlainText
             font: view.codeFont
             color: view.foreground
@@ -1010,7 +1030,8 @@ ListView {
 
     clip: true
     spacing: 6
-    cacheBuffer: 2400
+    cacheBuffer: visualExport ? 262144 : 2400
+    interactive: !visualExport
     // Mouse drags select text; only the wheel and scroll bar scroll the document.
     acceptedButtons: Qt.NoButton
     boundsBehavior: Flickable.StopAtBounds

@@ -1,5 +1,6 @@
 #include "viewer_controller.hpp"
 #include "viewer_engine.hpp"
+#include "visual_export_worker.hpp"
 #include <QCommandLineParser>
 #include <QFileOpenEvent>
 #include <QGuiApplication>
@@ -9,6 +10,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -45,6 +47,9 @@ protected:
 } // namespace
 int main(int argc, char **argv)
 {
+    if (argc == 3 && std::strcmp(argv[1], "--visual-export-worker") == 0) {
+        return foluma::desktop::runVisualExportWorker(argc, argv);
+    }
     // The smoke-test settings must outlive both the engine and application.
     std::unique_ptr<QTemporaryDir> smokeSettings;
     FolumaApplication app(argc, argv);

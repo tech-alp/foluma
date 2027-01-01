@@ -3,7 +3,9 @@
 #include "comment_book.hpp"
 #include "local_store.hpp"
 #include "review_controller.hpp"
+#include <QProcess>
 #include <QSize>
+#include <QTemporaryDir>
 #include <QUrl>
 #include <plan_model.hpp>
 
@@ -25,6 +27,7 @@ class ViewerController final : public QObject
     Q_PROPERTY(bool workspaceHasPendingChanges READ workspaceHasPendingChanges NOTIFY stateChanged)
     Q_PROPERTY(bool workspaceHasDocumentEdits READ workspaceHasDocumentEdits NOTIFY stateChanged)
     Q_PROPERTY(bool workspaceHasConversation READ workspaceHasConversation NOTIFY stateChanged)
+    Q_PROPERTY(bool visualExportBusy READ visualExportBusy NOTIFY visualExportBusyChanged)
     Q_PROPERTY(bool linkPreviewAvailable READ linkPreviewAvailable CONSTANT)
     Q_PROPERTY(bool storyboardAvailable READ storyboardAvailable CONSTANT)
     Q_PROPERTY(QString path READ path NOTIFY modelChanged)
@@ -64,6 +67,12 @@ public:
     Q_INVOKABLE bool exportDocument(const QString &format, const QUrl &destination, const QString &pageSize,
                                     int marginMillimeters);
     Q_INVOKABLE bool exportPdf(const QUrl &destination);
+    Q_INVOKABLE bool startVisualExport(const QString &format, const QUrl &destination, const QString &pageSize,
+                                       int marginMillimeters, const QVariantMap &appearance);
+    bool visualExportBusy() const { return visualProcess_ != nullptr; }
+    // Used by the isolated worker, never by QML.
+    bool openVisualSnapshot(const QString &markdown, const QString &originalPath);
+    void setVisualExportExecutable(const QString &path) { visualExecutable_ = path; }
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();
     Q_INVOKABLE void cancelLink();
@@ -97,6 +106,8 @@ public:
     Q_INVOKABLE bool saveAs(const QUrl &);
     Q_INVOKABLE void clearError();
 signals:
+    void visualExportBusyChanged();
+    void visualExportFinished(bool success, const QString &message);
     void modelChanged();
     void openPlansChanged();
     void agentSessionsChanged();
@@ -138,5 +149,9 @@ private:
     int activePlan_ = 0;
     QUrl pendingLink_;
     QString error_;
+    QProcess *visualProcess_ = nullptr;
+    std::unique_ptr<QTemporaryDir> visualStage_;
+    QString visualExecutable_;
+    void finishVisualExport(bool success, const QString &message);
 };
 } // namespace foluma::desktop

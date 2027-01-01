@@ -22,6 +22,7 @@ PlanViewBlock {
             KanbanView {
                 id: kanban
                 fitContents: true
+                visualExport: block.host.visualExport
                 commentTask: block.commentTask
                 commentCounts: block.commentCounts
                 theme: block.theme

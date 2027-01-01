@@ -11,11 +11,13 @@ import Foluma.Editor as Editor
 SK.ApplicationWindow {
     id: window
     required property ViewerController controller
+    property bool visualExport: false
+    property var visualAppearance: ({})
     property QtObject windowKitAgent: null
     property bool windowKitActive: false
     readonly property bool showCustomWindowControls: windowKitActive && Qt.platform.os !== "osx"
     // Content starts below the custom window controls; the title band covers this gap plus one 44 px row.
-    readonly property int chromeTop: showCustomWindowControls ? 40 : 8
+    readonly property int chromeTop: visualExport ? 0 : showCustomWindowControls ? 40 : 8
     readonly property int navWidth: width < 1300 ? 224 : 248
     readonly property string fileName: controller.path.split("/").pop() || qsTr("No file open")
     readonly property bool hasConversation: controller.hasConversation
@@ -79,8 +81,8 @@ SK.ApplicationWindow {
     title: qsTr("Fomula · %1").arg(fileName) + (controller.pendingChanges ? " *" : "")
     color: window.theme.surfaceDim
     topPadding: 0
-    minimumWidth: 1080
-    minimumHeight: 620
+    minimumWidth: visualExport ? 1 : 1080
+    minimumHeight: visualExport ? 1 : 620
     width: Qt.platform.pluginName === "offscreen" ? 1586 : Math.min(1586, Screen.desktopAvailableWidth - 50)
     height: Qt.platform.pluginName === "offscreen" ? 992 : Math.min(992, Screen.desktopAvailableHeight - 60)
     flags: !windowKitAgent && Qt.platform.pluginName === "cocoa" ? Qt.Window | Qt.ExpandedClientAreaHint | Qt.NoTitleBarBackgroundHint : Qt.Window
@@ -273,6 +275,18 @@ SK.ApplicationWindow {
         }
     }
     Component.onCompleted: {
+        if (visualExport) {
+            darkTheme = visualAppearance.dark;
+            seedColor = visualAppearance.seed;
+            colorScheme = visualAppearance.scheme;
+            textOffset = visualAppearance.textOffset;
+            textFace = visualAppearance.textFace;
+            textWidth = visualAppearance.textWidth;
+            language = visualAppearance.language;
+            showNavigation = false;
+            showConversation = false;
+            allowClose = true;
+        }
         applyLanguage();
         if (windowKitAgent) {
             windowKitActive = windowKitAgent.setup(window);
@@ -345,9 +359,9 @@ SK.ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.bottomMargin: 8
+            Layout.leftMargin: window.visualExport ? 0 : 8
+            Layout.rightMargin: window.visualExport ? 0 : 8
+            Layout.bottomMargin: window.visualExport ? 0 : 8
             spacing: 0
             DesktopNavigation {
                 id: navigation
@@ -387,13 +401,15 @@ SK.ApplicationWindow {
                 }
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 1
+                    anchors.margins: window.visualExport ? 0 : 1
                     spacing: 0
                     DesktopDocument {
                         id: document
                         commentLayer: window.contentItem
                         objectName: "desktopDocument"
                         theme: window.theme
+                        visualExport: window.visualExport
+                        visualSettings: window.visualAppearance
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         controller: window.controller
@@ -458,6 +474,7 @@ SK.ApplicationWindow {
     }
     DesktopHeader {
         id: desktopHeader
+        visible: !window.visualExport
         windowButtons: Qt.platform.os === "osx" && window.visibility !== Window.FullScreen
         y: window.chromeTop
         anchors.left: parent.left

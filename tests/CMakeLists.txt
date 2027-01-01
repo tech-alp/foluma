@@ -37,6 +37,8 @@ if(TARGET foluma_desktop)
             foluma_desktop_uiplugin
             foluma_plan_quickplugin
             Qt6::Test)
+    target_compile_definitions(foluma_document_files_desktop_tests PRIVATE FOLUMA_VISUAL_EXECUTABLE="$<TARGET_FILE:foluma_desktop>")
+    add_dependencies(foluma_document_files_desktop_tests foluma_desktop)
     qavsi_icons_add_material_fonts(foluma_document_files_desktop_tests ALL)
     qavsi_icons_add_phosphor_fonts(foluma_document_files_desktop_tests ALL BOLD)
     add_test(NAME foluma_document_files_desktop COMMAND foluma_document_files_desktop_tests)

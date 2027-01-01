@@ -49,8 +49,9 @@ Control {
     implicitHeight: fitContents ? boardLayout.implicitHeight : 0
     property bool showColumnBorder: false
     property bool showProgress: false
+    property bool visualExport: false
     property bool readOnly: false
-    readonly property bool editable: sourceModel.editable && !readOnly
+    readonly property bool editable: sourceModel.editable && !readOnly && !visualExport
     onEditableChanged: if (!editable && addTaskDialog.opened)
         addTaskDialog.close()
     property var commentTask: null
@@ -128,6 +129,7 @@ Control {
         anchors.fill: parent
         spacing: 8
         KanbanToolbar {
+            visualExport: root.visualExport
             theme: root.theme
             Layout.fillWidth: true
             headingFont: root.headingFont
@@ -181,12 +183,13 @@ Control {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: !root.sourceModel.editable ? qsTr("This document is read-only.") : root.readOnly ? qsTr("This board is read-only.") : boardDrag.dragging ? qsTr("Drop on a column, or press Esc to cancel") : boardDrag.message || ""
-            visible: text.length > 0
+            visible: !root.visualExport && text.length > 0
             textFormat: Text.PlainText
         }
     }
     KanbanDragLayer {
         id: boardDrag
+        visualExport: root.visualExport
         commentTask: root.commentTask
         commentCounts: root.commentCounts
         theme: root.theme

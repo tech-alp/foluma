@@ -20,6 +20,8 @@ Item {
     required property DesktopTheme theme
     required property bool conversationOpen
     required property Item commentLayer
+    property bool visualExport: false
+    property var visualSettings: ({})
     readonly property Editor.DocumentBlocks blocks: controller.model.blocks
     // KDE keeps the code colour categories; each colour is set to the Material3 tone of a theme role
     // (40 light, 80 dark) through Qavsi's HCT palette, so it has the contrast of a role colour.
@@ -49,7 +51,7 @@ Item {
     property var revealedAnchor: null
     // Give single-storyboard documents a full, persistent editor instead of a scrolling Markdown card.
     function storyboardIdFor(session: Editor.DocumentSession): string {
-        if (!controller.storyboardAvailable || !session)
+        if (visualExport || !controller.storyboardAvailable || !session)
             return "";
         session.revision;
         const model = session.blocks;
@@ -449,6 +451,18 @@ Item {
     function chooseExport(): void {
         if (!commitActiveEdit())
             return;
+        exportDialog.appearance = {
+            width: Math.round(doc.width),
+            dark: theme.dark,
+            seed: String(theme.seedColor),
+            scheme: theme.scheme,
+            textOffset: textOffset,
+            textFace: textFace,
+            textWidth: textWidth,
+            language: Qt.uiLanguage,
+            kanbanBorder: kanbanRegistration.showColumnBorder,
+            kanbanProgress: kanbanRegistration.showProgress
+        };
         exportDialog.begin();
     }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
@@ -500,7 +514,8 @@ Item {
         anchors.right: parent.right
         anchors.leftMargin: 18 + doc.leadingInset
         anchors.rightMargin: 8
-        height: 44
+        height: doc.visualExport ? 0 : 44
+        visible: !doc.visualExport
         spacing: 4
         Text {
             objectName: "documentFile"
@@ -720,7 +735,7 @@ Item {
         id: hostedStoryboard
         parent: doc.storyboardWorkspaceActive ? storyboardDock : doc.storyboardSlot ?? storyboardDock
         anchors.fill: parent
-        active: doc.controller.storyboardAvailable && (doc.hasHostedStoryboard || !!doc.storyboardBlockId)
+        active: !doc.visualExport && doc.controller.storyboardAvailable && (doc.hasHostedStoryboard || !!doc.storyboardBlockId)
         source: active ? "DesktopStoryboardView.qml" : ""
         Binding {
             target: hostedStoryboard.item
@@ -1064,18 +1079,20 @@ Item {
     Loader {
         id: linkPreviewRegistration
         readonly property Editor.ViewBlock registration: item as Editor.ViewBlock
-        active: doc.controller.linkPreviewAvailable
+        active: !doc.visualExport && doc.controller.linkPreviewAvailable
         source: active ? "qrc:/qt/qml/Foluma/LinkPreview/LinkPreviewBlock.qml" : ""
     }
     Plan.PlanDocumentView {
         id: page
         objectName: "documentScroll"
+        visualExport: doc.visualExport
         onBlockCommandsRequested: (target, anchor) => doc.openInsertMenu(target, anchor, !!page.draftAfterId)
         typeName: doc.prefixName
         anchors.fill: parent
         anchors.topMargin: titleRow.height + storyboardHeader.height
         visible: !doc.storyboardWorkspaceActive
         topMargin: 29
+        bottomMargin: doc.visualExport ? 12 : 0
         sourceModel: doc.controller.model
         onSelectTask: taskId => doc.navigate(taskId)
         onLinkRequested: target => doc.controller.requestLink(target)
@@ -1106,10 +1123,13 @@ Item {
                 }
             },
             Kanban.KanbanBlock {
+                id: kanbanRegistration
                 host: page
+                showColumnBorder: doc.visualExport ? !!doc.visualSettings.kanbanBorder : false
+                showProgress: doc.visualExport ? !!doc.visualSettings.kanbanProgress : false
                 actionSpacing: doc.theme.spacingUnit
                 commentCounts: doc.localCommentCounts.sections
-                commentTask: (taskId, scenePoint) => doc.openSectionComments(taskId, scenePoint)
+                commentTask: doc.visualExport ? null : (taskId, scenePoint) => doc.openSectionComments(taskId, scenePoint)
             },
             Plan.PlanMapBlock {
                 host: page
@@ -1164,7 +1184,7 @@ Item {
                             // Evaluate against the block's actual session here. The host's bindings
                             // may not have caught up after model reload yet.
                             asynchronous: true
-                            active: doc.controller.storyboardAvailable && storyboard.block !== null && doc.storyboardIdFor(storyboard.block.view.session) !== storyboard.block.blockId
+                            active: !doc.visualExport && doc.controller.storyboardAvailable && storyboard.block !== null && doc.storyboardIdFor(storyboard.block.view.session) !== storyboard.block.blockId
                             source: active ? "DesktopStoryboardView.qml" : ""
                         }
                         Binding {
@@ -1231,7 +1251,9 @@ Item {
             }
             return counts;
         }
-        SK.ScrollBar.vertical: SK.ScrollBar {}
+        SK.ScrollBar.vertical: SK.ScrollBar {
+            visible: !doc.visualExport
+        }
         onColumnMenuRequested: (table, area) => columnMenu.show(table, area)
         onContentYChanged: columnMenu.close()
         onAnnotateRequested: (anchor, scenePoint) => {
@@ -1383,72 +1405,76 @@ Item {
                 }
             }
         }
-        footer: Column {
-            id: documentFooter
-            x: doc.pad
-            width: page.width - doc.pad * 2
-            topPadding: 28
-            bottomPadding: Math.max(47, page.bottomInset)
-            spacing: 16
+        footer: doc.visualExport ? null : documentFooterComponent
+        Component {
+            id: documentFooterComponent
+            Column {
+                id: documentFooter
+                x: doc.pad
+                width: page.width - doc.pad * 2
+                topPadding: 28
+                bottomPadding: Math.max(47, page.bottomInset)
+                spacing: 16
 
-            // The blank end of the document is an insertion target, not the previous editor.
-            TapHandler {
-                enabled: doc.blocks.editable
-                onTapped: point => {
-                    if (documentFooter.childAt(point.position.x, point.position.y))
-                        return;
-                    documentFooter.forceActiveFocus(Qt.MouseFocusReason);
-                    page.clearRange();
-                    page.clearSelection();
-                    page.activeBlockId = page.count > 0 ? doc.blocks.idAt(page.count - 1) : "";
-                }
-            }
-
-            // An empty document has no block with a + beside it and no line to type / in.
-            DesktopTool {
-                objectName: "appendBlock"
-                theme: doc.theme
-                visible: doc.blocks.editable && page.count === 0
-                symbol: "plus"
-                text: qsTr("Add block")
-                onClicked: doc.openInsertMenu("", this, false)
-            }
-            // A document that cannot be parsed stays visible as read-only Markdown.
-            Loader {
-                active: !!doc.controller.path && !doc.blocks.editable
-                visible: active
-                width: parent.width
-                sourceComponent: Column {
-                    spacing: 12
-                    Text {
-                        width: parent.width
-                        visible: !!doc.controller.model.diagnostic
-                        text: doc.controller.model.diagnostic
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: doc.theme.error
-                    }
-                    Rich.MarkdownView {
-                        objectName: "planText"
-                        width: parent.width
-                        markdown: doc.controller.model.source
-                        font.pixelSize: doc.bodySize
-                        color: doc.theme.surfaceForeground
-                        linkColor: doc.theme.primary
-                        codeBackground: doc.theme.surfaceContainerHigh
-                        dark: doc.theme.dark
-                        syntaxPalette: doc.syntaxPalette
-                        onLinkRequested: target => doc.controller.requestLink(target)
+                // The blank end of the document is an insertion target, not the previous editor.
+                TapHandler {
+                    enabled: doc.blocks.editable
+                    onTapped: point => {
+                        if (documentFooter.childAt(point.position.x, point.position.y))
+                            return;
+                        documentFooter.forceActiveFocus(Qt.MouseFocusReason);
+                        page.clearRange();
+                        page.clearSelection();
+                        page.activeBlockId = page.count > 0 ? doc.blocks.idAt(page.count - 1) : "";
                     }
                 }
-            }
-            DesktopButton {
-                id: openFile
-                key: true
-                visible: !doc.controller.path
-                symbol: "folder-open"
-                text: qsTr("Open Markdown file…")
-                onClicked: doc.openRequested()
+
+                // An empty document has no block with a + beside it and no line to type / in.
+                DesktopTool {
+                    objectName: "appendBlock"
+                    theme: doc.theme
+                    visible: doc.blocks.editable && page.count === 0
+                    symbol: "plus"
+                    text: qsTr("Add block")
+                    onClicked: doc.openInsertMenu("", this, false)
+                }
+                // A document that cannot be parsed stays visible as read-only Markdown.
+                Loader {
+                    active: !!doc.controller.path && !doc.blocks.editable
+                    visible: active
+                    width: parent.width
+                    sourceComponent: Column {
+                        spacing: 12
+                        Text {
+                            width: parent.width
+                            visible: !!doc.controller.model.diagnostic
+                            text: doc.controller.model.diagnostic
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            color: doc.theme.error
+                        }
+                        Rich.MarkdownView {
+                            objectName: "planText"
+                            width: parent.width
+                            markdown: doc.controller.model.source
+                            font.pixelSize: doc.bodySize
+                            color: doc.theme.surfaceForeground
+                            linkColor: doc.theme.primary
+                            codeBackground: doc.theme.surfaceContainerHigh
+                            dark: doc.theme.dark
+                            syntaxPalette: doc.syntaxPalette
+                            onLinkRequested: target => doc.controller.requestLink(target)
+                        }
+                    }
+                }
+                DesktopButton {
+                    id: openFile
+                    key: true
+                    visible: !doc.controller.path
+                    symbol: "folder-open"
+                    text: qsTr("Open Markdown file…")
+                    onClicked: doc.openRequested()
+                }
             }
         }
     }
@@ -1797,7 +1823,7 @@ Item {
         anchors.horizontalCenterOffset: answers.visible ? 24 - answers.width / 2 : 0
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
-        visible: doc.blocks.editable && !doc.storyboardWorkspaceActive
+        visible: !doc.visualExport && doc.blocks.editable && !doc.storyboardWorkspaceActive
         theme: doc.theme
         reducedMotion: doc.reducedMotion
         editing: doc.editing
