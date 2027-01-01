@@ -94,6 +94,9 @@ QStringList ViewerController::spellingDictionaries() const
 QVariantMap ViewerController::checkSpelling(const QString &dictionary) const
 {
 #ifdef FOLUMA_WITH_SPELLING
+    if (model()->document()->blockNative()) {
+        return {{"error", tr("This action is only available for Markdown documents.")}};
+    }
     if (!model()->session()->editable() || model()->hasDrafts()) {
         return {{"error", tr("Commit the active document edit before checking spelling.")}};
     }
@@ -145,6 +148,10 @@ bool ViewerController::applySpellingSuggestion(quick::DocumentSession *document,
                                                const QString &word, const QString &suggestion)
 {
 #ifdef FOLUMA_WITH_SPELLING
+    if (model()->document()->blockNative()) {
+        report(tr("This action is only available for Markdown documents."));
+        return false;
+    }
     if (document != model()->document() || revision != model()->revision() || model()->hasDrafts() ||
         !model()->session()->editable()) {
         report(tr("The document changed. Check spelling again."));
@@ -197,6 +204,9 @@ bool ViewerController::applySpellingSuggestion(quick::DocumentSession *document,
 QString ViewerController::archiveAssetPath(const QUrl &file) const
 {
 #ifdef FOLUMA_WITH_PROJECT_ARCHIVE
+    if (model()->document()->blockNative()) {
+        return {};
+    }
     const auto root = archiveRoot(path());
     if (root.isEmpty() || !localUrl(file)) {
         return {};
@@ -223,6 +233,10 @@ bool ViewerController::packProject(quick::DocumentSession *document, qulonglong 
                                    const QUrl &destination)
 {
 #ifdef FOLUMA_WITH_PROJECT_ARCHIVE
+    if (model()->document()->blockNative()) {
+        report(tr("This action is only available for Markdown documents."));
+        return false;
+    }
     const auto root = archiveRoot(path());
     if (document != model()->document() || revision != model()->revision() || model()->dirty() ||
         model()->hasDrafts() || root.isEmpty() || !model()->session()->editable()) {

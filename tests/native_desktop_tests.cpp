@@ -272,6 +272,20 @@ private slots:
         QVERIFY(host.exportFormats().isEmpty());
         QVERIFY(!host.exportDocument("pdf", QUrl::fromLocalFile(dir.filePath("not-exported.pdf")), "a4", 16));
         QVERIFY(!QFile::exists(dir.filePath("not-exported.pdf")));
+        const auto revisionBeforeTools = host.model()->revision();
+        const auto sourceBeforeTools = host.model()->source();
+        if (host.spellingAvailable()) {
+            QVERIFY(!host.checkSpelling("en_US").value("error").toString().isEmpty());
+            QVERIFY(!host.applySpellingSuggestion(host.model()->document(), revisionBeforeTools, "en_US", "first", 0,
+                                                  "wrong", "right"));
+        }
+        if (host.archiveAvailable()) {
+            const auto zip = dir.filePath("not-packaged.zip");
+            QVERIFY(!host.packProject(host.model()->document(), revisionBeforeTools, {}, QUrl::fromLocalFile(zip)));
+            QVERIFY(!QFile::exists(zip));
+        }
+        QCOMPARE(host.model()->revision(), revisionBeforeTools);
+        QCOMPARE(host.model()->source(), sourceBeforeTools);
         host.clearError();
 
         auto *review = named(root, "block_review");

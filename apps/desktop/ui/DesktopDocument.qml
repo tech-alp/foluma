@@ -424,10 +424,10 @@ Item {
         const group = qsTr("Document");
         if (!nativeDocument && !model.diagnostic)
             add(group, qsTr("Export…"), "export", "", () => doc.chooseExport());
-        if (controller.spellingAvailable && !model.diagnostic)
+        if (!nativeDocument && controller.spellingAvailable && !model.diagnostic)
             add(group, qsTr("Check spelling…"), "text-aa", "", () => doc.chooseSpelling());
         if (controller.archiveAvailable) {
-            if (controller.path)
+            if (!nativeDocument && controller.path)
                 add(group, qsTr("Package project ZIP…"), "export", "", () => doc.choosePackage(false));
             add(group, qsTr("Unpack project ZIP…"), "folder-open", "", () => doc.choosePackage(true));
         }
@@ -462,11 +462,11 @@ Item {
         }
     ]
     function chooseSpelling(): void {
-        if (controller.spellingAvailable && commitActiveEdit())
+        if (!nativeDocument && controller.spellingAvailable && commitActiveEdit())
             spellingDialog.begin();
     }
     function choosePackage(unpack: bool): void {
-        if (controller.archiveAvailable && (unpack || commitActiveEdit()))
+        if (controller.archiveAvailable && (unpack || (!nativeDocument && commitActiveEdit())))
             packageDialog.begin(unpack);
     }
     function chooseExport(): void {
@@ -618,7 +618,7 @@ Item {
                 objectName: "spellingAction"
                 symbol: "text-aa"
                 text: qsTr("Check spelling…")
-                visible: doc.controller.spellingAvailable
+                visible: !doc.nativeDocument && doc.controller.spellingAvailable
                 height: visible ? implicitHeight : 0
                 enabled: !doc.controller.model.diagnostic
                 onTriggered: doc.chooseSpelling()
@@ -628,7 +628,7 @@ Item {
                 objectName: "packageAction"
                 symbol: "export"
                 text: qsTr("Package project ZIP…")
-                visible: doc.controller.archiveAvailable
+                visible: !doc.nativeDocument && doc.controller.archiveAvailable
                 height: visible ? implicitHeight : 0
                 enabled: !!doc.controller.path
                 onTriggered: doc.choosePackage(false)
