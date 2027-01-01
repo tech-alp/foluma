@@ -95,7 +95,8 @@ BlockSweep {
             return;
         // Enter reaches the first tabbable control in an extension, never another block.
         const next = contents.nextItemInFocusChain(true);
-        for (let item = next; item; item = item.parent) {
+        // When there is no next target, Qt can return contents itself.
+        for (let item = next?.parent; item; item = item.parent) {
             if (item === contents) {
                 next.forceActiveFocus(Qt.TabFocusReason);
                 return;
