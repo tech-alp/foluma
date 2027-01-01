@@ -173,6 +173,11 @@ private slots:
         window->resize(1200, 760);
         QVERIFY(QTest::qWaitForWindowExposed(window));
         const auto click = [&](const QString &name) {
+            // Match the native displayed geometry before sending the next event.
+            QTest::qWait(100);
+            if (window->grabWindow().isNull()) {
+                return false;
+            }
             auto *item = named(window->contentItem(), name);
             if (!item || !item->isVisible() || item->width() <= 0 || item->height() <= 0) {
                 return false;
@@ -441,6 +446,11 @@ Verified output.
             QVERIFY(frame.copy(area).save(QDir(outputFolder).filePath("Editor-" + stem + ".png")));
         }
         const auto click = [&](const QString &name) {
+            // Match the native displayed geometry before sending the next event.
+            QTest::qWait(100);
+            if (window->grabWindow().isNull()) {
+                return false;
+            }
             auto *item = named(window->contentItem(), name);
             if (!item || !item->isVisible() || item->width() <= 0 || item->height() <= 0) {
                 return false;

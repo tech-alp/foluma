@@ -28,13 +28,23 @@ QQuickItem *named(QQuickItem *root, const QString &name)
 }
 bool click(QQuickWindow *window, const QString &name)
 {
-    const auto *item = named(window->contentItem(), name);
+    // Click the actual displayed frame, not provisional menu or dialog geometry.
+    QTest::qWait(100);
+    if (window->grabWindow().isNull()) {
+        return false;
+    }
+    auto *item = named(window->contentItem(), name);
     if (!item || !item->isVisible() || !item->isEnabled() || item->width() <= 0 || item->height() <= 0) {
         return false;
     }
+    const auto index = item->metaObject()->indexOfSignal("clicked()");
+    std::unique_ptr<QSignalSpy> clicked;
+    if (index >= 0) {
+        clicked = std::make_unique<QSignalSpy>(item, item->metaObject()->method(index));
+    }
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                       item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
-    return true;
+    return !clicked || clicked->size() == 1;
 }
 bool write(const QString &path, const QByteArray &bytes, QIODevice::OpenMode mode = QIODevice::NewOnly)
 {
