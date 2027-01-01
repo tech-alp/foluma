@@ -88,6 +88,73 @@ private slots:
         QCOMPARE(reconnected->segments.last().toObject().value("id").toString(), "walkthrough");
     }
 
+    void timelineLinksAndMovesGraphPlacements()
+    {
+        QString error;
+        auto board = storyboard::Storyboard::parse(fixturePayload(), error);
+        QVERIFY(board);
+        const auto original = board->serialize();
+        auto order = board->timelineOrder();
+        QVERIFY(order);
+        QVERIFY(!order->sharedSequence);
+        QCOMPARE(order->placements.size(), 2);
+        QCOMPARE(order->placements.first().frames, 180);
+        QCOMPARE(order->placements.last().frames, 60);
+        QVERIFY(!board->movePlacements({0, 0}, 2, error));
+        QVERIFY(!board->movePlacements({-1}, 2, error));
+        QVERIFY(!board->movePlacements({1}, 3, error));
+        QVERIFY(!board->insertScene("transition", 1, error));
+        QVERIFY(!board->insertScene("missing", 1, error));
+        QVERIFY(!board->insertScene("opening", -1, error));
+        QCOMPARE(board->serialize(), original);
+
+        QVERIFY(board->movePlacements({1}, 0, error));
+        const auto reversed = board->compile(fixture, error);
+        QVERIFY2(reversed, qPrintable(error));
+        QCOMPARE(reversed->frames, 240);
+        QCOMPARE(reversed->segments.first().toObject().value("id").toString(), "logo");
+        QCOMPARE(reversed->segments.at(2).toObject().value("id").toString(), "transition");
+        QCOMPARE(board->graph.incoming({"transition", "a"})->from.node, "opening");
+        QCOMPARE(board->graph.incoming({"transition", "b"})->from.node, "walkthrough");
+
+        QVERIFY(board->insertScene("opening", 0, error));
+        QCOMPARE(board->graph.nodes.size(), 7);
+        QCOMPARE(
+            std::ranges::count_if(board->graph.nodes, [](const graph::Node &node) { return node.kind == "source"; }),
+            3);
+        order = board->timelineOrder();
+        QCOMPARE(order->placements.first().link.from.node, "opening");
+        QCOMPARE(board->compile(fixture, error)->frames, 330);
+        // Noncontiguous selection is moved in timeline order, not click order.
+        QVERIFY(board->movePlacements({2, 0}, 3, error));
+        order = board->timelineOrder();
+        QCOMPARE(order->placements.at(0).link.from.node, "logo");
+        QCOMPARE(order->placements.at(1).link.from.node, "opening");
+        QCOMPARE(order->placements.at(2).link.from.node, "transition");
+        QCOMPARE(board->compile(fixture, error)->frames, 330);
+        auto saved = storyboard::Storyboard::parse(board->serialize(), error);
+        QVERIFY(saved);
+        QCOMPARE(saved->compile(fixture, error)->segments, board->compile(fixture, error)->segments);
+        const auto unchanged = board->serialize();
+        QVERIFY(!board->movePlacements({1, 2}, 3, error));
+        QCOMPARE(board->serialize(), unchanged);
+    }
+
+    void timelineDoesNotMutateSharedSequences()
+    {
+        QString error;
+        auto board = storyboard::Storyboard::parse(fixturePayload(), error);
+        QVERIFY(board);
+        board->graph.nodes.append({"other", "sequence", "Shared sequence user", 100, 300, {}});
+        QVERIFY(board->graph.connect({{"sequence", "video"}, {"other", "main"}}, storyboard::catalog(), error));
+        QVERIFY(board->compile(fixture, error));
+        QVERIFY(board->timelineOrder()->sharedSequence);
+        const auto original = board->serialize();
+        QVERIFY(!board->movePlacements({1}, 0, error));
+        QVERIFY(!board->insertScene("opening", 1, error));
+        QCOMPARE(board->serialize(), original);
+    }
+
     void preservesUnrecognizedGraphDataAsPlainMarkdown()
     {
         QString error;

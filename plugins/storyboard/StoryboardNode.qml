@@ -44,7 +44,7 @@ Qan.NodeItem {
         anchors.margins: -5
         color: node.theme.currentContainer
         radius: node.theme.radiusSmall
-        visible: node.chosen && !node.sourceNode
+        visible: node.chosen
     }
     RowLayout {
         id: heading
@@ -67,7 +67,7 @@ Qan.NodeItem {
             font.family: node.theme.fontFamily
             font.pixelSize: 13
             font.weight: Font.DemiBold
-            color: node.chosen && !node.sourceNode ? node.theme.currentContent : node.theme.contentPrimary
+            color: node.chosen ? node.theme.currentContent : node.theme.contentPrimary
         }
     }
     Item {
@@ -135,7 +135,7 @@ Qan.NodeItem {
         visible: node.hasDuration
         x: 11
         y: node.height - height - 8
-        text: qsTr("%1 frames").arg(node.record.settings?.frames ?? 0)
+        text: node.sourceNode ? qsTr("Scene · %1 fr").arg(node.record.settings?.frames ?? 0) : qsTr("Overlap · %1 fr").arg(node.record.settings?.frames ?? 0)
         color: node.theme.contentSecondary
         font.family: node.theme.fontFamily
         font.pixelSize: 11

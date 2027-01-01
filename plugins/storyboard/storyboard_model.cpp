@@ -74,6 +74,10 @@ void StoryboardModel::setDocumentPath(const QString &path)
         refresh();
     }
 }
+QUrl StoryboardModel::projectFolder() const
+{
+    return documentPath_.isEmpty() ? QUrl{} : QUrl::fromLocalFile(QFileInfo(documentPath_).absolutePath());
+}
 void StoryboardModel::refresh()
 {
     problem_.clear();
@@ -82,6 +86,8 @@ void StoryboardModel::refresh()
     if (plan_ && program_.isEmpty()) {
         problem_ = tr("Qraft was not found. Set FOLUMA_QRAFT_EXECUTABLE to its local executable.");
     }
+    order_ = plan_ ? storyboard_->timelineOrder() : std::nullopt;
+    ++generation_;
     emit changed();
     emit renderChanged();
 }
@@ -101,6 +107,7 @@ QVariantList StoryboardModel::nodes() const
                 inputs.append(
                     QVariantMap{{"id", name},
                                 {"label", portLabel(name)},
+                                {"sourceId", link ? link->from.node : QString()},
                                 {"source", link ? storyboard_->graph.find(link->from.node)->title : QString()}});
             }
         }
@@ -148,6 +155,97 @@ QVariantList StoryboardModel::timeline() const
     }
     return result;
 }
+QVariantList StoryboardModel::placements() const
+{
+    QVariantList result;
+    if (!order_) {
+        return result;
+    }
+    int start = 0;
+    for (const auto &placement : order_->placements) {
+        const auto *node = storyboard_->graph.find(placement.link.from.node);
+        const bool transition = node->kind == QStringLiteral("transition");
+        const auto posterNode =
+            transition ? storyboard_->graph.find(storyboard_->graph.incoming({node->id, "a"})->from.node) : node;
+        QString detail;
+        if (transition) {
+            const auto *right = storyboard_->graph.find(storyboard_->graph.incoming({node->id, "b"})->from.node);
+            detail = tr("%1 → %2").arg(posterNode->title, right->title);
+        }
+        result.append(
+            QVariantMap{{"id", node->id},
+                        {"title", node->title},
+                        {"detail", detail},
+                        {"start", start},
+                        {"frames", placement.frames},
+                        {"isTransition", transition},
+                        {"poster", localAsset(documentPath_, posterNode->settings.value("poster").toString())}});
+        start += placement.frames;
+    }
+    return result;
+}
+
+QVariantList StoryboardModel::sceneCatalog() const
+{
+    QVariantList result;
+    if (!storyboard_) {
+        return result;
+    }
+    for (const auto &node : storyboard_->graph.nodes) {
+        if (node.kind != QStringLiteral("source")) {
+            continue;
+        }
+        const auto linked = std::ranges::any_of(storyboard_->graph.edges,
+                                                [&](const graph::Edge &edge) { return edge.from.node == node.id; });
+        result.append(QVariantMap{{"id", node.id},
+                                  {"title", node.title},
+                                  {"frames", node.settings.value("frames").toInt()},
+                                  {"linked", linked},
+                                  {"poster", localAsset(documentPath_, node.settings.value("poster").toString())}});
+    }
+    return result;
+}
+
+bool StoryboardModel::timelineEditable() const
+{
+    return order_ && !order_->sharedSequence;
+}
+
+bool StoryboardModel::publishTimeline(const Storyboard &candidate)
+{
+    QString error;
+    if (!candidate.compile(documentPath_, error)) {
+        return refuse(error);
+    }
+    return publish(candidate);
+}
+
+bool StoryboardModel::movePlacements(const QList<int> &indices, int boundary, int expectedGeneration)
+{
+    if (expectedGeneration != generation_ || !timelineEditable()) {
+        return refuse(tr("The timeline changed or is not editable. Start the drag again."));
+    }
+    auto candidate = *storyboard_;
+    QString error;
+    if (!candidate.movePlacements(indices, boundary, error)) {
+        return error.isEmpty() ? false : refuse(error);
+    }
+    return publishTimeline(candidate);
+}
+
+bool StoryboardModel::insertScene(const QString &id, int boundary, int expectedGeneration)
+{
+    if (expectedGeneration != generation_ || !timelineEditable()) {
+        return refuse(tr("The timeline changed or is not editable. Start the drag again."));
+    }
+    auto candidate = *storyboard_;
+    QString error;
+    if (!candidate.insertScene(id, boundary, error)) {
+        return refuse(error);
+    }
+    return publishTimeline(candidate);
+}
+
 QUrl StoryboardModel::poster() const
 {
     if (plan_ && !plan_->segments.isEmpty()) {
@@ -188,6 +286,69 @@ bool StoryboardModel::connectPorts(const QString &from, const QString &output, c
     }
     return publish(candidate);
 }
+QVariantList StoryboardModel::inputChoices(const QString &node, const QString &port) const
+{
+    QVariantList result = {QVariantMap{{"id", QString{}}, {"title", tr("Not connected")}}};
+    if (!storyboard_) {
+        return result;
+    }
+    auto topology = storyboard_->graph;
+    topology.disconnect({node, port});
+    for (const auto &source : storyboard_->graph.nodes) {
+        QString error;
+        const graph::Edge connection{{source.id, "video"}, {node, port}};
+        if (topology.connect(connection, catalog(), error)) {
+            topology.disconnect(connection.to);
+            result.append(QVariantMap{{"id", source.id}, {"title", source.title}});
+        }
+    }
+    return result;
+}
+
+bool StoryboardModel::setInput(const QString &node, const QString &port, const QString &source)
+{
+    if (source.isEmpty()) {
+        return disconnectInput(node, port);
+    }
+    if (!storyboard_) {
+        return false;
+    }
+    auto candidate = *storyboard_;
+    const graph::Endpoint destination{node, port};
+    if (const auto *current = candidate.graph.incoming(destination); current && current->from.node == source) {
+        return false;
+    }
+    candidate.graph.disconnect(destination);
+    QString error;
+    if (!candidate.graph.connect({{source, "video"}, destination}, catalog(), error)) {
+        return refuse(error);
+    }
+    return publish(candidate);
+}
+
+bool StoryboardModel::replaceSource(const QString &id, const QUrl &url)
+{
+    if (!storyboard_ || !url.isLocalFile()) {
+        return false;
+    }
+    auto candidate = *storyboard_;
+    auto *node = candidate.graph.find(id);
+    if (!node || node->kind != QStringLiteral("source")) {
+        return false;
+    }
+    const QFileInfo file(url.toLocalFile());
+    const auto path = QFileInfo(documentPath_).absoluteDir().relativeFilePath(file.absoluteFilePath());
+    if (localAsset(documentPath_, path).isEmpty() || file.suffix() != QStringLiteral("qml")) {
+        return refuse(tr("Place the local .qml source inside the storyboard folder first."));
+    }
+    if (node->settings.value("scene").toString() == path) {
+        return false;
+    }
+    node->settings["scene"] = path;
+    node->settings.remove("poster");
+    return publish(candidate);
+}
+
 bool StoryboardModel::disconnectInput(const QString &node, const QString &port)
 {
     if (!storyboard_) {
@@ -245,7 +406,14 @@ bool StoryboardModel::addNode(const QString &kind, const QUrl &url)
     }
     auto candidate = *storyboard_;
     const auto id = QUuid::createUuid().toString(QUuid::Id128);
-    graph::Node node = {id, kind, {}, 36, 32 + static_cast<int>(candidate.graph.nodes.size()) * 28, {}};
+    const auto lowest = std::ranges::max_element(candidate.graph.nodes, {}, &graph::Node::y);
+    const int bottom = lowest == candidate.graph.nodes.end() ? 0 : lowest->y;
+    graph::Node node = {id,
+                        kind,
+                        {},
+                        kind == QStringLiteral("source") ? 18 : 240,
+                        (std::min) (graph::Graph::maxCoordinate, bottom + 146),
+                        {}};
     if (kind == QStringLiteral("source")) {
         const auto directory = QFileInfo(documentPath_).absoluteDir();
         const auto file = QFileInfo(url.toLocalFile());
@@ -267,7 +435,11 @@ bool StoryboardModel::addNode(const QString &kind, const QUrl &url)
         return false;
     }
     candidate.graph.nodes.append(node);
-    return publish(candidate);
+    if (!publish(candidate)) {
+        return false;
+    }
+    emit nodeAdded(id);
+    return true;
 }
 bool StoryboardModel::removeNode(const QString &id)
 {

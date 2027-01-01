@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls as QQC
 import Qt.labs.StyleKit as SK
 import QtQuick.Dialogs
 import QtQuick.Layouts
@@ -13,7 +14,10 @@ BlockExtensionView {
     readonly property bool wide: width >= 800
     property bool timelineVisible: false
     property string editError: ""
+    property string replacingSource: ""
     readonly property StoryboardModel storyboard: model
+    readonly property alias sourceDialog: selectSource
+    readonly property alias renderConfirmation: trustRender
     objectName: "qraftStoryboard"
     height: workspace.implicitHeight
     firstLineCenter: 30
@@ -22,6 +26,14 @@ BlockExtensionView {
         id: model
         text: body.text
         documentPath: body.documentPath
+        onNodeAdded: id => {
+            body.timelineVisible = false;
+            graph.selectedId = id;
+            Qt.callLater(() => {
+                graph.synchronize();
+                graph.fitNodes();
+            });
+        }
         onEditRequested: text => {
             body.editError = body.replaceText(text, body.session?.revision) ? "" : qsTr("The source changed. Try the edit again.");
         }
@@ -83,10 +95,11 @@ BlockExtensionView {
                     Layout.fillWidth: true
                     storyboard: model
                     theme: body.theme
+                    onRenderRequested: body.confirmRender("")
                 }
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: body.timelineVisible ? Math.max(230, timeline.implicitHeight + 24) : 342
+                    Layout.preferredHeight: body.timelineVisible ? Math.max(326, timeline.implicitHeight + 24) : 342
                     radius: body.theme.radius
                     color: body.theme.surfaceCanvas
                     border.color: body.theme.outlineSubtle
@@ -115,6 +128,7 @@ BlockExtensionView {
                             id: add
                             theme: body.theme
                             text: qsTr("+ Add node")
+                            objectName: "storyAddNode"
                             enabled: body.editable
                             onClicked: addMenu.open()
                             SK.Menu {
@@ -123,19 +137,29 @@ BlockExtensionView {
                                 background: ViewCard {
                                     theme: body.theme
                                 }
-                                ViewMenuItem {
-                                    theme: body.theme
-                                    text: qsTr("QML scene…")
-                                    onTriggered: selectSource.open()
+                                width: 288
+                                NodeMenuItem {
+                                    text: qsTr("Scene")
+                                    subtitle: qsTr("Choose an existing QML file")
+                                    glyph: "film-strip"
+                                    objectName: "storyAddScene"
+                                    onTriggered: {
+                                        body.replacingSource = "";
+                                        selectSource.open();
+                                    }
                                 }
-                                ViewMenuItem {
-                                    theme: body.theme
+                                NodeMenuItem {
                                     text: qsTr("Transition")
+                                    subtitle: qsTr("Blend two scenes")
+                                    glyph: "arrows-left-right"
+                                    objectName: "storyAddTransition"
                                     onTriggered: model.addNode("transition")
                                 }
-                                ViewMenuItem {
-                                    theme: body.theme
+                                NodeMenuItem {
                                     text: qsTr("Sequence")
+                                    subtitle: qsTr("Play two clips in order")
+                                    glyph: "stack"
+                                    objectName: "storyAddSequence"
                                     onTriggered: model.addNode("sequence")
                                 }
                             }
@@ -143,16 +167,11 @@ BlockExtensionView {
 
                         Text {
                             Layout.fillWidth: true
-                            visible: graph.sourcePort !== null
-                            text: qsTr("Choose an input · Esc cancels")
+                            text: graph.sourcePort ? qsTr("Choose an input · Esc cancels") : qsTr("Connect dots or choose inputs in Inspector")
                             font.family: body.theme.fontFamily
                             font.pixelSize: 11
                             color: body.theme.contentSecondary
                             elide: Text.ElideRight
-                        }
-                        Item {
-                            Layout.fillWidth: true
-                            visible: graph.sourcePort === null
                         }
                         ViewIconButton {
                             theme: body.theme
@@ -189,10 +208,8 @@ BlockExtensionView {
                         visible: body.timelineVisible
                         storyboard: model
                         theme: body.theme
-                        onSelect: id => {
-                            body.timelineVisible = false;
-                            graph.selectedId = id;
-                        }
+                        editable: body.editable
+                        onSelect: id => graph.selectedId = id
                     }
                 }
             }
@@ -200,7 +217,7 @@ BlockExtensionView {
             Rectangle {
                 Layout.fillHeight: body.wide
                 Layout.fillWidth: !body.wide
-                Layout.preferredWidth: body.wide ? 240 : 0
+                Layout.preferredWidth: body.wide ? 270 : 0
                 Layout.minimumHeight: inspector.implicitHeight + 24
                 radius: body.theme.radius
                 color: body.theme.surfaceCanvas
@@ -214,6 +231,13 @@ BlockExtensionView {
                     selected: model.nodes.find(node => node.id === graph.selectedId)
                     theme: body.theme
                     editable: body.editable
+                    onReplaceSource: id => {
+                        body.replacingSource = id;
+                        selectSource.open();
+                    }
+                    onRender: body.confirmRender("")
+                    onExportVideo: exportPath.open()
+                    onShowTimeline: body.timelineVisible = true
                 }
             }
         }
@@ -221,7 +245,7 @@ BlockExtensionView {
         Text {
             Layout.fillWidth: true
             visible: !!text
-            text: body.editError || model.notice || model.problem
+            text: body.editError || model.notice || model.problem || (model.canRender ? qsTr("Ready to render · %1 frames at %2 fps").arg(model.frames).arg(model.fps) : "")
             textFormat: Text.PlainText
             color: body.editError || model.problem ? body.theme.statusWarning : body.theme.contentSecondary
             font.family: body.theme.fontFamily
@@ -232,12 +256,16 @@ BlockExtensionView {
         }
     }
 
-    property bool trustThisBlock: false
+    // Trust is scoped to the local source paths shown when the user approves.
+    readonly property string sourceSignature: JSON.stringify([documentPath, model.nodes.filter(node => node.kind === "source").map(node => node.settings.scene).sort()])
+    property string trustedSources: ""
+    property string requestedSources: ""
     property url pendingExport: ""
 
     function confirmRender(destination: url): void {
         pendingExport = destination;
-        if (trustThisBlock)
+        requestedSources = sourceSignature;
+        if (trustedSources === sourceSignature)
             runRender();
         else
             trustRender.open();
@@ -251,23 +279,84 @@ BlockExtensionView {
         pendingExport = "";
     }
 
-    MessageDialog {
+    SK.Popup {
         id: trustRender
-        title: qsTr("Render local QML sources?")
-        text: qsTr("Qraft will run the QML sources in this storyboard. Only continue if you trust this document and its scene files.")
-        buttons: MessageDialog.Ok | MessageDialog.Cancel
-        onAccepted: {
-            body.trustThisBlock = true;
-            body.runRender();
+        objectName: "storyTrustRender"
+        anchors.centerIn: QQC.Overlay.overlay
+        width: Math.min(420, QQC.Overlay.overlay ? QQC.Overlay.overlay.width - 32 : 420)
+        modal: true
+        dim: true
+        focus: true
+        closePolicy: SK.Popup.CloseOnEscape
+        padding: 18
+        onOpened: cancelRender.forceActiveFocus(Qt.PopupFocusReason)
+        background: ViewCard {
+            theme: body.theme
         }
-        onRejected: body.pendingExport = ""
+        contentItem: ColumnLayout {
+            spacing: 12
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Render local QML sources?")
+                font.family: body.theme.fontFamily
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+                color: body.theme.contentPrimary
+                wrapMode: Text.Wrap
+                Accessible.role: Accessible.Heading
+            }
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Qraft will run the local QML scenes referenced by this storyboard. Continue only if you trust the document and its source files.")
+                font.family: body.theme.fontFamily
+                font.pixelSize: 13
+                color: body.theme.contentBody
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item {
+                    Layout.fillWidth: true
+                }
+                ViewButton {
+                    id: cancelRender
+                    theme: body.theme
+                    text: qsTr("Cancel")
+                    objectName: "storyCancelTrust"
+                    onClicked: trustRender.close()
+                }
+                ViewButton {
+                    theme: body.theme
+                    role: ViewButton.Primary
+                    text: qsTr("Render video")
+                    objectName: "storyConfirmRender"
+                    onClicked: {
+                        trustRender.close();
+                        if (body.requestedSources !== body.sourceSignature) {
+                            body.editError = qsTr("Scene sources changed. Review them and render again.");
+                            return;
+                        }
+                        body.trustedSources = body.requestedSources;
+                        body.runRender();
+                    }
+                }
+            }
+        }
     }
-
     FileDialog {
         id: selectSource
-        title: qsTr("Add a Qraft scene")
+        title: body.replacingSource ? qsTr("Replace the scene QML") : qsTr("Add a Qraft scene")
+        objectName: "storySourceDialog"
+        currentFolder: model.projectFolder
         nameFilters: [qsTr("QML scenes (*.qml)")]
-        onAccepted: model.addNode("source", selectedFile)
+        onAccepted: {
+            if (body.replacingSource)
+                model.replaceSource(body.replacingSource, selectedFile);
+            else
+                model.addNode("source", selectedFile);
+            body.replacingSource = "";
+        }
+        onRejected: body.replacingSource = ""
     }
     FileDialog {
         id: exportPath
@@ -276,5 +365,48 @@ BlockExtensionView {
         defaultSuffix: "mp4"
         nameFilters: [qsTr("MP4 video (*.mp4)")]
         onAccepted: body.confirmRender(selectedFile)
+    }
+
+    component NodeMenuItem: ViewMenuItem {
+        id: entry
+        theme: body.theme
+        required property string subtitle
+        required property string glyph
+        implicitHeight: 48
+        Accessible.description: subtitle
+        contentItem: RowLayout {
+            spacing: 10
+            Loader {
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
+                active: !!entry.theme.icon
+                sourceComponent: ViewIcon {
+                    theme: entry.theme
+                    symbol: entry.glyph
+                    size: 20
+                    color: entry.theme.contentSecondary
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    Layout.fillWidth: true
+                    text: entry.text
+                    font.family: entry.theme.fontFamily
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    color: entry.theme.contentPrimary
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: entry.subtitle
+                    font.family: entry.theme.fontFamily
+                    font.pixelSize: 12
+                    color: entry.theme.contentSecondary
+                    elide: Text.ElideRight
+                }
+            }
+        }
     }
 }

@@ -40,7 +40,9 @@ if(FOLUMA_BUILD_STORYBOARD)
         target_compile_definitions(foluma_storyboard_desktop_tests PRIVATE FOLUMA_STORYBOARD_FIXTURE="${storyboard_fixture}")
         qavsi_icons_add_material_fonts(foluma_storyboard_desktop_tests ALL)
         qavsi_icons_add_phosphor_fonts(foluma_storyboard_desktop_tests ALL BOLD)
-        add_test(NAME foluma_storyboard_desktop COMMAND foluma_storyboard_desktop_tests editsPortsAndPersistsInTheActualHost)
+        add_test(
+            NAME foluma_storyboard_desktop
+            COMMAND foluma_storyboard_desktop_tests editsPortsAndPersistsInTheActualHost timelineDragAndDropPersistsAndRenders)
         set_tests_properties(
             foluma_storyboard_desktop
             PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")

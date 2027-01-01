@@ -19,10 +19,20 @@ still read and change the same `Launch storyboard.md`.
    ```
 3. Select **Zoom transition** and edit the duration or effect. A transition
    overlaps the end of A with the start of B, so changing that overlap also
-   changes the total length. **Timeline** shows the exact frame ranges.
+   changes the total length. **Timeline** shows the editable ordered placements.
+   Drag a scene from the library onto an insertion marker to link it again without
+   duplicating its source node. Move clips by dragging, Shift-select a range or use
+   Ctrl/Command to select multiple clips. A transition and its two scenes move
+   together. Keyboard-accessible arrow buttons move a selection, and + appends a
+   library scene. Shared Sequence subgraphs are read-only in Timeline; edit
+   their connections in Graph instead.
 4. To change a link, disconnect its input in the inspector and drag the
    source's output to the new input. Clicking an output then an input also
-   works. Save and Undo use the normal Foluma document history.
+   works. The inspector also offers compatible source choices directly and can
+   replace an existing input atomically. Add a local QML scene from the Add node
+   menu, then connect its output or link it from the timeline library. A scene's
+   QML source may be replaced without changing the scene identity. Save and Undo
+   use the normal Foluma document history.
 5. **Render preview** produces a local playable MP4 with the same Qraft frame
    plan used by **Export MP4**. A changed graph marks the old preview as stale.
    Select a new output path; neither tool overwrites an existing file.

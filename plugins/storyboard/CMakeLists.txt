@@ -23,6 +23,7 @@ qt_add_qml_module(
     StoryboardPort.qml
     StoryboardPreview.qml
     StoryboardTimeline.qml
+    StoryboardTimelineCard.qml
     StoryboardView.qml
     RESOURCES
     renderer/Composition.qml.in

@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonDocument>
+#include <QSet>
+#include <QUuid>
 #include <algorithm>
 
 namespace foluma::storyboard
@@ -241,6 +243,155 @@ std::optional<ScenePlan> Storyboard::compile(const QString &documentPath, QStrin
         return std::nullopt;
     }
     return Planner(graph, documentPath, error).compile(*output);
+}
+
+std::optional<TimelineOrder> Storyboard::timelineOrder() const
+{
+    const auto output = std::ranges::find(graph.nodes, QStringLiteral("output"), &graph::Node::kind);
+    if (output == graph.nodes.end()) {
+        return std::nullopt;
+    }
+    TimelineOrder result;
+    int budget = 64;
+    // Flatten only Sequence nodes. A transition, including both of its scenes, is indivisible.
+    const auto walk = [&](auto &&self, const graph::Endpoint &input) -> bool {
+        if (--budget < 0) {
+            return false;
+        }
+        const auto *edge = graph.incoming(input);
+        if (!edge) {
+            return false;
+        }
+        const auto *node = graph.find(edge->from.node);
+        if (!node) {
+            return false;
+        }
+        if (node->kind == QStringLiteral("sequence")) {
+            const auto uses =
+                std::ranges::count_if(graph.edges, [&](const graph::Edge &link) { return link.from.node == node->id; });
+            result.sharedSequence |= uses != 1;
+            return self(self, {node->id, "main"}) && self(self, {node->id, "end"});
+        }
+        int frames = node->settings.value("frames").toInt();
+        if (node->kind == QStringLiteral("transition")) {
+            const auto *first = graph.incoming({node->id, "a"});
+            const auto *second = graph.incoming({node->id, "b"});
+            if (!first || !second) {
+                return false;
+            }
+            const auto a = graph.find(first->from.node)->settings.value("frames").toInt();
+            const auto b = graph.find(second->from.node)->settings.value("frames").toInt();
+            if (frames > (std::min) (a, b)) {
+                return false;
+            }
+            frames = a + b - frames;
+        }
+        result.placements.append({*edge, frames});
+        return true;
+    };
+    if (!walk(walk, {output->id, "input"})) {
+        return std::nullopt;
+    }
+    return result;
+}
+
+bool Storyboard::movePlacements(const QList<int> &indices, int boundary, QString &error)
+{
+    const auto order = timelineOrder();
+    if (!order || order->sharedSequence) {
+        error = message("Edit shared or incomplete sequences in the graph.");
+        return false;
+    }
+    const auto &placements = order->placements;
+    if (indices.isEmpty() || boundary < 0 || boundary > placements.size()) {
+        error = message("The timeline drop is outside the current composition.");
+        return false;
+    }
+    QSet<int> selected;
+    for (const auto index : indices) {
+        if (index < 0 || index >= placements.size() || selected.contains(index)) {
+            error = message("The timeline selection is invalid.");
+            return false;
+        }
+        selected.insert(index);
+    }
+    QList<graph::Endpoint> moved, remaining;
+    int removedBeforeBoundary = 0;
+    for (int i = 0; i < placements.size(); ++i) {
+        if (selected.contains(i)) {
+            moved.append(placements.at(i).link.from);
+            removedBeforeBoundary += i < boundary ? 1 : 0;
+        }
+        else {
+            remaining.append(placements.at(i).link.from);
+        }
+    }
+    const int insertion = boundary - removedBeforeBoundary;
+    for (int i = 0; i < moved.size(); ++i) {
+        remaining.insert(insertion + i, moved.at(i));
+    }
+    auto candidate = graph;
+    bool changed = false;
+    for (int i = 0; i < placements.size(); ++i) {
+        if (remaining.at(i) != placements.at(i).link.from) {
+            candidate.disconnect(placements.at(i).link.to);
+            changed = true;
+        }
+    }
+    if (!changed) {
+        return false;
+    }
+    for (int i = 0; i < placements.size(); ++i) {
+        if (remaining.at(i) != placements.at(i).link.from &&
+            !candidate.connect({remaining.at(i), placements.at(i).link.to}, catalog(), error)) {
+            return false;
+        }
+    }
+    graph = std::move(candidate);
+    return true;
+}
+
+bool Storyboard::insertScene(const QString &id, int boundary, QString &error)
+{
+    const auto order = timelineOrder();
+    if (!order || order->sharedSequence) {
+        error = message("Edit shared or incomplete sequences in the graph.");
+        return false;
+    }
+    const auto *scene = graph.find(id);
+    if (!scene || scene->kind != QStringLiteral("source")) {
+        error = message("Only a scene source can be linked from the catalog.");
+        return false;
+    }
+    if (boundary < 0 || boundary > order->placements.size() || order->placements.isEmpty()) {
+        error = message("The timeline drop is outside the current composition.");
+        return false;
+    }
+    if (graph.nodes.size() >= graph::Graph::maxNodes) {
+        error = message("The graph has reached its node limit.");
+        return false;
+    }
+    const bool append = boundary == order->placements.size();
+    const auto target = order->placements.at(append ? boundary - 1 : boundary).link;
+    auto candidate = graph;
+    const auto sequence = QUuid::createUuid().toString(QUuid::Id128);
+    const auto *parent = graph.find(target.to.node);
+    const int bottom = std::ranges::max_element(graph.nodes, {}, &graph::Node::y)->y;
+    candidate.nodes.append({sequence,
+                            "sequence",
+                            message("Sequence"),
+                            (std::max) (0, parent->x - 185),
+                            (std::min) (graph::Graph::maxCoordinate, bottom + 160),
+                            {}});
+    candidate.disconnect(target.to);
+    const graph::Endpoint linked{id, "video"};
+    if (!candidate.connect({append ? target.from : linked, {sequence, "main"}}, catalog(), error) ||
+        !candidate.connect({append ? linked : target.from, {sequence, "end"}}, catalog(), error) ||
+        !candidate.connect({{sequence, "video"}, target.to}, catalog(), error)) {
+        return false;
+    }
+    graph = std::move(candidate);
+    return true;
 }
 
 QUrl localAsset(const QString &documentPath, const QString &relative)

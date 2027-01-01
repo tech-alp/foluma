@@ -14,6 +14,7 @@ Qan.PortItem {
     // Qanava fills its constant type after constructing the port delegate.
     property bool output: false
     readonly property bool armed: output && canvas.sourcePort === port
+    readonly property bool available: !output && !connected && canvas.sourcePort !== null && canvas.storyboard.inputChoices(sceneId, portId).some(choice => choice.id === canvas.sourcePort.sceneId)
 
     objectName: "storyPort-" + sceneId + "-" + portId
     width: 18
@@ -29,11 +30,11 @@ Qan.PortItem {
 
     Rectangle {
         anchors.centerIn: parent
-        width: port.armed || port.activeFocus ? 12 : 9
+        width: port.armed || port.activeFocus || port.available ? 12 : 9
         height: width
         radius: width / 2
         color: port.connected || port.armed ? port.theme.actionPrimary : port.theme.surfaceCanvas
-        border.color: port.theme.actionPrimary
+        border.color: port.available || port.connected || port.output ? port.theme.actionPrimary : port.theme.connector
         border.width: 1.5
     }
     MouseArea {

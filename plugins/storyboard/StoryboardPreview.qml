@@ -10,7 +10,9 @@ ColumnLayout {
 
     required property StoryboardModel storyboard
     required property ViewTheme theme
+    signal renderRequested
     property string playbackError: ""
+    readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool hasVideo: storyboard.preview.toString() !== ""
     readonly property int frame: Math.min(Math.max(storyboard.frames - 1, 0), Math.round(player.position * storyboard.fps / 1000))
     objectName: "storyPreview"
@@ -58,18 +60,53 @@ ColumnLayout {
             font.family: preview.theme.fontFamily
             font.pixelSize: 14
         }
+        Rectangle {
+            visible: !preview.storyboard.previewCurrent && preview.playbackError.length === 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 12
+            width: Math.min(parent.width - 24, renderPrompt.implicitWidth + 24)
+            height: renderPrompt.implicitHeight + 16
+            radius: preview.theme.radius
+            color: preview.theme.surfaceCanvas
+            border.color: preview.theme.outlineSubtle
+            RowLayout {
+                id: renderPrompt
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 10
+                Text {
+                    Layout.fillWidth: true
+                    text: preview.storyboard.busy ? qsTr("Rendering video…") : preview.hasVideo ? qsTr("Changes need a new preview") : qsTr("Render to play your film")
+                    font.family: preview.theme.fontFamily
+                    color: preview.theme.contentPrimary
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+                ViewButton {
+                    theme: preview.theme
+                    role: ViewButton.Primary
+                    text: preview.hasVideo ? qsTr("Update preview") : qsTr("Render preview")
+                    objectName: "storyRenderPoster"
+                    visible: !preview.storyboard.busy
+                    enabled: preview.storyboard.canRender
+                    onClicked: preview.renderRequested()
+                }
+            }
+        }
     }
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
 
-        ViewIconButton {
+        ViewButton {
             theme: preview.theme
-            symbol: player.playbackState === MediaPlayer.PlayingState ? "pause-fill" : "play-fill"
-            hint: player.playbackState === MediaPlayer.PlayingState ? qsTr("Pause preview") : qsTr("Play preview")
+            text: preview.playing ? qsTr("Pause") : qsTr("Play")
+            role: ViewButton.Normal
+            Accessible.description: enabled ? qsTr("Play the rendered preview") : qsTr("Render the current video before playing")
             objectName: "storyPlay"
             enabled: preview.storyboard.previewCurrent && preview.playbackError.length === 0
-            onClicked: player.playbackState === MediaPlayer.PlayingState ? player.pause() : player.play()
+            onClicked: preview.playing ? player.pause() : player.play()
         }
         Text {
             text: qsTr("%1 / %2").arg(preview.frame + (preview.hasVideo ? 1 : 0)).arg(preview.storyboard.frames)

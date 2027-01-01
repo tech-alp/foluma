@@ -17,10 +17,14 @@ ColumnLayout {
     readonly property var options: selected?.settings ?? ({})
     readonly property bool timed: kind === "source" || kind === "transition"
 
-    spacing: 10
+    signal replaceSource(string id)
+    signal render
+    signal exportVideo
+    signal showTimeline
+    spacing: 12
 
     Text {
-        text: qsTr("Inspector")
+        text: qsTr("Selected node")
         font.family: inspector.theme.fontFamily
         font.pixelSize: 13
         font.weight: Font.DemiBold
@@ -35,6 +39,22 @@ ColumnLayout {
         font.weight: Font.DemiBold
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
+    }
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: description.implicitHeight + 20
+        radius: inspector.theme.radiusSmall
+        color: inspector.theme.surfaceContainer
+        Text {
+            id: description
+            anchors.fill: parent
+            anchors.margins: 10
+            text: inspector.kind === "source" ? qsTr("A reusable QML scene. Change its source or duration, then add it to the timeline or connect its video output.") : inspector.kind === "transition" ? qsTr("Blend two scenes. Choose scene A and B below, then select the effect and overlap duration.") : inspector.kind === "sequence" ? qsTr("Play the first clip and then the next. Choose both inputs below or rearrange them in Timeline.") : inspector.kind === "output" ? qsTr("Choose the final video input. Render a preview to check it or export an MP4.") : qsTr("Select any node in the graph or a clip in the timeline to edit its settings here.")
+            font.family: inspector.theme.fontFamily
+            font.pixelSize: 12
+            color: inspector.theme.contentBody
+            wrapMode: Text.Wrap
+        }
     }
     Rectangle {
         Layout.fillWidth: true
@@ -126,8 +146,30 @@ ColumnLayout {
     FieldLabel {
         Layout.fillWidth: true
         visible: inspector.kind === "source"
-        text: inspector.options.scene ?? ""
+        text: qsTr("Source file: %1").arg(inspector.options.scene ?? "")
         wrapMode: Text.WrapAnywhere
+    }
+    ViewButton {
+        Layout.fillWidth: true
+        theme: inspector.theme
+        text: qsTr("Replace QML file…")
+        objectName: "storyReplaceSource"
+        visible: inspector.kind === "source"
+        enabled: inspector.editable
+        onClicked: inspector.replaceSource(inspector.selected.id)
+    }
+    ViewButton {
+        Layout.fillWidth: true
+        theme: inspector.theme
+        role: ViewButton.Primary
+        text: qsTr("Add scene to timeline")
+        objectName: "storyAddToTimeline"
+        visible: inspector.kind === "source"
+        enabled: inspector.editable && inspector.storyboard.timelineEditable
+        onClicked: {
+            if (inspector.storyboard.insertScene(inspector.selected.id, inspector.storyboard.placements.length, inspector.storyboard.generation))
+                inspector.showTimeline();
+        }
     }
     FieldLabel {
         visible: (inspector.selected?.inputs?.length ?? 0) > 0
@@ -136,34 +178,65 @@ ColumnLayout {
     }
     Repeater {
         model: inspector.selected?.inputs ?? []
-        RowLayout {
+        ColumnLayout {
+            id: inputRow
             required property var modelData
             Layout.fillWidth: true
-            spacing: 8
-            Rectangle {
-                implicitWidth: 7
-                implicitHeight: 7
-                radius: 4
-                color: modelData.source ? inspector.theme.actionPrimary : inspector.theme.connector
-            }
-            Text {
+            spacing: 4
+            RowLayout {
                 Layout.fillWidth: true
-                text: qsTr("%1 · %2").arg(modelData.label, modelData.source || qsTr("Not connected"))
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                color: inspector.theme.contentBody
-                font.family: inspector.theme.fontFamily
-                font.pixelSize: 13
+                spacing: 6
+                Rectangle {
+                    implicitWidth: 7
+                    implicitHeight: 7
+                    radius: 4
+                    color: inputRow.modelData.source ? inspector.theme.statusSuccess : inspector.theme.connector
+                }
+                FieldLabel {
+                    Layout.fillWidth: true
+                    text: inspector.kind === "sequence" ? (inputRow.modelData.id === "main" ? qsTr("First clip") : qsTr("Next clip")) : inputRow.modelData.label
+                    font.weight: Font.DemiBold
+                }
+                ViewIconButton {
+                    theme: inspector.theme
+                    symbol: "x"
+                    hint: qsTr("Disconnect %1").arg(inputRow.modelData.label)
+                    objectName: "storyDisconnect-" + inputRow.modelData.id
+                    enabled: inspector.editable && !!inputRow.modelData.source
+                    onClicked: inspector.storyboard.disconnectInput(inspector.selected.id, inputRow.modelData.id)
+                }
             }
-            ViewIconButton {
-                theme: inspector.theme
-                symbol: "x"
-                hint: qsTr("Disconnect %1").arg(modelData.label)
-                objectName: "storyDisconnect-" + modelData.id
-                enabled: inspector.editable && !!modelData.source
-                onClicked: inspector.storyboard.disconnectInput(inspector.selected.id, modelData.id)
+            SK.ComboBox {
+                id: sourceChoice
+                Layout.fillWidth: true
+                objectName: "storyInputChoice-" + inputRow.modelData.id
+                readonly property var options: inspector.storyboard.inputChoices(inspector.selected?.id ?? "", inputRow.modelData.id)
+                model: options
+                textRole: "title"
+                valueRole: "id"
+                currentIndex: Math.max(0, options.findIndex(option => option.id === inputRow.modelData.sourceId))
+                enabled: inspector.editable
+                Accessible.name: qsTr("Source for %1").arg(inputRow.modelData.label)
+                onActivated: index => inspector.storyboard.setInput(inspector.selected.id, inputRow.modelData.id, options[index].id)
             }
         }
+    }
+    ViewButton {
+        Layout.fillWidth: true
+        theme: inspector.theme
+        role: ViewButton.Primary
+        text: qsTr("Render preview")
+        visible: inspector.kind === "output"
+        enabled: inspector.storyboard.canRender && !inspector.storyboard.busy
+        onClicked: inspector.render()
+    }
+    ViewButton {
+        Layout.fillWidth: true
+        theme: inspector.theme
+        text: qsTr("Export MP4")
+        visible: inspector.kind === "output"
+        enabled: inspector.storyboard.canRender && !inspector.storyboard.busy
+        onClicked: inspector.exportVideo()
     }
     Image {
         Layout.fillWidth: true

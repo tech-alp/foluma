@@ -3,6 +3,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
+#include <QJSValue>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
@@ -12,6 +13,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
 #include <storyboard_model.hpp>
 #include <viewer_controller.hpp>
 #include <viewer_engine.hpp>
@@ -78,7 +80,7 @@ struct Desktop
         const auto *body = item("qraftStoryboard");
         return body ? body->property("storyboard").value<storyboard::StoryboardModel *>() : nullptr;
     }
-    bool click(const QString &objectName)
+    bool click(const QString &objectName, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
     {
         const auto *target = item(objectName);
         if (!target || !target->isVisible() || !target->isEnabled()) {
@@ -88,7 +90,7 @@ struct Desktop
         if (!window->contentItem()->contains(point)) {
             return false;
         }
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point.toPoint());
+        QTest::mouseClick(window, Qt::LeftButton, modifiers, point.toPoint());
         return true;
     }
     bool drag(const QString &sourceName, const QString &targetName)
@@ -109,6 +111,43 @@ struct Desktop
         }
         QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
         return true;
+    }
+
+    bool dragTimeline(const QString &sourceName, const QString &targetName, bool before, bool captureMarker = false)
+    {
+        const auto *source = item(sourceName);
+        const auto *target = item(targetName);
+        if (!source || !target || !source->isVisible() || !target->isVisible()) {
+            return false;
+        }
+        const auto from = source->mapToScene({source->width() * 0.35, source->height() / 2}).toPoint();
+        const auto to = target->mapToScene({target->width() * (before ? 0.12 : 0.8), target->height() / 2}).toPoint();
+        if (!window->contentItem()->contains(from) || !window->contentItem()->contains(to)) {
+            return false;
+        }
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+        for (int step = 1; step <= 12; ++step) {
+            QTest::mouseMove(window, from + (to - from) * step / 12, 10);
+        }
+        QTest::qWait(100);
+        const auto *marker = item("storyTimelineInsertion");
+        const bool marked = marker && marker->isVisible();
+        if (!marked) {
+            qInfo() << "Timeline drop marker did not appear" << sourceName << targetName << from << to;
+            capture("debug-drag.png");
+        }
+        const bool captured = !captureMarker || capture("Foluma-Storyboard-Insertion.png");
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
+        return marked && captured;
+    }
+
+    QStringList placementIds() const
+    {
+        QStringList ids;
+        for (const auto &value : model()->placements()) {
+            ids.append(value.toMap().value("id").toString());
+        }
+        return ids;
     }
 
     bool capture(const QString &filename) const
@@ -167,6 +206,130 @@ private slots:
         QVERIFY(ui.controller.save());
         QVERIFY(ui.controller.reload());
         QTRY_VERIFY(ui.model() && ui.model()->frames() == 186);
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join('\n')));
+    }
+
+    void timelineDragAndDropPersistsAndRenders()
+    {
+        Desktop ui;
+        QVERIFY2(ui.open(), qPrintable(ui.warnings.join('\n')));
+        QTRY_VERIFY(ui.model());
+        QVERIFY(ui.click("storyTimelineTab"));
+        QTRY_VERIFY(ui.item("storyPlacement-0"));
+        QCOMPARE(ui.placementIds(), QStringList({"transition", "logo"}));
+        QTest::qWait(100);
+        const auto original = ui.controller.model()->document()->source();
+        QVERIFY(ui.dragTimeline("storyPlacement-1", "storyPlacement-0", true));
+        QTRY_COMPARE(ui.placementIds(), QStringList({"logo", "transition"}));
+        QCOMPARE(ui.model()->frames(), 240);
+        QVERIFY(ui.controller.model()->document()->undo());
+        QTRY_COMPARE(ui.placementIds(), QStringList({"transition", "logo"}));
+        QCOMPARE(ui.controller.model()->document()->source(), original);
+        QTest::qWait(100); // settle the rebuilt card geometry
+        QVERIFY(ui.dragTimeline("storyPlacement-1", "storyPlacement-0", true));
+        QTRY_COMPARE(ui.placementIds(), QStringList({"logo", "transition"}));
+
+        const auto generation = ui.model()->generation();
+        QVERIFY(ui.dragTimeline("storyCatalog-opening", "storyPlacement-0", true, true));
+        QTRY_COMPARE(ui.placementIds(), QStringList({"opening", "logo", "transition"}));
+        QCOMPARE(ui.model()->frames(), 330);
+        QCOMPARE(ui.model()->sceneCatalog().size(), 3);
+        QVERIFY(!ui.model()->insertScene("opening", 0, generation)); // stale drag
+        QCOMPARE(ui.model()->frames(), 330);
+        QTest::qWait(100);
+
+        QVERIFY(ui.click("storyPlacement-0"));
+        QVERIFY(ui.click("storyPlacement-2", Qt::MetaModifier));
+        QTRY_COMPARE(ui.item("storyTimeline")->property("selection").value<QJSValue>().toVariant().toList().size(), 2);
+        QVERIFY(ui.capture("Foluma-Storyboard-MultiSelection.png"));
+        QVERIFY(ui.dragTimeline("storyPlacement-0", "storyPlacement-1", false));
+        QTRY_COMPARE(ui.placementIds(), QStringList({"logo", "opening", "transition"}));
+        QVERIFY(ui.controller.save());
+        QVERIFY(ui.controller.reload());
+        QTRY_COMPARE(ui.placementIds(), QStringList({"logo", "opening", "transition"}));
+        QCOMPARE(ui.model()->frames(), 330);
+        QVERIFY(ui.click("storyTimelineTab"));
+        QTRY_VERIFY(ui.item("storyTimeline")->isVisible());
+
+        if (ui.model()->canRender() && QGuiApplication::platformName() != QStringLiteral("offscreen")) {
+            ui.model()->renderPreview();
+            QTRY_VERIFY_WITH_TIMEOUT(!ui.model()->busy(), 90000);
+            QVERIFY2(ui.model()->previewCurrent(), qPrintable(ui.model()->notice()));
+            const auto directory = qEnvironmentVariable("FOLUMA_STORYBOARD_QA");
+            const auto path = directory.isEmpty() ? ui.folder.filePath("Timeline.mp4")
+                                                  : QDir(directory).filePath("Foluma-Storyboard-Timeline.mp4");
+            QVERIFY(QFile::copy(ui.model()->preview().toLocalFile(), path));
+            QVERIFY(ui.click("storyPlay"));
+            QTest::qWait(350);
+            QVERIFY(ui.capture("Foluma-Storyboard-Timeline.png"));
+        }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join('\n')));
+    }
+
+    void guidedAddSceneAndRender()
+    {
+        Desktop ui;
+        QVERIFY(ui.open());
+        QTRY_VERIFY(ui.model());
+        QTRY_COMPARE(ui.item("storyGraph")->property("visibleEdges").toInt(), 5);
+        QTest::qWait(250); // wait for the local poster textures to load
+        QVERIFY(ui.capture("Foluma-Storyboard-Graph.png"));
+        QVERIFY(!ui.item("storyPlay")->isEnabled());
+        QVERIFY(ui.click("storyAddNode"));
+        QTRY_VERIFY(ui.item("storyAddScene") && ui.item("storyAddScene")->isVisible());
+        QVERIFY(ui.capture("Foluma-Storyboard-AddMenu.png"));
+        QVERIFY(ui.click("storyAddScene"));
+        auto *dialog = ui.item("qraftStoryboard")->property("sourceDialog").value<QObject *>();
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("visible").toBool());
+        const auto source = ui.folder.filePath("NewScene.qml");
+        QVERIFY(QFile::copy(ui.folder.filePath("Logo.qml"), source));
+        // Verify the real platform dialog opens and cancels without adding a scene.
+        // A native Cocoa file panel cannot be populated with QTest mouse events.
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QCOMPARE(ui.model()->sceneCatalog().size(), 3);
+        // Supply the fixture as a deterministic accepted result at the QML dialog boundary.
+        const auto selected = QUrl::fromLocalFile(source);
+        QVERIFY(dialog->setProperty("selectedFile", selected));
+        QCOMPARE(dialog->property("selectedFile").toUrl(), selected);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accepted"));
+        QTRY_COMPARE(ui.model()->sceneCatalog().size(), 4);
+        const auto id = ui.item("storyGraph")->property("selectedId").toString();
+        QVERIFY(id != "transition" && !id.isEmpty());
+        QTRY_VERIFY(ui.item("storyAddToTimeline")->isVisible());
+        QTest::qWait(200);
+        QVERIFY(ui.capture("Foluma-Storyboard-SourceInspector.png"));
+
+        const auto candidate = ui.model()->inputChoices("transition", "a");
+        QVERIFY(std::ranges::none_of(candidate,
+                                     [](const QVariant &value) { return value.toMap().value("id") == "sequence"; }));
+        const auto edges = ui.model()->edges();
+        QVERIFY(!ui.model()->setInput("transition", "a", "sequence"));
+        QCOMPARE(ui.model()->edges(), edges);
+        QVERIFY(ui.click("storyAddToTimeline"));
+        QTRY_COMPARE(ui.model()->frames(), 330);
+        QTRY_COMPARE(ui.placementIds().last(), id);
+        QTRY_VERIFY(ui.item("storyTimeline")->isVisible());
+        if (ui.model()->canRender() && QGuiApplication::platformName() != QStringLiteral("offscreen")) {
+            QVERIFY(ui.click("storyRenderPoster"));
+            auto *trust = ui.item("qraftStoryboard")->property("renderConfirmation").value<QObject *>();
+            QVERIFY(trust);
+            QTRY_VERIFY(trust->property("visible").toBool());
+            QVERIFY(!ui.model()->busy()); // no QML was executed without consent
+            QVERIFY(ui.capture("Foluma-Storyboard-RenderConfirmation.png"));
+            QVERIFY(ui.click("storyConfirmRender"));
+            QTRY_VERIFY_WITH_TIMEOUT(ui.model()->busy() || ui.model()->previewCurrent(), 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(!ui.model()->busy(), 90000);
+            QVERIFY2(ui.model()->previewCurrent(), qPrintable(ui.model()->notice()));
+            QVERIFY(ui.click("storyPlay"));
+            QTRY_VERIFY(ui.item("storyPreview")->property("playing").toBool());
+            QTRY_VERIFY(ui.item("storyPreview")->property("frame").toInt() >= 5);
+            QVERIFY(ui.capture("Foluma-Storyboard-NewScene-Playing.png"));
+            ui.window->setProperty("darkTheme", true);
+            QTest::qWait(200);
+            QVERIFY(ui.capture("Foluma-Storyboard-Dark.png"));
+        }
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join('\n')));
     }
 
