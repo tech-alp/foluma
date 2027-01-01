@@ -13,6 +13,14 @@ add_executable(
 target_link_libraries(foluma_tests PRIVATE foluma_blocks foluma_plan foluma_flow foluma_question Catch2::Catch2WithMain)
 target_compile_definitions(foluma_tests PRIVATE FOLUMA_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 add_test(NAME foluma_headless COMMAND foluma_tests)
+add_test(
+    NAME foluma_qt_sdk_abi
+    COMMAND
+        ${CMAKE_COMMAND}
+        "-DOVERLAY_MODULE=${PROJECT_SOURCE_DIR}/cmake/QtVcpkgOverlays.cmake"
+        "-DTEST_ROOT=${CMAKE_CURRENT_BINARY_DIR}/qt-sdk-abi"
+        -P
+        "${CMAKE_CURRENT_SOURCE_DIR}/toolchain/qt_sdk_abi.cmake")
 
 if(NOT FOLUMA_BUILD_QUICK)
     return()

@@ -31,12 +31,14 @@ fixtures made from the accompanying QML scenes, not third-party captures.
   use MIT licenses. Their upstream notices also cover their own
   third-party resources, including Material Symbols and Phosphor fonts.
   Consult those projects' license and third-party notice files.
-- **Sonnet** 6.33.0 and **QuaZip** 1.7.2 are optional, separately installed
-  dependencies. The verified macOS build dynamically links their LGPL-2.1-or-later
+- **Sonnet** 6.33.0 and **QuaZip** 1.7.2 are optional, separately obtained
+  dependencies resolved through Foluma's optional vcpkg overlay ports. The
+  macOS build dynamically links their LGPL-2.1-or-later
   libraries; QuaZip also contains Minizip under zlib-family terms. Dictionary
   providers may have additional terms. See [optional tools](docs/optional-tools.md)
-  for the upstream license references. These libraries and providers are not
-  redistributed as part of this source repository.
+  for the upstream license references. Each overlay installs its upstream
+  copyright and license files in the vcpkg package's share directory. These
+  libraries and providers are not redistributed as part of this source repository.
 - **Qt**, KDE Syntax Highlighting, Cforgo, vcpkg packages and test libraries
   are separate dependencies and retain their own license terms. The
   Qt-free core does not require Qt. No third-party SDK or prebuilt library

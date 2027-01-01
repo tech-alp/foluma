@@ -5,20 +5,41 @@ kapalıdır. Var olan Markdown biçimi, belge oturumu ve kaydetme akışı deği
 
 ## Derleme
 
-Aynı Qt 6 SDK’sıyla derlenmiş **paylaşımlı** bağımlılıkları geliştirici
-preset’inin `CMAKE_PREFIX_PATH` listesine ekleyin. Bir aracı açmak ötekini
-gerektirmez; ikisi için de `FOLUMA_BUILD_QUICK=ON` gerekir:
+Cforgo 0.4.0, mevcut Qt SDK'sını kullanarak bu iki bağımlılığı vcpkg
+manifestinden kurar. `Qt6_ROOT` ortamda veya geliştirici preset'inde
+tanımlanır; ayrı bir Qt, Sonnet ya da QuaZip kurmak gerekmez.
 
-| CMake seçeneği | Bağımlılık | Foluma API’si |
+| Cforgo seçeneği | Sabit paket | Foluma API’si |
 | --- | --- | --- |
-| `FOLUMA_BUILD_SPELLING=ON` | `KF6Sonnet` 6.33+, bir sözlük sağlayıcısı | `Foluma::Spelling`, `import Foluma.Spelling` |
-| `FOLUMA_BUILD_PROJECT_ARCHIVE=ON` | `QuaZip-Qt6` 1.7.2+ | `Foluma::ProjectArchive` |
+| `FEATURE_SPELLING=ON` | `foluma-sonnet` 6.33.0 | `Foluma::Spelling`, `import Foluma.Spelling` |
+| `FEATURE_PROJECT_ARCHIVE=ON` | `foluma-quazip` 1.7.2 | `Foluma::ProjectArchive` |
 
-Cforgo/vcpkg, Foluma’nın mevcut paketlerini aynı şekilde sağlar. Bu iki isteğe
-bağlı bağımlılık otomatik indirilmez veya Foluma’ya gömülmez. Sonnet’in
-Qt eklentileri ayrı bir prefix’teyse o prefix’in eklenti dizinini
-`QT_PLUGIN_PATH` listesine ekleyin (içinde `kf6/sonnet` olan dizin).
-Örneğin, Sonnet’in macOS’ta `NSSpellChecker` eklentisi kullanılabilir.
+İkisi için de Qt görünümleri gerekir. macOS'ta ikisini, Storyboard'u ve
+diğer isteğe bağlı yerel bileşenleri birlikte açmak için:
+
+```sh
+cmake --workflow --preset user-mac-full
+```
+
+Yalnızca bir aracı seçmek için `user-mac-dev` yerel configure preset'inde
+ilgili `FEATURE_*` değerini `true` yapın, sonra aynı workflow'u kullanın.
+Qt6_ROOT zaten ortamda tanımlıysa `mac-dev` veya `mac-full` da kullanılabilir.
+Cforgo'nun ürettiği hedef triplet ve toolchain aynen kalır. Her Qt bağımlı
+overlay'in paket ABI'si seçilen SDK'nın kütüphane ve sürüm dosyalarının
+hash'ini içerir.
+
+Sonnet ve QuaZip mevcut davranışı koruyarak paylaşımlı derlenir.
+Sonnet'in macOS sağlayıcısı `NSSpellChecker`'dır. Foluma'nın yerel vcpkg
+derlemesi kendi paketindeki `plugins/kf6/sonnet` eklentisini bulur; elle
+`QT_PLUGIN_PATH` tanımlamak gerekmez. Bir ikili dağıtım yapılacaksa paylaşımlı
+kütüphaneler, sözlük sağlayıcısı, Qt eklenti dizini ve lisansları ayrıca
+paketlenmelidir. Linux/Windows sağlayıcı ve paket derlemeleri henüz doğrulanmadı.
+
+Başka bir host'un önceden derlediği aynı Qt SDK uyumlu kütüphanelerle
+Foluma'yı gömme yolu da korunur: bu durumda host bağımlılıkları kendisi
+sağlar ve `FOLUMA_BUILD_SPELLING`, `FOLUMA_BUILD_PROJECT_ARCHIVE` CMake
+seçeneklerini kullanır. Gerekirse sağlayıcı dizini Qt'nin
+`QT_PLUGIN_PATH` listesine eklenir.
 
 ## Yazım denetimi
 

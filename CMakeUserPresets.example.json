@@ -37,6 +37,13 @@
       ]
     },
     {
+      "name": "user-mac-full",
+      "inherits": [
+        "mac-full",
+        "user-mac-machine"
+      ]
+    },
+    {
       "name": "user-mac-release",
       "inherits": [
         "mac-release",
@@ -61,6 +68,11 @@
       "configurePreset": "user-mac-dev"
     },
     {
+      "name": "user-mac-full",
+      "inherits": "mac-full",
+      "configurePreset": "user-mac-full"
+    },
+    {
       "name": "user-mac-release",
       "inherits": "mac-release",
       "configurePreset": "user-mac-release"
@@ -81,6 +93,11 @@
       "name": "user-mac-dev",
       "inherits": "mac-dev",
       "configurePreset": "user-mac-dev"
+    },
+    {
+      "name": "user-mac-full",
+      "inherits": "mac-full",
+      "configurePreset": "user-mac-full"
     },
     {
       "name": "user-mac-release",
@@ -137,6 +154,23 @@
         {
           "type": "test",
           "name": "user-mac-dev"
+        }
+      ]
+    },
+    {
+      "name": "user-mac-full",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "user-mac-full"
+        },
+        {
+          "type": "build",
+          "name": "user-mac-full"
+        },
+        {
+          "type": "test",
+          "name": "user-mac-full"
         }
       ]
     },

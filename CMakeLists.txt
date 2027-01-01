@@ -1,5 +1,17 @@
 cmake_minimum_required(VERSION 3.30)
 
+# Cforgo evaluates manifest features in its toolchain, before project().
+# Legacy build switches still select the corresponding package on a fresh
+# configure; FEATURE_* is authoritative in a manifest build.
+if(NOT DEFINED FEATURE_SPELLING AND DEFINED FOLUMA_BUILD_SPELLING)
+    set(FEATURE_SPELLING "${FOLUMA_BUILD_SPELLING}" CACHE BOOL "Enable the spelling package")
+endif()
+if(NOT DEFINED FEATURE_PROJECT_ARCHIVE AND DEFINED FOLUMA_BUILD_PROJECT_ARCHIVE)
+    set(FEATURE_PROJECT_ARCHIVE "${FOLUMA_BUILD_PROJECT_ARCHIVE}" CACHE BOOL "Enable the archive package")
+endif()
+include(cmake/QtVcpkgOverlays.cmake)
+foluma_qt_vcpkg_overlays()
+
 project(Foluma VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
@@ -11,6 +23,10 @@ option(FOLUMA_BUILD_QUICK "Build Qt host and views" OFF)
 option(FOLUMA_BUILD_STORYBOARD "Build the optional QuickQanava/Qraft storyboard editor" OFF)
 option(FOLUMA_BUILD_DESKTOP "Build the Qavsi Material 3 desktop presentation" OFF)
 option(FOLUMA_BUILD_LINK_PREVIEW "Build the optional, user-triggered URL preview block" ON)
+if(CFORGO_CONFIGURED_PACKAGE_MANAGER STREQUAL "vcpkg" AND CFORGO_VCPKG_AUTO_FEATURES)
+    set(FOLUMA_BUILD_PROJECT_ARCHIVE "${FEATURE_PROJECT_ARCHIVE}" CACHE BOOL "Build the optional QuaZip project archive tool" FORCE)
+    set(FOLUMA_BUILD_SPELLING "${FEATURE_SPELLING}" CACHE BOOL "Build the optional Sonnet-backed Markdown spelling tool" FORCE)
+endif()
 option(FOLUMA_BUILD_PROJECT_ARCHIVE "Build the optional QuaZip project archive tool" OFF)
 if(FOLUMA_BUILD_PROJECT_ARCHIVE AND NOT FOLUMA_BUILD_QUICK)
     message(FATAL_ERROR "FOLUMA_BUILD_PROJECT_ARCHIVE requires FOLUMA_BUILD_QUICK")
@@ -48,6 +64,13 @@ add_subdirectory(libs/catalog)
 
 if(FOLUMA_BUILD_QUICK)
     find_package(Qt6 6.12.1 REQUIRED COMPONENTS Core Network Qml Quick QuickControls2)
+    if(FOLUMA_VCPKG_QT_ROOT)
+        file(REAL_PATH "${FOLUMA_VCPKG_QT_ROOT}" overlay_qt)
+        file(REAL_PATH "${Qt6_DIR}/../../.." selected_qt)
+        if(NOT overlay_qt STREQUAL selected_qt)
+            message(FATAL_ERROR "Foluma and its vcpkg overlays must use the same Qt6_ROOT kit")
+        endif()
+    endif()
     if(FEATURE_SYNTAX_HIGHLIGHTING)
         find_package(KF6SyntaxHighlighting 6.33 CONFIG REQUIRED)
     endif()

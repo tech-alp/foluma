@@ -11,7 +11,6 @@
       "cacheVariables": {
         "BUILD_TESTING": false,
         "BUILD_SHARED_LIBS": false,
-        "CFORGO_PACKAGE_MANAGER": "vcpkg",
         "VCPKG_OVERLAY_PORTS": "${sourceDir}/ports"
       }
     },
@@ -63,6 +62,19 @@
       }
     },
     {
+      "name": "mac-full",
+      "displayName": "macOS desktop, storyboard and native tools",
+      "inherits": [
+        "mac-dev"
+      ],
+      "cacheVariables": {
+        "FOLUMA_BUILD_STORYBOARD": true,
+        "FEATURE_QWINDOWKIT": true,
+        "FEATURE_SPELLING": true,
+        "FEATURE_PROJECT_ARCHIVE": true
+      }
+    },
+    {
       "name": "mac-release",
       "inherits": [
         "cforgo-mac",
@@ -102,6 +114,10 @@
       "configurePreset": "mac-dev"
     },
     {
+      "name": "mac-full",
+      "configurePreset": "mac-full"
+    },
+    {
       "name": "mac-release",
       "configurePreset": "mac-release"
     },
@@ -124,6 +140,11 @@
     {
       "name": "mac-dev",
       "configurePreset": "mac-dev",
+      "inherits": "cforgo-test"
+    },
+    {
+      "name": "mac-full",
+      "configurePreset": "mac-full",
       "inherits": "cforgo-test"
     },
     {
@@ -186,6 +207,23 @@
         {
           "type": "test",
           "name": "mac-dev"
+        }
+      ]
+    },
+    {
+      "name": "mac-full",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "mac-full"
+        },
+        {
+          "type": "build",
+          "name": "mac-full"
+        },
+        {
+          "type": "test",
+          "name": "mac-full"
         }
       ]
     },

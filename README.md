@@ -6,7 +6,7 @@ Foluma, yapılandırılmış Markdown planlarını aynı belge oturumuna bağlı
 
 ## Derleme ve çalıştırma
 
-Gerekenler: Cforgo 0.3.0, CMake 3.30+, Ninja ve masaüstü için Qt 6.12.1 SDK.
+Gerekenler: Cforgo 0.4.0, CMake 3.30+, Ninja ve masaüstü için Qt 6.12.1 SDK.
 Ortak preset’ler Cforgo’nun Mac ve Linux kataloglarından türetilir. Cforgo,
 `vcpkg.json` manifestini algılar; ayrı bir vcpkg toolchain tanımlanmaz.
 
@@ -28,7 +28,9 @@ Linux’taki karşılık `user-linux-dev`; Qt’siz çekirdek için
 Linux preset’leri mevcut ancak bu doğrulama macOS’ta yapıldı.
 
 QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’ine
-`FEATURE_QWINDOWKIT: true` ekleyin.
+`FEATURE_QWINDOWKIT: true` ekleyin. macOS'ta tüm yerel araçlar ve Storyboard için
+`cmake --workflow --preset user-mac-full` kullanılabilir (Qt yolu ortamda
+tanımlıysa `mac-full`). Cforgo Sonnet ve QuaZip'i manifestten çözer; ayrı kurulum gerekmez.
 
 [İsteğe bağlı yazım denetimi ve proje arşivi](docs/optional-tools.md), Sonnet ve QuaZip ile
 Markdown dosyalarını değiştirmeden kullanılabilir. Qt yapılarında yerel dosya eki ve PDF, HTML, ODT, Markdown dışa aktarma da desteklenir.
@@ -103,9 +105,27 @@ Dil, ayarlardaki `System / English / Türkçe` seçiminden gelir ve yeniden baş
 
 Cforgo derleyici/triplet presetini ve vcpkg aracının bulunması veya edinilmesini sağlar. `vcpkg-configuration.json` ayrıca Foluma'nın resmi vcpkg git registry baseline'ını `9e593bb18ea69cc5095e012465dcd675a822ed0d` olarak sabitler. Cforgo mevcut `VCPKG_ROOT` değerini kullanabilir. Aracın sürümü ile registry baseline'ı ayrı kararlardır.
 
-Qavsi Material 3 ve Qavsi Icons commit’leri `cmake/Qavsi.cmake` içinde, QtToastify commit’i `cmake/Toastify.cmake` içinde sabittir. Yalnızca desktop derlemesi bunları getirir. Qt 6.12 mevcut SDK’dan gelir; ilk yapılandırma ağ erişimi gerektirebilir.
+Qavsi Material 3, Qavsi Icons ve QtToastify commit’leri sabittir. QuickQanava da
+Storyboard etkin olduğunda commit ve arşiv hash'iyle getirilir. Bu QML
+bileşenleri aynı Qt SDK'yla kaynak olarak derlenir.
 
-`vcpkg.json` şu sürümleri sabitler: cmark-gfm 0.29.0.13, nlohmann-json 3.12.0#2, json-schema-validator 2.4.0 ve testler için Catch2 3.15.3. İndirme, registry ve ikili paket önbellekleri için vcpkg’nin varsayılanları kullanılır; ilk yapılandırmadan önce elle klasör açılmaz. Cforgo kaynakları bu projeden değiştirilmez.
+Qt 6.12.1 geliştiricinin kendi SDK'sından, `Qt6_ROOT` ortam değişkeniyle gelir;
+vcpkg ikinci bir Qt kurmaz. `ports/` altındaki Qt kullanan paketlerin
+tarifleri Cforgo yapılandırmasında build dizinine aktarılır. Qt
+Core/Gui/Quick kütüphaneleri ve sürüm dosyasının SHA-256 özeti bu tariflerin
+vcpkg ABI anahtarına eklenir. Qt kiti değiştiğinde eski kitin paketi yeniden
+kullanılmaz. Qt SDK'sını değiştirirken temiz bir build dizini kullanın.
+Cforgo'nun toolchain'i ve oluşturduğu triplet değişmez. İlk
+yapılandırma ağ erişimi gerektirebilir.
+
+Vcpkg manifesti cmark-gfm 0.29.0.13, nlohmann-json 3.12.0#2, json-schema-validator
+2.4.0 ve testler için Catch2 3.15.3 sürümlerini sabitler. İsteğe bağlı özel
+overlay'ler KSyntaxHighlighting/ECM 6.33.0, QWindowKit 1.5.0, Sonnet 6.33.0 ve
+QuaZip 1.7.2'dir. Sonnet ve QuaZip paylaşımlı kalır; diğer Qt'ye bağlı
+overlay'ler statik derlenir. Zlib sürümü registry baseline'ından çözülür.
+Cforgo'nun `FEATURE_SPELLING` ve `FEATURE_PROJECT_ARCHIVE` seçenekleri
+paketleri ve ilgili Foluma hedeflerini birlikte açar. Qt'siz `core` preset'i
+bu paketleri istemez. İndirme ve ikili paket önbelleklerini vcpkg yönetir.
 
 ## Belge biçimi ve kullanım
 
@@ -131,7 +151,7 @@ Geçersiz, desteklenmeyen veya Foluma bloğu içermeyen Markdown kaynak görün�
 - Oturum ve Qt modeli tek iş parçacığında kullanılır. Geçmiş oturum ömrü boyunca tutulur; geçmiş için bellek sınırı henüz yoktur. Yeniden açmada geçmiş sıfırlanır.
 - Host kaydetmeden önce tam içerik hash'ini karşılaştırır, ardından QSaveFile ile atomik değiştirir. Son hash kontrolüyle yazma arasında kalan yarış için işletim sistemleri arası CAS garantisi verilmez. Farklı kaydet mevcut dosyanın üzerine yazmaz.
 - Masaüstü görünümü Qavsi Material 3 ve Qavsi Icons kullanır. Ortak `Foluma.Plan` ve sade örnek tema paketine bağımlı değildir.
-- AI, Runmark/OLY host adaptörleri, kurulu SDK/export paketi ve dağıtım hazırlığı kapsam dışıdır. Proje lisansı henüz seçilmedi; dağıtım öncesinde bağımlılık bildirimleri ve Qt koşulları ayrıca ele alınmalıdır.
+- AI, Runmark/OLY host adaptörleri, kurulu SDK/export paketi ve dağıtım hazırlığı kapsam dışıdır. Foluma Apache-2.0 lisanslıdır; ikili dağıtım öncesinde bağımlılık bildirimleri ve Qt koşulları ayrıca ele alınmalıdır.
 
 
 ### Connect an existing agent session

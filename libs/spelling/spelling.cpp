@@ -11,6 +11,11 @@ namespace foluma::spelling
 {
 QStringList dictionaries()
 {
+#ifdef FOLUMA_SONNET_PLUGIN_ROOT
+    if (QCoreApplication::instance()) {
+        QCoreApplication::addLibraryPath(QStringLiteral(FOLUMA_SONNET_PLUGIN_ROOT));
+    }
+#endif
     auto codes = Sonnet::Speller().availableDictionaries().values();
     codes.removeDuplicates();
     codes.sort();

@@ -30,11 +30,39 @@
     },
     "syntax-highlighting": {
       "description": "KDE syntax highlighting with the existing Qt SDK",
-      "dependencies": [{ "name": "foluma-syntax-highlighting", "default-features": false }]
+      "dependencies": [
+        {
+          "name": "foluma-syntax-highlighting",
+          "default-features": false
+        }
+      ]
     },
     "qwindowkit": {
       "description": "Optional desktop-only QWindowKit window chrome using the existing Qt SDK",
-      "dependencies": [{ "name": "qwindowkit", "default-features": false }]
+      "dependencies": [
+        {
+          "name": "qwindowkit",
+          "default-features": false
+        }
+      ]
+    },
+    "spelling": {
+      "description": "Sonnet spelling with the external Qt SDK",
+      "dependencies": [
+        {
+          "name": "foluma-sonnet",
+          "default-features": false
+        }
+      ]
+    },
+    "project-archive": {
+      "description": "QuaZip project archive with the external Qt SDK",
+      "dependencies": [
+        {
+          "name": "foluma-quazip",
+          "default-features": false
+        }
+      ]
     }
   },
   "overrides": [
