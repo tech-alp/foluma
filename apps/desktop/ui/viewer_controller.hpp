@@ -7,6 +7,7 @@
 #include <QSize>
 #include <QTemporaryDir>
 #include <QUrl>
+#include <chrono>
 #include <plan_model.hpp>
 
 namespace foluma::desktop
@@ -74,7 +75,7 @@ public:
     // Used by the isolated worker, never by QML.
     bool openVisualSnapshot(const QString &markdown, const QString &originalPath);
     void setVisualExportExecutable(const QString &path) { visualExecutable_ = path; }
-    void setVisualExportTimeout(int milliseconds) { visualTimeout_ = milliseconds; }
+    void setVisualExportTimeout(std::chrono::milliseconds duration) { visualTimeout_ = duration; }
     Q_INVOKABLE bool requestLink(const QUrl &);
     Q_INVOKABLE bool confirmLink();
     Q_INVOKABLE void cancelLink();
@@ -155,7 +156,7 @@ private:
     std::unique_ptr<QTemporaryDir> visualStage_;
     QString visualExecutable_;
     QString visualDestination_;
-    int visualTimeout_ = 90000;
+    std::chrono::milliseconds visualTimeout_ = std::chrono::seconds(90);
     void finishVisualExport(bool success, const QString &message);
 };
 } // namespace foluma::desktop

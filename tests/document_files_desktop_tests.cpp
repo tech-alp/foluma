@@ -48,7 +48,11 @@ int syntheticVisualWorker(const QString &requestPath)
     if (!request.open(QIODevice::ReadOnly)) {
         return 2;
     }
-    const auto data = QJsonDocument::fromJson(request.readAll()).object();
+    const auto parsed = QJsonDocument::fromJson(request.readAll());
+    if (!parsed.isObject()) {
+        return 2;
+    }
+    const auto data = parsed.object();
     const auto target = data.value("destination").toString();
     const auto mode = data.value("source").toString();
     const auto folder = QFileInfo(target).dir();
@@ -285,7 +289,7 @@ private slots:
         const auto revision = host->model()->revision();
         host->setVisualExportExecutable(mode == "failed-start" ? dir.filePath("missing-executable")
                                                                : QCoreApplication::applicationFilePath());
-        host->setVisualExportTimeout(mode == "timeout" ? 2000 : 10000);
+        host->setVisualExportTimeout(mode == "timeout" ? std::chrono::seconds(2) : std::chrono::seconds(10));
         QSignalSpy finished(host.get(), &ViewerController::visualExportFinished);
         QVERIFY(host->startVisualExport("pdf", QUrl::fromLocalFile(destination), "a4", 16, {}));
         const auto stages = [&] {
