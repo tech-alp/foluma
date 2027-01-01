@@ -21,6 +21,7 @@ SK.Frame {
     readonly property var statusValues: ["todo", "doing", "done"]
     readonly property bool beingDragged: dragLayer.dragging && dragLayer.controller.taskId === taskId
     readonly property bool done: status === "done"
+    readonly property bool doing: status === "doing"
     readonly property bool editable: !replica && dragLayer.editable
     readonly property bool keyboard: !editingTitle && (dragHandle.visualFocus || statusCombo.visualFocus || statusCombo.popup.visible)
 
@@ -69,9 +70,9 @@ SK.Frame {
     background: Rectangle {
         readonly property bool framed: !root.dragLayer.stacked || root.replica
         radius: root.dragLayer.radius
-        color: framed ? root.palette.base : Qt.alpha(root.palette.text, hoverState.hovered ? 0.05 : 0)
+        color: framed ? root.dragLayer.theme.surfaceCanvas : Qt.alpha(root.dragLayer.foreground, hoverState.hovered ? 0.05 : 0)
         border.width: framed ? 1 : 0
-        border.color: hoverState.hovered && !root.replica ? root.dragLayer.accentColor : Qt.rgba(root.palette.text.r, root.palette.text.g, root.palette.text.b, root.done ? 0.12 : 0.28)
+        border.color: hoverState.hovered && !root.replica ? root.dragLayer.accentColor : root.dragLayer.theme.outlineSubtle
     }
     objectName: "kanban-card-" + taskId
     opacity: beingDragged && !replica ? 0 : 1
@@ -106,13 +107,21 @@ SK.Frame {
     contentItem: RowLayout {
         spacing: 0
         ViewIconButton {
+            id: statusToggle
             theme: root.dragLayer.theme
             objectName: "kanban-done-" + root.taskId
             Layout.alignment: Qt.AlignTop
             Layout.preferredWidth: 22
             Layout.preferredHeight: 22
-            symbol: root.done ? "check-circle-fill" : root.status === "doing" ? "circle-half-fill" : "circle"
-            ink: root.status === "todo" ? root.palette.placeholderText : root.dragLayer.accentColor
+            symbol: root.done ? "check-circle-fill" : root.doing ? "circle-half-fill" : "circle"
+            ink: root.done ? theme.statusSuccessContent : root.doing ? theme.statusActiveContent : theme.contentSecondary
+            background: Rectangle {
+                readonly property color stateSurface: root.done ? statusToggle.theme.statusSuccessContainer : root.doing ? statusToggle.theme.statusActiveContainer : statusToggle.theme.surfaceCanvas
+                radius: statusToggle.theme.radiusExtraSmall
+                color: statusToggle.hovered || statusToggle.down ? Qt.tint(stateSurface, Qt.alpha(statusToggle.ink, 0.1)) : root.done || root.doing ? stateSurface : "transparent"
+                border.width: statusToggle.visualFocus ? 2 : 0
+                border.color: root.dragLayer.accentColor
+            }
             // The drag replica looks like the card it stands for, so it is not dimmed.
             enabled: root.editable || root.replica
             opacity: 1
@@ -121,6 +130,7 @@ SK.Frame {
             Accessible.checkable: true
             Accessible.checked: root.done
             Accessible.name: qsTr("Done: %1").arg(root.title)
+            Accessible.description: root.dragLayer.statusLabel(root.status)
             onClicked: root.statusRequested(root.done ? "todo" : "done")
         }
         TaskButton {
@@ -147,7 +157,7 @@ SK.Frame {
                     wght: 450
                 }
             })
-            detailColor: root.palette.placeholderText
+            detailColor: root.dragLayer.theme.contentBody
             text: root.title
             detailHtml: cardMarkdown.source.length ? cardMarkdown.html : ""
             background: null
@@ -156,7 +166,7 @@ SK.Frame {
             topPadding: 2
             bottomPadding: 2
             Layout.preferredHeight: Math.max(22, contentItem.implicitHeight + topPadding + bottomPadding, root.editingTitle ? editorArea.height + topPadding + bottomPadding : 0)
-            palette.text: root.done ? root.palette.placeholderText : root.palette.text
+            palette.text: root.dragLayer.foreground
             onClicked: {
                 if (!root.editable)
                     root.selected();

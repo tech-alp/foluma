@@ -13,6 +13,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QMimeData>
 #include <QProcess>
 #include <QQmlApplicationEngine>
@@ -474,13 +475,15 @@ private slots:
         const auto *bar = ui.item("kanbanProgress-done");
         const auto *label = ui.item("kanbanColumnCount-done");
         const auto *title = ui.item("kanbanColumnTitle-done");
+        const auto *header = ui.item("kanbanHeader-done");
         const auto *add = ui.item("kanbanAdd-done");
-        const auto sceneY = [](const QQuickItem *item) { return item->mapToScene({0, 0}).y(); };
-        QTRY_VERIFY(sceneY(label) > sceneY(title));
-        QTRY_VERIFY(sceneY(bar) > sceneY(label));
-        QTRY_VERIFY(sceneY(bar) < sceneY(add));
-        QTRY_VERIFY(qAbs(add->mapToScene(add->boundingRect().center()).x() -
-                         title->mapToScene(title->boundingRect().center()).x()) < 2);
+        const auto bounds = [](const QQuickItem *item) { return item->mapRectToScene(item->boundingRect()); };
+        QCOMPARE(label->property("text").toString(), QLocale().toString(2));
+        QTRY_VERIFY(bounds(title).right() < bounds(label).left());
+        QTRY_VERIFY(qAbs(bounds(label).center().y() - bounds(title).center().y()) < 2);
+        QTRY_VERIFY(bounds(bar).top() > bounds(label).bottom());
+        QTRY_VERIFY(bounds(bar).bottom() < bounds(add).top());
+        QTRY_VERIFY(qAbs(bounds(add).center().x() - bounds(header).center().x()) < 2);
         QCOMPARE(bar->property("value").toDouble(), 2.0);
         QCOMPARE(bar->property("to").toDouble(), 2.0);
         QCOMPARE(ui.item("kanbanProgress-todo")->property("value").toDouble(), 0.0);
@@ -516,7 +519,10 @@ private slots:
         QTRY_VERIFY(bounds("kanbanGroup-done").top() >= bounds("kanban-list-doing").bottom());
         QCOMPARE(bounds("kanbanGroup-todo").width(), bounds("kanbanGroup-done").width());
         QVERIFY(bounds("kanban-card-layout").width() > 300);
-        QVERIFY(!ui.shown("kanbanAddTask") && !ui.shown("kanbanColumnCount-todo"));
+        QVERIFY(!ui.shown("kanbanAddTask") && ui.shown("kanbanColumnCount-todo"));
+        QCOMPARE(ui.item("kanbanColumnCount-todo")->property("text").toString(), QLocale().toString(3));
+        QVERIFY(bounds("kanbanColumnTitle-todo").right() < bounds("kanbanColumnCount-todo").left());
+        QVERIFY(bounds("kanbanColumnCount-todo").right() < bounds("kanbanAdd-todo").left());
         QVERIFY(ui.click("kanbanAdd-todo"));
         QTRY_VERIFY(ui.shown("kanbanNewTaskTitle"));
         QTest::keyClick(ui.window, Qt::Key_Escape);
@@ -527,6 +533,8 @@ private slots:
         QTRY_VERIFY(ui.shown("drop-placeholder-doing"));
         QTest::mouseRelease(ui.window, Qt::LeftButton, Qt::NoModifier, target);
         QTRY_COMPARE(ui.host.model()->task("layout").value("status").toString(), QStringLiteral("doing"));
+        QTRY_COMPARE(ui.item("kanbanColumnCount-todo")->property("text").toString(), QLocale().toString(2));
+        QTRY_COMPARE(ui.item("kanbanColumnCount-doing")->property("text").toString(), QLocale().toString(3));
         // More room brings the columns back.
         ui.window->setWidth(1600);
         QTRY_VERIFY(!ui.shown("kanbanGroup-done") && ui.shown("kanbanColumnCount-done"));
@@ -3790,6 +3798,39 @@ private slots:
         QVERIFY(ui.click("openPlan_0"));
         QTRY_VERIFY(ui.shown("navigate_a"));
         QVERIFY(ui.item("foldPlan_1") && !ui.item("foldPlan_1")->isEnabled());
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
+    void navigationProgressReflectsThePlanAndItsUndo()
+    {
+        const auto source = QByteArray::fromStdString(fixture());
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1440, 960}));
+        auto *model = ui.host.model();
+        const auto progressText = [&] { return ui.item("navigationProgressText_0")->property("text").toString(); };
+        const auto progressWidth = [&] { return ui.item("navigationProgressFill_0")->width(); };
+        QTRY_VERIFY(ui.shown("navigationProgressText_0"));
+        QCOMPARE(progressText(), QStringLiteral("0 of 2 done"));
+        QCOMPARE(progressWidth(), 0.0);
+        QCOMPARE(model->source().toUtf8(), source);
+
+        QVERIFY(model->setStatus("a", "done", model->revision()));
+        QTRY_COMPARE(progressText(), QStringLiteral("1 of 2 done"));
+        QTRY_VERIFY(progressWidth() > 0);
+        const auto *fill = ui.item("navigationProgressFill_0");
+        QTRY_COMPARE(fill->width(), fill->parentItem()->width() / 2);
+        QVERIFY(model->undo());
+        QTRY_COMPARE(progressText(), QStringLiteral("0 of 2 done"));
+        QTRY_COMPARE(progressWidth(), 0.0);
+        QCOMPARE(model->source().toUtf8(), source);
+
+        auto *field = ui.item("navigationSearch");
+        field->setProperty("text", "ilk");
+        QTRY_VERIFY(ui.shown("navigate_a") && !ui.shown("navigationProgressText_0"));
+        field->setProperty("text", "");
+        QTRY_VERIFY(ui.shown("navigationProgressText_0"));
+        QVERIFY(ui.click("foldPlan_0"));
+        QTRY_VERIFY(!ui.shown("navigationProgressText_0") && !ui.shown("navigate_a"));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
 

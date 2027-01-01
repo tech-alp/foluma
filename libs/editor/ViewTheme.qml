@@ -36,6 +36,9 @@ QtObject {
     property color statusSuccess: "#218b59"
     property color statusSuccessContainer: "#e2f3ea"
     property color statusSuccessContent: "#176b43"
+    // A task underway is neither completed nor an error.
+    property color statusActiveContainer: actionContainer
+    property color statusActiveContent: actionContent
     property color statusWarning: "#a65c00"
     property color statusWarningContainer: "#fff0d5"
     // Code colours by KSyntaxHighlighting text style; see MarkdownRenderer.syntaxPalette.

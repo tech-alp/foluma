@@ -4,11 +4,13 @@
 #include <QPalette>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QStyleHints>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <cmath>
 #include <kanban_move.hpp>
 #include <local_store.hpp>
 #ifndef FOLUMA_UI_MODULE
@@ -153,6 +155,74 @@ class KanbanTests : public QObject
         return source;
     }
 private slots:
+    void statusColorsFollowTheEmbeddedHostPalette_data()
+    {
+        QTest::addColumn<bool>("dark");
+        QTest::newRow("light") << false;
+        QTest::newRow("dark") << true;
+    }
+
+    void statusColorsFollowTheEmbeddedHostPalette()
+    {
+        QFETCH(bool, dark);
+        const auto window = QColor(dark ? "#222222" : "#eeeeee");
+        const auto base = QColor(dark ? "#181818" : "#ffffff");
+        const auto alternate = QColor(dark ? "#2b2b2b" : "#f4f4f4");
+        const auto foreground = QColor(dark ? "#ededed" : "#222222");
+        const auto accent = QColor(dark ? "#ce8be1" : "#ad3173");
+        Board ui(replaced(fixture(), "\"id\":\"a\",\"status\":\"todo\"", "\"id\":\"a\",\"status\":\"done\""));
+        QVERIFY2(ui.root, qPrintable(ui.warnings.join("\n")));
+        auto *board = ui.item("kanbanView");
+        QVERIFY(board);
+        QVERIFY(QQmlProperty::write(board, "palette.window", window));
+        QVERIFY(QQmlProperty::write(board, "palette.base", base));
+        QVERIFY(QQmlProperty::write(board, "palette.alternateBase", alternate));
+        QVERIFY(QQmlProperty::write(board, "palette.text", foreground));
+        QVERIFY(QQmlProperty::write(board, "palette.highlight", QColor("#487db3")));
+        const auto *theme = board->property("theme").value<QObject *>();
+        QVERIFY(theme);
+        const auto before = theme->property("statusSuccessContainer").value<QColor>();
+        // A custom board accent can differ from the host's selection colour.
+        QVERIFY(board->setProperty("accent", accent));
+        QTRY_VERIFY(theme->property("statusSuccessContainer").value<QColor>() != before);
+
+        const auto luminance = [](const QColor &color) {
+            const auto linear = [](double channel) {
+                return channel <= 0.04045 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF()) + 0.0722 * linear(color.blueF());
+        };
+        const auto contrast = [&](const QColor &a, const QColor &b) {
+            const auto la = luminance(a);
+            const auto lb = luminance(b);
+            return (qMax(la, lb) + 0.05) / (qMin(la, lb) + 0.05);
+        };
+
+        QCOMPARE(theme->property("statusSuccess").value<QColor>(), accent);
+        for (const auto complete : {true, false}) {
+            const auto task = complete ? QStringLiteral("a") : QStringLiteral("b");
+            const auto state = complete ? QStringLiteral("done") : QStringLiteral("doing");
+            const auto *icon = ui.item("kanbanColumnStatus-" + state);
+            const auto *toggle = named(ui.card(task), "kanban-done-" + task);
+            QVERIFY(icon && toggle);
+            const auto *background = toggle->property("background").value<QObject *>();
+            QVERIFY(background);
+            const auto surface = background->property("color").value<QColor>();
+            QCOMPARE(icon->property("color").value<QColor>(), foreground);
+            QCOMPARE(toggle->property("ink").value<QColor>(), foreground);
+            QVERIFY(contrast(icon->property("color").value<QColor>(), window) >= 4.5);
+            QVERIFY(contrast(toggle->property("ink").value<QColor>(), surface) >= 4.5);
+            if (complete) {
+                QVERIFY(surface != base);
+                QCOMPARE(surface, theme->property("statusSuccessContainer").value<QColor>());
+            }
+            else {
+                QCOMPARE(surface, alternate);
+            }
+        }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
     void doubleClickEditsTitleInPlaceAndReadOnlyBlocksEditing()
     {
         Board ui;

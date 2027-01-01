@@ -27,13 +27,15 @@ Control {
     property bool showProgress: false
     readonly property int taskCount: taskList ? taskList.count : 0
     readonly property int completedCount: status === "done" ? taskCount : 0
+    readonly property string taskCountText: taskCount === 1 ? qsTr("1 task") : qsTr("%1 tasks").arg(taskCount)
     required property color outline
     required property real inset
     Rectangle {
         anchors.fill: parent
+        visible: !root.stacked
         radius: root.dragLayer.radius
-        color: "transparent"
-        border.width: root.showBorder && !root.stacked ? 1 : 0
+        color: root.theme.surfaceContainer
+        border.width: root.showBorder ? 1 : 0
         border.color: root.outline
     }
 
@@ -54,60 +56,69 @@ Control {
         spacing: root.stacked ? 3 : 8
 
         Rectangle {
-            objectName: "kanbanGroup-" + root.status
-            visible: root.stacked
+            objectName: root.stacked ? "kanbanGroup-" + root.status : "kanbanHeader-" + root.status
             Layout.fillWidth: true
-            implicitHeight: 30
-            radius: root.dragLayer.radiusSmall
-            color: root.palette.base
-            SK.Label {
+            implicitHeight: 32
+            radius: root.theme.radiusSmall
+            color: root.stacked ? root.theme.surfaceContainer : "transparent"
+
+            RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 32
-                verticalAlignment: Text.AlignVCenter
-                text: root.title
-                color: root.dragLayer.foreground
-                font.family: root.font.family
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-                Accessible.role: Accessible.Heading
-            }
-            ViewIconButton {
-                theme: root.dragLayer.theme
-                objectName: root.stacked ? "kanbanAdd-" + root.status : ""
-                anchors.right: parent.right
+                anchors.leftMargin: 8
                 anchors.rightMargin: 4
-                anchors.verticalCenter: parent.verticalCenter
-                width: 24
-                height: 24
-                symbol: "plus"
-                iconSize: 14
-                enabled: root.dragLayer.editable && !root.dragLayer.dragging
-                Accessible.name: qsTr("Add a task to %1").arg(root.title)
-                onClicked: root.addRequested(root.status)
-            }
-        }
-        ColumnLayout {
-            visible: !root.stacked
-            Layout.fillWidth: true
-            spacing: 4
-            SK.Label {
-                objectName: "kanbanColumnTitle-" + root.status
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: root.title
-                color: root.dragLayer.foreground
-                font.family: root.font.family
-                font.weight: Font.Bold
-                elide: Text.ElideRight
-            }
-            SK.Label {
-                objectName: "kanbanColumnCount-" + root.status
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: root.taskCount === 1 ? qsTr("1 task") : qsTr("%1 tasks").arg(root.taskCount)
-                color: palette.placeholderText
-                font.family: root.font.family
+                spacing: 8
+                ViewIcon {
+                    objectName: "kanbanColumnStatus-" + root.status
+                    theme: root.theme
+                    symbol: root.status === "done" ? "check-circle-fill" : root.status === "doing" ? "circle-half-fill" : "circle"
+                    size: 16
+                    color: root.theme.contentPrimary
+                }
+                SK.Label {
+                    objectName: "kanbanColumnTitle-" + root.status
+                    text: root.title
+                    color: root.theme.contentPrimary
+                    font.family: root.theme.fontFamily
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                    Layout.minimumWidth: 0
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: root.title + ", " + root.taskCountText
+                }
+                Rectangle {
+                    implicitWidth: Math.max(20, countLabel.implicitWidth + 8)
+                    implicitHeight: 20
+                    color: root.theme.surfaceCanvas
+                    radius: root.theme.radiusExtraSmall
+                    border.width: 1
+                    border.color: root.theme.outlineSubtle
+                    Accessible.ignored: true
+                    SK.Label {
+                        id: countLabel
+                        objectName: "kanbanColumnCount-" + root.status
+                        anchors.centerIn: parent
+                        text: root.taskCount.toLocaleString(Qt.locale(), "f", 0)
+                        color: root.theme.contentSecondary
+                        font.family: root.theme.fontFamily
+                        font.pixelSize: 12
+                        Accessible.ignored: true
+                    }
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                ViewIconButton {
+                    theme: root.theme
+                    objectName: root.stacked ? "kanbanAdd-" + root.status : ""
+                    visible: root.stacked
+                    size: 24
+                    symbol: "plus"
+                    iconSize: 14
+                    enabled: root.dragLayer.editable && !root.dragLayer.dragging
+                    Accessible.name: qsTr("Add a task to %1").arg(root.title)
+                    onClicked: root.addRequested(root.status)
+                }
             }
         }
         RowLayout {

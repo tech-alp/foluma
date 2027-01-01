@@ -20,26 +20,27 @@ Rectangle {
     property bool folded: false
     // Read once here; every plan row takes its own entry.
     readonly property var activity: controller.planActivity
+    readonly property int rowHeight: theme.spacingExtraLarge
 
     component OutlineItem: SK.ItemDelegate {
         id: row
         property string symbol
         property color symbolColor: highlighted ? nav.theme.secondaryContainerForeground : nav.theme.surfaceVariantForeground
         property int iconSize: 18
-        height: 30
-        leftPadding: 8
-        rightPadding: 8
+        height: nav.rowHeight
+        leftPadding: nav.theme.spacingSmall
+        rightPadding: nav.theme.spacingSmall
         topPadding: 0
         bottomPadding: 0
         Accessible.selected: highlighted
         background: Rectangle {
-            radius: 8
+            radius: nav.theme.radiusSmall
             color: row.highlighted ? nav.theme.secondaryContainer : row.hovered ? nav.theme.hover : nav.theme.transparent
             border.width: row.visualFocus ? 1 : 0
             border.color: nav.theme.primary
         }
         contentItem: RowLayout {
-            spacing: 8
+            spacing: nav.theme.spacingSmall
             DesktopGlyph {
                 symbol: row.symbol
                 size: row.iconSize
@@ -84,48 +85,58 @@ Rectangle {
     }
     ColumnLayout {
         anchors.fill: parent
-        anchors.topMargin: 4
-        anchors.bottomMargin: 8
+        anchors.topMargin: nav.theme.spacingUnit
+        anchors.bottomMargin: nav.theme.spacingSmall
         spacing: 0
         SK.TextField {
             id: input
             objectName: "navigationSearch"
             Layout.fillWidth: true
-            Layout.preferredHeight: 30
+            Layout.preferredHeight: nav.rowHeight
             SK.StyleVariation.variations: ["textFieldFilledExtraSmall"]
             Accessible.name: placeholderText
             color: nav.theme.surfaceForeground
             placeholderTextColor: nav.theme.bodyForeground
-            leftPadding: 34
+            leftPadding: searchIcon.x + searchIcon.size + nav.theme.spacingSmall
             topPadding: 0
             bottomPadding: 0
             verticalAlignment: TextInput.AlignVCenter
             background: Rectangle {
-                radius: 8
-                color: input.activeFocus ? nav.theme.surface : input.hovered ? nav.theme.hover : nav.theme.transparent
+                radius: nav.theme.radiusSmall
+                color: input.activeFocus ? nav.theme.surface : input.hovered ? nav.theme.surfaceContainerHighest : nav.theme.surfaceContainerHigh
                 border.width: input.activeFocus ? 1 : 0
                 border.color: nav.theme.primary
             }
             DesktopGlyph {
-                x: 8
+                id: searchIcon
+                x: nav.theme.spacingSmall
                 anchors.verticalCenter: parent.verticalCenter
                 symbol: "magnifying-glass"
                 size: 18
                 color: nav.theme.bodyForeground
             }
             font: nav.theme.uiFont
-            rightPadding: 8 + (shortcutHint.visible ? shortcutHint.implicitWidth + nav.theme.spacingSmall : 0)
-            Text {
+            rightPadding: nav.theme.spacingSmall + (shortcutHint.visible ? shortcutHint.width + nav.theme.spacingSmall : 0)
+            Rectangle {
                 id: shortcutHint
                 objectName: "navigationSearchShortcut"
                 anchors.right: parent.right
-                anchors.rightMargin: 8
+                anchors.rightMargin: nav.theme.spacingSmall
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K"
-                font: nav.theme.uiFont
-                color: nav.theme.surfaceVariantForeground
+                width: shortcutText.implicitWidth + 2 * nav.theme.spacingUnit
+                height: shortcutText.implicitHeight + nav.theme.spacingUnit
+                radius: nav.theme.radiusExtraSmall
+                color: nav.theme.surfaceContainerHighest
                 visible: input.length === 0 && input.preeditText.length === 0
                 Accessible.ignored: true
+                Text {
+                    id: shortcutText
+                    anchors.centerIn: parent
+                    text: Qt.platform.os === "osx" ? "⌘K" : "Ctrl+K"
+                    font: nav.theme.smallFont
+                    color: nav.theme.surfaceVariantForeground
+                    Accessible.ignored: true
+                }
             }
             placeholderText: qsTr("Search")
             readonly property string query: SearchText.key(text.trim())
@@ -149,14 +160,15 @@ Rectangle {
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 28
-            Layout.topMargin: 14
-            Layout.bottomMargin: 4
+            Layout.preferredHeight: nav.rowHeight
+            Layout.topMargin: nav.theme.spacingMedium
+            Layout.bottomMargin: nav.theme.spacingUnit
             SK.Label {
                 Layout.fillWidth: true
-                Layout.leftMargin: 8
+                Layout.leftMargin: nav.theme.spacingSmall
                 text: qsTr("Plans")
-                font: nav.theme.face(13, 500)
+                font: nav.theme.uiStrongFont
+                Accessible.role: Accessible.Heading
                 color: nav.theme.surfaceVariantForeground
             }
             DesktopTool {
@@ -179,7 +191,7 @@ Rectangle {
             Column {
                 id: list
                 width: outline.width
-                spacing: 1
+                spacing: nav.theme.spacingUnit
                 Repeater {
                     id: plans
                     model: nav.controller.path || nav.controller.model.dirty ? nav.controller.openPlans : []
@@ -187,7 +199,7 @@ Rectangle {
                 }
                 Text {
                     width: list.width
-                    leftPadding: 8
+                    leftPadding: nav.theme.spacingSmall
                     visible: !!input.query && list.implicitHeight <= implicitHeight
                     text: qsTr("No matches")
                     color: nav.theme.surfaceVariantForeground
@@ -198,8 +210,8 @@ Rectangle {
         OutlineItem {
             objectName: "openSettings"
             Layout.fillWidth: true
-            Layout.preferredHeight: 30
-            Layout.topMargin: 8
+            Layout.preferredHeight: nav.rowHeight
+            Layout.topMargin: nav.theme.spacingSmall
             symbol: "gear-six"
             text: qsTr("Settings")
             highlighted: nav.settingsOpen
@@ -214,6 +226,7 @@ Rectangle {
         readonly property bool active: nav.controller.activePlan === index
         readonly property var activity: nav.activity[index] ?? ({})
         readonly property bool expanded: active && activity.tasks > 0 && (!nav.folded || !!input.query)
+        readonly property string progress: activity.tasks > 0 ? qsTr("%1 of %2 done").arg(activity.done).arg(activity.tasks) : ""
         // The folder tells two files with the same name apart.
         readonly property string file: nav.controller.openPlans.some((other, at) => at !== index && other.title === modelData.title) ? modelData.folder + "/" + modelData.title : modelData.title
         function open(): void {
@@ -223,49 +236,35 @@ Rectangle {
                 nav.planRequested(index);
         }
         width: list.width
-        spacing: 1
+        spacing: nav.theme.spacingUnit / 2
         visible: !input.query || nav.matches([modelData.heading, modelData.title, modelData.folder].join(" ")) || (active && !!nav.firstTask())
         SK.ItemDelegate {
             id: plan
             objectName: "openPlan_" + branch.index
             readonly property color ink: highlighted ? nav.theme.secondaryContainerForeground : nav.theme.bodyForeground
-            readonly property string progress: branch.activity.tasks ? qsTr("%1 of %2 done").arg(branch.activity.done).arg(branch.activity.tasks) : ""
-            width: parent.width
-            height: 30
-            leftPadding: 3
-            rightPadding: 8
+            width: branch.width
+            height: nav.rowHeight
+            leftPadding: nav.theme.spacingSmall
+            rightPadding: nav.theme.spacingSmall
             topPadding: 0
             bottomPadding: 0
             text: branch.modelData.heading || branch.modelData.title
             highlighted: branch.active && (!nav.activeTask || !branch.expanded)
-            Accessible.name: [text, progress, branch.file, branch.activity.pending ? qsTr("%1 waiting for you").arg(branch.activity.pending) : ""].filter(part => part).join(", ")
+            Accessible.name: [text, branch.progress, branch.file, branch.activity.pending ? qsTr("%1 waiting for you").arg(branch.activity.pending) : ""].filter(part => part).join(", ")
             Accessible.description: branch.modelData.path
             Accessible.selected: highlighted
             background: Rectangle {
-                radius: 8
+                radius: nav.theme.radiusSmall
                 color: plan.highlighted ? nav.theme.secondaryContainer : plan.hovered ? nav.theme.hover : nav.theme.transparent
                 border.width: plan.visualFocus ? 1 : 0
                 border.color: nav.theme.primary
             }
             contentItem: RowLayout {
-                spacing: 3
-                // Folds the tasks away; the arrow takes the place of the file icon under the pointer.
-                DesktopTool {
-                    objectName: "foldPlan_" + branch.index
-                    theme: nav.theme
-                    readonly property bool arrow: enabled && (plan.hovered || hovered || visualFocus)
-                    enabled: !!branch.activity.tasks
-                    opacity: 1
-                    symbol: !arrow ? "file-text" : branch.expanded ? "caret-down" : "caret-right"
-                    iconSize: arrow ? 14 : 18
-                    ink: plan.ink
-                    hint: branch.expanded ? qsTr("Hide tasks") : qsTr("Show tasks")
-                    onClicked: {
-                        if (branch.active)
-                            nav.folded = !nav.folded;
-                        else
-                            branch.open();
-                    }
+                spacing: nav.theme.spacingSmall
+                DesktopGlyph {
+                    symbol: branch.activity.tasks > 0 ? "list-checks" : "file-text"
+                    size: 18
+                    color: plan.ink
                 }
                 Text {
                     Layout.fillWidth: true
@@ -277,7 +276,7 @@ Rectangle {
                 }
                 // Tells plans with one title apart.
                 Text {
-                    Layout.maximumWidth: 90
+                    Layout.maximumWidth: 80
                     visible: nav.controller.openPlans.some((other, at) => at !== branch.index && (other.heading || other.title) === plan.text)
                     text: branch.file
                     textFormat: Text.PlainText
@@ -287,39 +286,110 @@ Rectangle {
                 }
                 Rectangle {
                     objectName: "waiting_" + branch.index
-                    Layout.rightMargin: 4
                     visible: branch.activity.pending > 0
-                    implicitWidth: 7
-                    implicitHeight: 7
-                    radius: 3.5
+                    implicitWidth: nav.theme.spacingSmall
+                    implicitHeight: implicitWidth
+                    radius: implicitWidth / 2
                     color: nav.theme.primary
+                    Accessible.ignored: true
+                }
+                // A stable, separate fold control keeps the document icon visible.
+                DesktopTool {
+                    objectName: "foldPlan_" + branch.index
+                    theme: nav.theme
+                    enabled: branch.activity.tasks > 0
+                    visible: enabled
+                    size: 24
+                    iconSize: 14
+                    symbol: branch.expanded ? "caret-down" : "caret-right"
+                    ink: plan.ink
+                    hint: branch.expanded ? qsTr("Hide tasks") : qsTr("Show tasks")
+                    onClicked: {
+                        if (branch.active)
+                            nav.folded = !nav.folded;
+                        else
+                            branch.open();
+                    }
                 }
             }
             onClicked: branch.open()
         }
-        Repeater {
-            model: branch.expanded ? nav.controller.model : null
-            delegate: OutlineItem {
-                required property string title
-                required property string taskId
-                required property string status
-                objectName: "navigate_" + taskId
-                width: branch.width
-                leftPadding: 26
-                iconSize: 16
-                text: title
-                symbol: ({
-                        doing: "circle-half-fill",
-                        done: "check-circle-fill"
-                    })[status] ?? "circle"
-                symbolColor: highlighted ? nav.theme.secondaryContainerForeground : status === "todo" ? nav.theme.surfaceVariantForeground : nav.theme.primary
-                Accessible.name: title + ", " + (({
-                            doing: qsTr("In progress"),
-                            done: qsTr("Done")
-                        })[status] ?? qsTr("To do"))
-                highlighted: nav.activeTask === taskId
-                visible: nav.matches(title)
-                onClicked: nav.navigate(taskId)
+        RowLayout {
+            id: progressRow
+            x: nav.theme.spacingLarge
+            width: branch.width - x - nav.theme.spacingSmall
+            height: 24
+            spacing: nav.theme.spacingSmall
+            visible: branch.expanded && !input.query
+            // The containing plan row already announces this value.
+            Accessible.ignored: true
+            Text {
+                objectName: "navigationProgressText_" + branch.index
+                text: branch.progress
+                font: nav.theme.smallFont
+                color: nav.theme.surfaceVariantForeground
+                elide: Text.ElideRight
+                Layout.maximumWidth: Math.max(0, progressRow.width - nav.theme.spacingLarge)
+                Accessible.ignored: true
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: nav.theme.spacingUnit
+                radius: height / 2
+                color: nav.theme.surfaceContainerHighest
+                Accessible.ignored: true
+                Rectangle {
+                    objectName: "navigationProgressFill_" + branch.index
+                    width: branch.activity.tasks > 0 ? parent.width * branch.activity.done / branch.activity.tasks : 0
+                    height: parent.height
+                    radius: parent.radius
+                    color: nav.theme.primary
+                    Accessible.ignored: true
+                }
+            }
+        }
+        Item {
+            id: taskArea
+            width: branch.width
+            height: tasks.implicitHeight
+            visible: branch.expanded && height > 0
+            Rectangle {
+                x: nav.theme.spacingMedium
+                y: nav.theme.spacingUnit
+                width: 1
+                height: Math.max(0, taskArea.height - 2 * y)
+                color: nav.theme.outlineVariant
+                Accessible.ignored: true
+            }
+            Column {
+                id: tasks
+                x: nav.theme.spacingLarge
+                width: taskArea.width - x
+                spacing: nav.theme.spacingUnit / 2
+                Repeater {
+                    model: branch.expanded ? nav.controller.model : null
+                    delegate: OutlineItem {
+                        required property string title
+                        required property string taskId
+                        required property string status
+                        objectName: "navigate_" + taskId
+                        width: tasks.width
+                        iconSize: 16
+                        text: title
+                        symbol: ({
+                                doing: "circle-half-fill",
+                                done: "check-circle-fill"
+                            })[status] ?? "circle"
+                        symbolColor: status === "done" ? nav.theme.primary : status === "doing" ? nav.theme.tertiary : highlighted ? nav.theme.secondaryContainerForeground : nav.theme.surfaceVariantForeground
+                        Accessible.name: title + ", " + (({
+                                    doing: qsTr("In progress"),
+                                    done: qsTr("Done")
+                                })[status] ?? qsTr("To do"))
+                        highlighted: nav.activeTask === taskId
+                        visible: nav.matches(title)
+                        onClicked: nav.navigate(taskId)
+                    }
+                }
             }
         }
     }

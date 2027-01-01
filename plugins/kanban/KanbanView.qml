@@ -26,12 +26,22 @@ Control {
     property ViewTheme theme: ViewTheme {
         fontFamily: root.font.family
         radiusSmall: root.radiusSmall
+        surfaceCanvas: root.palette.base
         surfaceContainer: root.columnSurface
         surfaceRaised: root.palette.alternateBase
-        outlineSubtle: root.outline
+        outlineSubtle: Qt.alpha(root.foreground, 0.16)
         contentPrimary: root.foreground
+        contentBody: root.palette.text
+        contentSecondary: root.palette.placeholderText
         actionPrimary: root.accent
         actionForeground: root.palette.highlightedText
+        statusSuccess: root.accent
+        // Without a host-supplied ViewTheme, use the palette's readable ink
+        // on its own surfaces. Tint with the host accent, not light-theme defaults.
+        statusSuccessContainer: Qt.tint(root.palette.base, Qt.alpha(root.accent, 0.14))
+        statusSuccessContent: root.foreground
+        statusActiveContainer: root.palette.alternateBase
+        statusActiveContent: root.foreground
     }
     property bool fitContents: false
     // Too narrow for three columns of 200 px: the columns follow each other as groups.
@@ -155,7 +165,7 @@ Control {
                     showBorder: root.showColumnBorder
                     showProgress: root.showProgress
                     outline: root.outline
-                    inset: root.actionSpacing * 3
+                    inset: root.actionSpacing * 2
                     status: ["todo", "doing", "done"][index]
                     tasks: [root.sourceModel.todo, root.sourceModel.doing, root.sourceModel.done][index]
                     dragLayer: boardDrag

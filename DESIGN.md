@@ -241,6 +241,12 @@ Soru kartında kutu `surfaceContainer`, seçenek `surfaceCanvas` ve `radiusSmall
 
 Eklenti Qavsi'yi içe aktarmaz ve `StyleVariation` adı yazmaz. Rol ile tarif adını masaüstünde yalnız `DesktopDocument.qml` eşler; Qavsi simgesini, açılan kartı ve ipucunu da o verir. Eklenti simgeyi Phosphor adıyla ister, kendi SVG dosyasını ya da elle çizilmiş yolunu taşımaz.
 
+### Plan gezintisi ve Kanban
+
+Sol panel araması her zaman `surfaceContainerHigh` yüzeyi üzerinde görünür; klavye ipucu `surfaceContainerHighest` zeminde, odak halkası `primary` rengindedir. Seçili satır `secondaryContainer` alır. Belge simgesi ile katlama denetimi ayrı kalır; görevler ince bir ağaç çizgisiyle plana bağlanır. Yalnız açık ve genişletilmiş plan, görev modelinden gelen tamamlanan/toplam sayıyı ve ince ilerleme çubuğunu gösterir. Arama sırasında çubuk yer tutmaz.
+
+Kanban sütunu `surfaceContainer`, kartı `surfaceCanvas` ve ince `outlineSubtle` çerçeve alır. Başlık; durum simgesi, ad ve küçük sayaçtan oluşur. Dar görünümde aynı başlık korunur, sütunlar alt alta gelir. Kart başlığı tamamlandığında solmaz; durum simgesi ve grup adı anlamı taşır. Tamamlanmış kartlarda `statusSuccessContainer`/`statusSuccessContent`, çalışılan kartlarda `statusActiveContainer`/`statusActiveContent` kullanılır. Masaüstü ilerleme rengini Material 3 üçüncül rollerinden alır; hata rengiyle karışmaz. İlerleme hesapları belge içeriğini biçimlendirmez veya değiştirmez.
+
 ### Yerel yorumlar
 
 Yerel yorum, ajan notundan ayrı bir işlemdir. Metinde seçim araçlarından, Kanban’da karttaki yorum simgesinden, akışta ise adım notu kartından açılır. Metin bloğunun, Kanban kartının ve akış adımının yanında açık yorum sayısı `ViewCommentButton` ile görünür; düğme yalnız o hedefin yorumlarını açar. Yorum penceresi `RaisedCard` yüzeyini ve `MenuRow` satırlarını kullanır; hedefi kayıp yorumlar genel listede kalır ve gezinme düğmeleri kapanır. Yerel yorumdaki içerik ajana gitmez.

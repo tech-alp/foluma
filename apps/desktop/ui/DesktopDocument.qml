@@ -782,6 +782,8 @@ Item {
             statusSuccess: doc.theme.primary
             statusSuccessContainer: doc.theme.accentTint
             statusSuccessContent: doc.theme.accentTintForeground
+            statusActiveContainer: doc.theme.tertiaryContainer
+            statusActiveContent: doc.theme.tertiaryContainerForeground
             statusWarning: doc.theme.error
             // The error text sits on it, so it stays a surface.
             statusWarningContainer: doc.theme.surfaceContainerHighest
