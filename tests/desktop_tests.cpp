@@ -5342,6 +5342,16 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QStandardPaths::setTestModeEnabled(true);
+    // QStandardPaths test mode alone does not isolate macOS native QSettings.
+    // Keep persisted settings tests independent of parallel builds and the installed app.
+    const QTemporaryDir settings;
+    if (!settings.isValid()) {
+        return 1;
+    }
+    QCoreApplication::setOrganizationName("FolumaDesktopTests");
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settings.path());
+    QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, settings.path());
     DesktopTests tests;
     return QTest::qExec(&tests, argc, argv);
 }
