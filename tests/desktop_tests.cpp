@@ -1062,6 +1062,38 @@ private slots:
         QVERIFY(!ui.host.isImageFile(QUrl::fromLocalFile(outside.filePath("notes.txt"))));
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
     }
+    void droppedImageCannotWriteThroughOutsideFolderLink()
+    {
+#ifndef Q_OS_UNIX
+        QSKIP("Directory symlink fixture requires Unix.");
+#else
+        QTemporaryDir project;
+        QTemporaryDir outside;
+        QTemporaryDir sourceDir;
+        QVERIFY(project.isValid() && outside.isValid() && sourceDir.isValid());
+        const auto document = project.filePath("plan.md");
+        QFile markdown(document);
+        QVERIFY(markdown.open(QIODevice::WriteOnly | QIODevice::NewOnly));
+        QVERIFY(markdown.write("# Plan\n") > 0);
+        markdown.close();
+        const auto imagePath = sourceDir.filePath("photo.png");
+        QImage image(40, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(imagePath));
+        const auto folder = project.filePath("images");
+        QVERIFY(QFile::link(outside.path(), folder));
+        ViewerController host;
+        QVERIFY(host.openPath(document));
+        const auto revision = host.model()->revision();
+        QVERIFY(host.importImage(QUrl::fromLocalFile(imagePath)).isEmpty());
+        QVERIFY(!QFileInfo::exists(outside.filePath("photo.png")));
+        QCOMPARE(host.model()->revision(), revision);
+        QVERIFY(QFile::remove(folder));
+        QCOMPARE(host.importImage(QUrl::fromLocalFile(imagePath)), QString("![Image](images/photo.png)"));
+        QVERIFY(QFileInfo::exists(project.filePath("images/photo.png")));
+        QCOMPARE(QImage(project.filePath("images/photo.png")).size(), image.size());
+#endif
+    }
     void clipboardImagePastesAfterFocusedBlockAndTextStillWorks()
     {
         DesktopUi ui;

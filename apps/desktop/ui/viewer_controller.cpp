@@ -337,8 +337,8 @@ QString ViewerController::importImage(const QUrl &dropped)
         return imageMarkdown(dropped);
     }
     QDir folder(root);
-    if (!folder.mkpath("images") || !folder.cd("images")) {
-        report(tr("Could not create the images folder next to the document."));
+    if (!folder.mkpath("images") || !folder.cd("images") || !folder.canonicalPath().startsWith(root + '/')) {
+        report(tr("Could not use the images folder next to the document."));
         return {};
     }
     auto name = source.fileName();
