@@ -25,8 +25,18 @@ target_link_libraries(foluma_text_tests PRIVATE foluma_text_quick foluma_text_qu
 add_test(NAME foluma_text COMMAND foluma_text_tests)
 set_tests_properties(foluma_text PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 
+# A separate Qt host module proves a custom block needs no Foluma or Plan source edits.
+add_subdirectory("${PROJECT_SOURCE_DIR}/examples/editor-gallery/block-extensions" block-extensions)
 qt_add_executable(foluma_editor_tests editor_tests.cpp)
-target_link_libraries(foluma_editor_tests PRIVATE foluma_editor_quick foluma_editor_quickplugin foluma_markdown Qt6::Test)
+target_link_libraries(
+    foluma_editor_tests
+    PRIVATE
+        foluma_example_blocks
+        foluma_example_blocksplugin
+        foluma_editor_quick
+        foluma_editor_quickplugin
+        foluma_markdown
+        Qt6::Test)
 add_test(NAME foluma_editor COMMAND foluma_editor_tests)
 set_tests_properties(foluma_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
 

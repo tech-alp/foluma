@@ -79,7 +79,7 @@ Session ve modeller tek iş parçacığı içindir. `subscribe()` gözlemcilerin
 
 ## Belge görünümü ve görünüm eklentileri
 
-`PlanDocumentView`, belgeyi bloklar halinde gösterir. Gömülü görünümleri host listeler; her görünüm `ViewBlock` türünden bir nesnedir (`documentType`, `type`, `title`, `view`). Plan görünümleri `PlanViewBlock` kullanır.
+`PlanDocumentView`, belgeyi bloklar halinde gösterir. Gömülü görünümleri host, her DocumentView için listeler; her görünüm `ViewBlock` türünden bir nesnedir (`documentType`, `type`, `title`, `view`). Plan görünümleri `PlanViewBlock` kullanır.
 
 ```qml
 import Foluma.Plan
@@ -100,6 +100,53 @@ PlanDocumentView {
 Renkler, yazı tipleri ve köşe tek yerden gelir: host `DocumentView.viewTheme` nesnesini (`Foluma.Editor` içindeki `ViewTheme`) bir kez doldurur. Belge ve bütün görünümler bu nesneyi okur. Yeni bir görünüm `host.viewTheme` kullanır; kendi rengini yazmaz ve ayrı palet türü tanımlamaz. `desktop_tests` bunu denetler.
 
 Görünüm düğmesi `ViewButton`'dır ve yalnız rol alır (`Primary`, `Normal`, `Quiet`); `theme` olarak `ViewTheme` verilir. StyleKit stili kullanan host, her rolün variation adlarını `ViewTheme.buttonPrimary`, `buttonNormal` ve `buttonQuiet` içine yazar. Yazmazsa düğme `ViewTheme` renkleriyle çizilir. `ViewButton`, `Qt.labs.StyleKit` modülünü (Qt Labs, uyumluluk sözü yok) çalışma zamanında ister.
+
+## Markdown içinde özel, düzenlenebilir blok
+
+Editör, özel blok eklemek için Plan veya masaüstü uygulamasına ihtiyaç duymaz. Host iki şeyi kaydeder:
+
+1. **C++ / belge:** Aynı Registry içinde çit adını ve içeriğin geçerli olup olmadığını belirleyen küçük bir doğrulayıcıyı kaydet.
+2. **QML / görünüm:** DocumentView.views listesine aynı type değerini kullanan bir ViewBlock ekle.
+
+```cpp
+// milestoneBlock(): {"foluma-milestone", payloadValidator}
+foluma::Registry registry;
+registry.add(foluma::example::milestoneBlock());
+auto codec = std::make_shared<foluma::MarkdownCodec>(std::move(registry));
+auto session = std::make_shared<foluma::Session>(codec, markdownBytes);
+foluma::quick::DocumentSession document(session);
+```
+
+```qml
+import Foluma.Editor
+import Foluma.Examples.Blocks
+
+DocumentView {
+    session: host.document
+    views: [MilestoneBlock {}]
+}
+```
+
+Örnekteki MilestoneBlock ve doğrulayıcısı [ayrı bir örnek QML modülündedir](../../examples/editor-gallery/block-extensions).
+Yeni bir tür eklerken Foluma.Editor veya Plan kaynak kodunu değiştirmeye gerek yoktur.
+Örnek modül testlerle derlenir; varsayılan masaüstü kurulumuna eklenmez.
+
+```markdown
+~~~foluma-milestone
+pending
+Ödeme akışını doğrula
+~~~
+```
+
+Düğmeye basıldığında BlockExtensionView.replaceText(text, expectedRevision) mevcut belge oturumuna bir komut yollar.
+Yalnızca iki çit arasındaki içerik değişir. Aynı Session'a bağlı diğer görünümler güncellenir; Ctrl+Z/Cmd+Z belge komutunu geri alır.
+Başka bir düzenleme revizyonu değiştirdiyse, doğrulayıcı içeriği reddederse veya yeni metin çitin dışına taşıyorsa komut uygulanmaz.
+
+**Sınır:** İlk API, ilk sütunda başlayan, açıkça kapanan üst düzey foluma-* çitleri içindir. Geçersiz, kayıtlı olmayan,
+iç içe veya QML görünümü bağlanmamış bir blok normal Markdown kodu olarak kalır. Dosyadan QML ya da başka kod çalıştırılmaz;
+bileşenleri uygulama seçer. Belgenin asıl kaynağı düz Markdown, düzenleme geçmişi aynı Session'dır.
+AFFiNE'in [BlockSuite yaklaşımından](https://blocksuite.io/guide/component-types) alınan fikir, blok doğrulama ve görünümün
+editör dışında kaydedilmesidir. Yjs, yeni bir blok deposu, kalıcı blok kimliği veya graph bu pilotun parçası değildir.
 
 ## Sunum ve tema sınırı
 

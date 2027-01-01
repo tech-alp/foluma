@@ -19,10 +19,13 @@ BlockSweep {
     required property int imageWidth
     required property string imageAlign
     required property string imageCaption
+    required property string extensionType
+    required property string extensionText
     readonly property DocumentView view: documentView
     readonly property bool hovered: pointer.hovered
     // What the block shows, without its gutter.
     readonly property Item shownItem: body
+    readonly property Component customBody: view.blockViewFor(blockType, extensionType)
     readonly property bool editing: !!body.item && !!body.item.editor && body.item.editor.activeFocus
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
     // The pointer is on the unsaved line below this block, so the gutter belongs to that line.
@@ -181,7 +184,7 @@ BlockSweep {
     }
     Rectangle {
         objectName: "blockRange_" + block.blockId
-        visible: (block.blockType === "image" || block.blockType === "table") && view.inRange(block.index)
+        visible: (block.blockType === "image" || block.blockType === "table" || (!!block.extensionType && !!block.customBody)) && block.view.inRange(block.index)
         z: 2
         x: body.x - 6
         width: block.width - x
@@ -197,12 +200,12 @@ BlockSweep {
         width: Math.max(0, block.width - x - Math.max(block.notes ? 72 : 0, markers.width ? markers.width + 8 : 0))
         // Text selected in a view of a plugin ends the selection of the document, as in any other block.
         onActiveFocusChanged: {
-            if (activeFocus && view.embeddedViews[block.blockType]) {
+            if (activeFocus && block.customBody && block.blockType !== "view-source") {
                 view.clearRange();
                 view.clearSelection();
             }
         }
-        sourceComponent: block.view.blockViews[block.blockType] ?? (block.blockType === "image" ? imageBody : textBody)
+        sourceComponent: block.customBody ?? (block.blockType === "image" ? imageBody : textBody)
         onLoaded: {
             if (block.blockType === "view-source") {
                 item.sourceMarkdown = Qt.binding(() => block.markdown);

@@ -33,6 +33,11 @@ QString imageSetting(const QString &markdown, const QString &key)
     }
     return {};
 }
+std::string_view extensionType(const Block &block)
+{
+    const auto &extension = block.extension;
+    return extension ? std::string_view(extension->type) : std::string_view{};
+}
 } // namespace
 DocumentBlocks::DocumentBlocks(DocumentSession &owner) : QAbstractListModel(&owner), owner_(owner)
 {
@@ -86,22 +91,30 @@ QVariant DocumentBlocks::data(const QModelIndex &index, int role) const
     }
     case ImageCaption:
         return row.block.type == "image" ? imageCaption(row.text) : QString{};
+    case ExtensionType:
+        return QString::fromUtf8(extensionType(row.block));
+    case ExtensionText:
+        return row.extensionText;
     default:
         return {};
     }
 }
 QHash<int, QByteArray> DocumentBlocks::roleNames() const
 {
-    return {{Id, "blockId"},
-            {Type, "blockType"},
-            {Level, "level"},
-            {Text, "markdown"},
-            {Content, "content"},
-            {TaskId, "taskId"},
-            {Checked, "checked"},
-            {ImageWidth, "imageWidth"},
-            {ImageAlign, "imageAlign"},
-            {ImageCaption, "imageCaption"}};
+    return {
+        {Id, "blockId"},
+        {Type, "blockType"},
+        {Level, "level"},
+        {Text, "markdown"},
+        {Content, "content"},
+        {TaskId, "taskId"},
+        {Checked, "checked"},
+        {ImageWidth, "imageWidth"},
+        {ImageAlign, "imageAlign"},
+        {ImageCaption, "imageCaption"},
+        {ExtensionType, "extensionType"},
+        {ExtensionText, "extensionText"},
+    };
 }
 int DocumentBlocks::sectionNumber(const QString &taskId) const
 {
@@ -128,7 +141,11 @@ std::vector<DocumentBlocks::Row> DocumentBlocks::current() const
         return result;
     }
     for (const auto &block : state.blocks) {
-        result.push_back({block, QString::fromUtf8(state.source.substr(block.begin, block.end - block.begin))});
+        result.push_back({
+            .block = block,
+            .text = QString::fromUtf8(std::string_view(state.source).substr(block.begin, block.end - block.begin)),
+            .extensionText = block.extension ? QString::fromUtf8(block.extension->text(state.source)) : QString{},
+        });
     }
     return result;
 }
@@ -162,11 +179,13 @@ void DocumentBlocks::sync()
             rows_.insert(rows_.begin() + row, std::move(moved));
             endMoveRows();
         }
-        auto &existing = rows_[i];
-        const bool changed = existing.text != next[i].text || existing.block.type != next[i].block.type ||
-                             existing.block.level != next[i].block.level ||
-                             existing.block.taskId != next[i].block.taskId;
-        existing = std::move(next[i]);
+        auto &existing = rows_.at(i);
+        auto &incoming = next.at(i);
+        const bool changed = existing.text != incoming.text || existing.block.type != incoming.block.type ||
+                             existing.block.level != incoming.block.level ||
+                             existing.block.taskId != incoming.block.taskId ||
+                             extensionType(existing.block) != extensionType(incoming.block);
+        existing = std::move(incoming);
         if (changed) {
             emit dataChanged(index(row), index(row));
         }
@@ -224,6 +243,10 @@ QString DocumentBlocks::markdown(const Row &target, const QString &content)
 bool DocumentBlocks::setContent(const QString &id, const QString &text, qulonglong expected)
 {
     return setContents({{id, text}}, expected);
+}
+bool DocumentBlocks::setExtensionText(const QString &id, const QString &text, qulonglong expected)
+{
+    return submit("block.extensionText", id, text, expected);
 }
 bool DocumentBlocks::setContents(const QVariantMap &contents, qulonglong expected)
 {

@@ -30,6 +30,8 @@ public:
         ImageWidth,
         ImageAlign,
         ImageCaption,
+        ExtensionType,
+        ExtensionText,
     };
     explicit DocumentBlocks(DocumentSession &owner);
     int rowCount(const QModelIndex &parent = {}) const override;
@@ -45,6 +47,8 @@ public:
     Q_INVOKABLE int sectionNumber(const QString &taskId) const;
     // Content is the text shown in the editor: a heading without its # prefix, a checklist item without its marker.
     Q_INVOKABLE bool setContent(const QString &id, const QString &content, qulonglong expected);
+    // Edit only the content between a registered block's fences.
+    Q_INVOKABLE bool setExtensionText(const QString &id, const QString &text, qulonglong expected);
     // The same for several blocks, block id to content, as one undo step.
     Q_INVOKABLE bool setContents(const QVariantMap &contents, qulonglong expected);
     // Returns the new block's id, or an empty string on failure. An empty id appends. Empty Markdown adds
@@ -69,7 +73,7 @@ private:
     struct Row
     {
         Block block;
-        QString text;
+        QString text, extensionText;
     };
     static QString content(const Row &);
     static QString markdown(const Row &, const QString &content);

@@ -119,7 +119,8 @@ Result Session::commit(State candidate, const std::vector<Edit> &edits)
                 continue;
             }
         }
-        if (edit.operation == "block.text" || edit.operation == "block.remove") {
+        if (edit.operation == "block.text" || edit.operation == "block.extensionText" ||
+            edit.operation == "block.remove") {
             change.touchedTextBlocks.push_back(edit.targetId);
         }
     }

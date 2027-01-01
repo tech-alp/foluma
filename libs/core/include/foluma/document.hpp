@@ -2,8 +2,10 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -13,6 +15,23 @@ struct Model
 {
     virtual ~Model() = default;
 };
+// An opted-in fenced block. The byte range includes the line break before the closing fence.
+struct BlockExtension
+{
+    std::string type;
+    std::size_t begin = 0, end = 0;
+    std::string_view text(std::string_view source) const
+    {
+        auto body = source.substr(begin, end - begin);
+        if (body.ends_with("\r\n")) {
+            body.remove_suffix(2);
+        }
+        else if (body.ends_with('\n')) {
+            body.remove_suffix(1);
+        }
+        return body;
+    }
+};
 // One top-level Markdown block. Its id lives only for the session; the file never stores it.
 struct Block
 {
@@ -20,6 +39,7 @@ struct Block
     int level = 0;
     // [begin, end) is the editable text; [end, tail) holds hidden lines that belong to it (task marker).
     std::size_t begin = 0, end = 0, tail = 0;
+    std::optional<BlockExtension> extension;
 };
 struct State
 {

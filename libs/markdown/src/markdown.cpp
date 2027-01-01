@@ -1,11 +1,13 @@
 #include "markdown_ast.hpp"
 #include <algorithm>
+#include <exception>
 #include <foluma/markdown.hpp>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <regex>
 #include <set>
 #include <string_view>
+#include <utility>
 
 namespace foluma
 {
@@ -114,10 +116,42 @@ cmark_node *sectionBlockEnd(cmark_node *heading, const Lines &lines, const std::
     }
     return nullptr;
 }
-std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::vector<Section> &sections,
-                               cmark_node *metadata, const std::vector<SectionBlock> &sectionBlocks,
-                               const Plugin *plugin = nullptr, const State *state = nullptr)
+std::optional<BlockExtension> extensionOf(cmark_node *node, const Lines &lines, int first, int last,
+                                          const Registry &registry)
 {
+    int length = 0;
+    int indent = 0;
+    char marker = 0;
+    if (first >= last || cmark_node_get_fenced(node, &length, &indent, &marker) == 0 || indent != 0) {
+        return {};
+    }
+    // An unclosed fence still has a code-block AST node. It must stay ordinary Markdown.
+    const auto close = lines.line(last);
+    const auto start = close.find_first_not_of(' ');
+    if (start > 3) {
+        return {};
+    }
+    const auto stop = close.find_first_not_of(marker, start);
+    const auto run = (stop == std::string::npos ? close.size() : stop) - start;
+    if (std::cmp_less(run, length) ||
+        (stop != std::string::npos && close.find_first_not_of(" \t", stop) != std::string::npos)) {
+        return {};
+    }
+    BlockExtension extension = {
+        .type = cmark_node_get_fence_info(node),
+        .begin = lines.offset(first + 1),
+        .end = lines.offset(last),
+    };
+    if (!registry.acceptsFencedBlock(extension, lines.source)) {
+        return {};
+    }
+    return extension;
+}
+std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::vector<Section> &sections,
+                               cmark_node *metadata, const Registry &registry, const Plugin *plugin = nullptr,
+                               const State *state = nullptr)
+{
+    const auto &sectionBlocks = registry.sectionBlocks();
     std::vector<Block> blocks;
     const auto views = plugin ? plugin->viewBlocks() : std::vector<ViewBlockSpec>{};
     const auto marker = markerPattern(plugin ? plugin->sectionMarker() : SectionMarker{});
@@ -249,6 +283,9 @@ std::vector<Block> splitBlocks(cmark_node *root, const Lines &lines, const std::
         }
         else {
             add(first, last, "markdown", 0);
+            if (type == CMARK_NODE_CODE_BLOCK) {
+                blocks.back().extension = extensionOf(node, lines, first, last, registry);
+            }
         }
     }
     // One blank line separates two blocks. Every two more hold an empty paragraph between them, as if its
@@ -347,6 +384,30 @@ void Registry::add(std::shared_ptr<const Plugin> p)
     }
     plugins_.emplace(std::move(type), std::move(p));
 }
+void Registry::add(FencedBlockSpec block)
+{
+    static const std::regex name(R"(^foluma-[a-z][a-z0-9-]{0,55}$)");
+    if (!std::regex_match(block.type, name) || !block.accepts) {
+        fail("A fenced block requires a foluma- name and a payload validator");
+    }
+    if (!fencedBlocks_.emplace(std::move(block.type), std::move(block.accepts)).second) {
+        fail("Duplicate fenced block type");
+    }
+}
+bool Registry::acceptsFencedBlock(const BlockExtension &block, std::string_view source) const
+{
+    const auto it = fencedBlocks_.find(block.type);
+    if (it == fencedBlocks_.end()) {
+        return false;
+    }
+    try {
+        return it->second(block.text(source));
+    }
+    catch (const std::exception &) {
+        // A parser rejecting one custom payload must not disable the entire document.
+        return false;
+    }
+}
 std::shared_ptr<const Plugin> Registry::find(const std::string &type) const
 {
     const auto it = plugins_.find(type);
@@ -400,9 +461,10 @@ State MarkdownCodec::parse(std::string source) const
         }
     }
     if (!metadata) {
-        State plain{source,     {},      {},
-                    "markdown", nullptr, splitBlocks(root.get(), lines, {}, nullptr, registry_.sectionBlocks()),
-                    1};
+        State plain;
+        plain.type = "markdown";
+        plain.blocks = splitBlocks(root.get(), lines, {}, nullptr, registry_);
+        plain.source = std::move(source);
         plain.nextBlockId = plain.blocks.size() + 1;
         return plain;
     }
@@ -449,13 +511,10 @@ State MarkdownCodec::parse(std::string source) const
     const auto plugin = registry_.find(type);
     if (!plugin) {
         // A newer Foluma or another program owns this block: show it as text and keep it.
-        State plain{input.source,
-                    {},
-                    {},
-                    type,
-                    nullptr,
-                    splitBlocks(root.get(), owned, {}, nullptr, registry_.sectionBlocks()),
-                    1};
+        State plain;
+        plain.type = type;
+        plain.blocks = splitBlocks(root.get(), owned, {}, nullptr, registry_);
+        plain.source = std::move(input.source);
         plain.nextBlockId = plain.blocks.size() + 1;
         return plain;
     }
@@ -511,8 +570,7 @@ State MarkdownCodec::parse(std::string source) const
             {id, headingText, input.source.substr(begin, end - begin), begin, end, owned.offset(line), position});
     }
     auto state = plugin->decode(input);
-    state.blocks =
-        splitBlocks(root.get(), owned, input.sections, metadata, registry_.sectionBlocks(), plugin.get(), &state);
+    state.blocks = splitBlocks(root.get(), owned, input.sections, metadata, registry_, plugin.get(), &state);
     state.nextBlockId = state.blocks.size() + 1;
     return state;
 }
@@ -581,6 +639,47 @@ std::size_t removeBlock(std::string &source, const std::vector<Block> &blocks, c
     source.erase(begin, end - begin);
     return end - begin;
 }
+const Block &findBlock(const State &state, const std::string &id)
+{
+    const auto block = std::ranges::find(state.blocks, id, &Block::id);
+    if (block == state.blocks.end()) {
+        fail("Unknown block: " + id);
+    }
+    return *block;
+}
+std::string replaceExtensionText(const State &state, const Block &block, std::string_view text)
+{
+    if (!block.extension) {
+        fail("This block has no editable extension payload");
+    }
+    const auto &extension = *block.extension;
+    if (extension.text(state.source) == text) {
+        return state.source;
+    }
+    const std::string_view eol = state.source.at(extension.begin - 2) == '\r' ? "\r\n" : "\n";
+    std::string body;
+    while (!text.empty()) {
+        const auto character = text.front();
+        text.remove_prefix(1);
+        if (character == '\r') {
+            if (!text.starts_with('\n')) {
+                fail("Use LF or CRLF in an extension payload");
+            }
+        }
+        else if (character == '\n') {
+            body += eol;
+        }
+        else {
+            body += character;
+        }
+    }
+    if (!body.empty()) {
+        body += eol;
+    }
+    auto source = state.source;
+    source.replace(extension.begin, extension.end - extension.begin, body);
+    return source;
+}
 std::string applyBlockEdit(const State &state, const Edit &edit)
 {
     if (edit.documentId != state.documentId) {
@@ -589,6 +688,9 @@ std::string applyBlockEdit(const State &state, const Edit &edit)
     const auto *value = std::get_if<std::string>(&edit.value);
     if (!value || !validUtf8(*value) || value->size() > 65536) {
         throw std::runtime_error("Block command requires UTF-8 text within 64 KiB");
+    }
+    if (edit.operation == "block.extensionText") {
+        return replaceExtensionText(state, findBlock(state, edit.targetId), *value);
     }
     const auto eol = state.source.find("\r\n") != std::string::npos ? std::string("\r\n") : std::string("\n");
     // shortcut: block text uses the document's first line break style; mixed files get normalised text.
@@ -602,33 +704,27 @@ std::string applyBlockEdit(const State &state, const Edit &edit)
         text.pop_back();
     }
     auto source = state.source;
-    const auto find = [&](const std::string &id) {
-        const auto it = std::ranges::find(state.blocks, id, &Block::id);
-        if (it == state.blocks.end()) {
-            throw std::runtime_error("Unknown block: " + id);
-        }
-        return it;
-    };
     if (edit.operation == "block.insertAfter") {
         // An empty text adds an empty paragraph, which needs a block above it.
         if (text.find_first_not_of(" \t\r\n") == std::string::npos && (!text.empty() || edit.targetId.empty())) {
             throw std::runtime_error("A new block needs text");
         }
-        if (!edit.targetId.empty() && find(edit.targetId)->type == "check" && std::regex_search(text, checkItem)) {
+        const auto *anchor = edit.targetId.empty() ? nullptr : &findBlock(state, edit.targetId);
+        if (anchor && anchor->type == "check" && std::regex_search(text, checkItem)) {
             // A checklist item joins its list without a blank line, so the list stays tight.
-            source.insert(find(edit.targetId)->tail, eol + text);
+            source.insert(anchor->tail, eol + text);
             return source;
         }
-        insertBlock(source, edit.targetId.empty() ? source.size() : find(edit.targetId)->tail, text, eol);
+        insertBlock(source, anchor ? anchor->tail : source.size(), text, eol);
         return source;
     }
-    const auto block = find(edit.targetId);
+    const auto &block = findBlock(state, edit.targetId);
     if (edit.operation == "block.text") {
-        source.replace(block->begin, block->end - block->begin, text);
+        source.replace(block.begin, block.end - block.begin, text);
         return source;
     }
     if (edit.operation == "block.remove") {
-        removeBlock(source, state.blocks, *block);
+        removeBlock(source, state.blocks, block);
         return source;
     }
     throw std::runtime_error("Unknown operation: " + edit.operation);
@@ -764,6 +860,16 @@ State MarkdownCodec::apply(const State &state, const std::vector<Edit> &edits) c
                     ? Rewrite{applyBlockEdits(state, edits, removal), removal ? removal->check : nullptr}
                     : registry_.get(state.type)->rewrite(state, edits);
     auto candidate = parse(std::move(next.source));
+    if (edits.size() == 1 && edits.front().operation == "block.extensionText") {
+        // A premature closing fence cannot escape the registered block.
+        const auto &before = findBlock(state, edits.front().targetId);
+        const auto &original = before.extension.value();
+        const auto after = std::ranges::find(candidate.blocks, before.begin, &Block::begin);
+        if (after == candidate.blocks.end() || !after->extension || after->extension->type != original.type ||
+            candidate.source.size() - after->end != state.source.size() - before.end) {
+            fail("The new payload must keep a valid " + original.type + " block");
+        }
+    }
     if (plugin) {
         if (candidate.type != state.type || candidate.documentId != state.documentId ||
             candidate.blockId != state.blockId) {

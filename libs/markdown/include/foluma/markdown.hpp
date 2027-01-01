@@ -76,12 +76,20 @@ struct SectionBlock
     unsigned version = 1;
     std::string example = {};
 };
+// A custom, top-level fenced Markdown block. Return false for malformed or unsupported payloads.
+struct FencedBlockSpec
+{
+    std::string type; // A namespaced fence info string, e.g. "foluma-milestone".
+    std::function<bool(std::string_view)> accepts;
+};
 class Registry
 {
 public:
     void add(std::shared_ptr<const Plugin>);
     void add(SectionBlock block) { sectionBlocks_.push_back(std::move(block)); }
     const std::vector<SectionBlock> &sectionBlocks() const { return sectionBlocks_; }
+    void add(FencedBlockSpec block);
+    bool acceptsFencedBlock(const BlockExtension &block, std::string_view source) const;
     // Null for a type that no plugin owns; get() throws instead.
     std::shared_ptr<const Plugin> find(const std::string &) const;
     std::shared_ptr<const Plugin> get(const std::string &) const;
@@ -90,6 +98,7 @@ public:
 private:
     std::map<std::string, std::shared_ptr<const Plugin>> plugins_;
     std::vector<SectionBlock> sectionBlocks_;
+    std::map<std::string, std::function<bool(std::string_view)>, std::less<>> fencedBlocks_;
 };
 class MarkdownCodec final : public Codec
 {

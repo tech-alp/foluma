@@ -42,6 +42,94 @@ TEST_CASE("plain Markdown splits into typed top-level blocks")
     CHECK(ids(s) == std::vector<std::string>{"b1", "b2", "b3", "b4", "b5"});
 }
 
+TEST_CASE("custom fence registration leaves other Markdown alone")
+{
+    Registry registry;
+    const FencedBlockSpec spec = {
+        .type = "foluma-note",
+        .accepts = [](std::string_view text) { return text.starts_with("label: "); },
+    };
+    REQUIRE_THROWS(registry.add(FencedBlockSpec{.type = "cpp", .accepts = spec.accepts}));
+    registry.add(spec);
+    CHECK_THROWS(registry.add(spec));
+    registry.add(FencedBlockSpec{
+        .type = "foluma-invalid",
+        .accepts = [](std::string_view) -> bool { throw std::invalid_argument("Malformed custom data"); },
+    });
+
+    const auto custom = std::make_shared<MarkdownCodec>(std::move(registry));
+    const std::string supported = "\xef\xbb\xbf~~~~foluma-note\r\nlabel: Ödeme\r\n~~~~";
+    const Session active(custom, supported);
+    REQUIRE(active.editable());
+    REQUIRE(active.state().blocks.size() == 1);
+    const auto &block = active.state().blocks.front();
+    CHECK(block.type == "markdown");
+    REQUIRE(block.extension);
+    CHECK(block.extension.value().type == "foluma-note");
+    CHECK(block.extension.value().text(active.state().source) == "label: Ödeme");
+    CHECK(active.state().source == supported);
+    CHECK_FALSE(active.dirty());
+
+    for (const auto &raw : {
+             "~~~foluma-note\ninvalid\n~~~",
+             "~~~foluma-note\nlabel: valid but unclosed",
+             "~~~foluma-note\nlabel: bad close\n~~",
+             "~~~foluma-unknown\nlabel: valid\n~~~",
+             "~~~foluma-invalid\ninvalid payload\n~~~",
+             "  ~~~foluma-note\n  label: not column one\n  ~~~",
+             "> ~~~foluma-note\n> label: not top-level\n> ~~~",
+         }) {
+        CAPTURE(raw);
+        const Session plain(custom, raw);
+        REQUIRE(plain.editable());
+        REQUIRE(plain.state().blocks.size() == 1);
+        CHECK_FALSE(plain.state().blocks.front().extension);
+        CHECK(plain.state().source == raw);
+    }
+    const Session unextended(std::make_shared<MarkdownCodec>(Registry{}), supported);
+    REQUIRE(unextended.editable());
+    CHECK_FALSE(unextended.state().blocks.front().extension);
+    CHECK(unextended.state().source == supported);
+}
+
+TEST_CASE("custom payload edits cannot escape the block and share undo")
+{
+    Registry registry;
+    registry.add(FencedBlockSpec{
+        .type = "foluma-note",
+        .accepts = [](std::string_view text) { return text.starts_with("label: "); },
+    });
+    const std::string source = "# Önce  \n\n~~~~foluma-note\r\nlabel: İlk\r\n~~~~  \n\n**Sonra**";
+    Session s(std::make_shared<MarkdownCodec>(std::move(registry)), source);
+    REQUIRE(s.editable());
+    REQUIRE(s.state().blocks.size() == 3);
+    const auto id = s.state().blocks.at(1).id;
+    REQUIRE(s.state().blocks.at(1).extension);
+    for (const auto &invalid : {"oops", "label: İki\n~~~~\nExtra", "label: bare\rCR"}) {
+        CAPTURE(invalid);
+        CHECK_FALSE(s.execute({blockEdit(s, "block.extensionText", id, invalid)}, 0));
+        CHECK(s.state().source == source);
+        CHECK(s.revision() == 0);
+        CHECK_FALSE(s.canUndo());
+    }
+    CHECK_FALSE(s.execute({blockEdit(s, "block.extensionText", s.state().blocks.front().id, "label: Not a fence")}, 0));
+    CHECK_FALSE(s.execute({blockEdit(s, "block.extensionText", id, "label: Stale")}, 5));
+    const auto unchanged = s.execute({blockEdit(s, "block.extensionText", id, "label: İlk")}, 0);
+    REQUIRE(unchanged);
+    CHECK_FALSE(unchanged.changed);
+    CHECK(s.revision() == 0);
+
+    const std::string expected = "# Önce  \n\n~~~~foluma-note\r\nlabel: İki\r\n~~~\r\nText\r\n~~~~  \n\n**Sonra**";
+    REQUIRE(s.execute({blockEdit(s, "block.extensionText", id, "label: İki\n~~~\nText")}, 0));
+    CHECK(s.state().source == expected);
+    CHECK(s.state().blocks.at(1).id == id);
+    CHECK(s.touchedTextBlocks() == std::vector<std::string>{id});
+    REQUIRE(s.undo(1));
+    CHECK(s.state().source == source);
+    REQUIRE(s.redo(2));
+    CHECK(s.state().source == expected);
+}
+
 TEST_CASE("plan blocks hide metadata and markers and know their task")
 {
     Session s(planCodec(), fixture());

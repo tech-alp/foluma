@@ -317,15 +317,28 @@ ListView {
     // Every control and text of an embedded view takes its selection colours from here.
     palette.highlight: selectionColor
     palette.highlightedText: selectedTextColor
-    // Views a plugin puts in the document, as block type -> Component.
+    // The host opts into typed block views. Only the registrations for this document apply.
+    property list<ViewBlock> views
+    // Existing hosts may still supply a map of block type -> Component.
     property var embeddedViews: ({})
     // Task blocks belong to a plugin, which moves a whole task section.
     // nearId is the task at the drop point, empty when there is none; down is the drag direction.
     property var moveTask: (taskId, nearId, down) => false
 
-    readonly property var blockViews: Object.assign({
-        "view-source": sourceView
-    }, embeddedViews)
+    readonly property var blockViews: {
+        const components = Object.assign({
+            "view-source": sourceView
+        }, embeddedViews);
+        for (const entry of views) {
+            if (entry && (!entry.documentType || entry.documentType === session.documentType))
+                components[entry.type] = entry.view;
+        }
+        return components;
+    }
+
+    function blockViewFor(type: string, extensionType: string): Component {
+        return blockViews[extensionType || type] ?? null;
+    }
 
     Component {
         id: sourceView
@@ -541,7 +554,7 @@ ListView {
         for (let row = rangeStart; hasRange && row <= rangeEnd; ++row) {
             const data = blocks.block(blocks.idAt(row));
             const kind = textKind(data.blockType);
-            if (!kind)
+            if (!kind || blockViewFor(data.blockType, data.extensionType))
                 continue;
             const part = spanPart(row);
             const text = formatter.formatSource(kind, data.content, part.from, part.to, format);
@@ -682,8 +695,8 @@ ListView {
     // Next row after `from` that has text to put the caret in, or -1.
     function textRow(from: int, direction: int): int {
         for (let row = from + direction; row >= 0 && row < count; row += direction) {
-            const type = blocks.block(blocks.idAt(row)).blockType;
-            if (type !== "image" && !blockViews[type])
+            const data = blocks.block(blocks.idAt(row));
+            if (data.blockType !== "image" && !blockViewFor(data.blockType, data.extensionType))
                 return row;
         }
         return -1;
@@ -708,8 +721,8 @@ ListView {
     property var keyboardSelection: null
     function keyboardSelectionNeighbor(from: int, direction: int): var {
         for (let row = from + direction; row >= 0 && row < count; row += direction) {
-            const type = blocks.block(blocks.idAt(row)).blockType;
-            if (type === "image" || type === "table" || blockViews[type])
+            const data = blocks.block(blocks.idAt(row));
+            if (data.blockType === "image" || data.blockType === "table" || blockViewFor(data.blockType, data.extensionType))
                 continue;
             showRow(row);
             forceLayout();
@@ -756,9 +769,9 @@ ListView {
             }
         ];
         for (const end of ends) {
-            const type = blocks.block(blocks.idAt(end.row)).blockType;
+            const data = blocks.block(blocks.idAt(end.row));
             const item = itemAtIndex(end.row);
-            if (!item || type === "image" || type === "table" || blockViews[type])
+            if (!item || data.blockType === "image" || data.blockType === "table" || blockViewFor(data.blockType, data.extensionType))
                 return;
             end.raw = end.at < 0 ? item.selectionEdge(-1) : item.contentOffset(end.at);
             end.at = item.renderedOffset(end.raw);
