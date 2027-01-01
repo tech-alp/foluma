@@ -5,6 +5,7 @@ import Foluma.Editor
 ViewBlock {
     documentType: ""
     type: "foluma-link-preview"
+    supportsNativeBlocks: true
     title: qsTr("Link preview")
     view: Component {
         BlockExtensionView {

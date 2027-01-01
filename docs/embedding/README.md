@@ -111,7 +111,7 @@ Editör, özel blok eklemek için Plan veya masaüstü uygulamasına ihtiyaç du
 ```cpp
 // milestoneBlock(): {"foluma-milestone", payloadValidator}
 foluma::Registry registry;
-registry.add(foluma::example::milestoneBlock());
+registry.add(foluma::milestone::milestoneBlock());
 auto codec = std::make_shared<foluma::MarkdownCodec>(std::move(registry));
 auto session = std::make_shared<foluma::Session>(codec, markdownBytes);
 foluma::quick::DocumentSession document(session);
@@ -119,7 +119,7 @@ foluma::quick::DocumentSession document(session);
 
 ```qml
 import Foluma.Editor
-import Foluma.Examples.Blocks
+import Foluma.Milestone
 
 DocumentView {
     session: host.document
@@ -127,9 +127,8 @@ DocumentView {
 }
 ```
 
-Örnekteki MilestoneBlock ve doğrulayıcısı [ayrı bir örnek QML modülündedir](../../examples/editor-gallery/block-extensions).
+MilestoneBlock ve doğrulayıcısı [yeniden kullanılabilir Foluma.Milestone QML modülündedir](../../plugins/milestone). Masaüstü ve örnek host aynı modülü kullanır.
 Yeni bir tür eklerken Foluma.Editor veya Plan kaynak kodunu değiştirmeye gerek yoktur.
-Örnek modül testlerle derlenir; varsayılan masaüstü kurulumuna eklenmez.
 
 ```markdown
 ~~~foluma-milestone
@@ -152,6 +151,8 @@ editör dışında kaydedilmesidir. Yjs, yeni bir blok deposu, kalıcı blok kim
 
 Markdown varsayılan ve değişmeyen formattır. Plan/BD verisi Markdown yolunda aynı eklentilerce yönetilir.
 Zengin blok içeriği için host, yeni bir belgeyi açıkça JsonBlockCodec ile açabilir (örneğin example.foluma.json).
+Masaüstünde **Open document → Native blocks (*.foluma.json)** ile açılır, veya New from template → Native milestone document seçilir. Save As aynı uzantıyı kullanır; Markdown belgesi JSON’a kendiliğinden dönüştürülmez. Native format için yalnız açık opt-in yapan ViewBlock (supportsNativeBlocks: true) kullanılır. Tanınmayan tipler korunmuş JSON kaynağı olarak gösterilir.
+
 Bu formatta C++ BlockDocument, kalıcı id'leri olan sıralı BlockNode nesnelerini ve JSON türleriyle
 saklanan properties alanlarını tutar. Markdown'dan farklı olarak konum veya içerik değişimi id'yi değiştirmez.
 
@@ -177,17 +178,17 @@ Bilinmeyen tür ve alanların desteklenen JSON değerleri diğer alanlarla berab
 örneğin Qraft sahne ayarları ve özel eklenti verileri metin içine gömülmek zorunda değildir.
 
 ```cpp
-auto codec = std::make_shared<foluma::JsonBlockCodec>(foluma::example::milestoneValidators());
+auto codec = std::make_shared<foluma::JsonBlockCodec>(foluma::milestone::milestoneValidators());
 auto session = std::make_shared<foluma::Session>(codec, fileBytes);
 foluma::quick::DocumentSession document(session);
 ```
 
-'Foluma.Examples.Blocks' modülündeki aynı MilestoneBlock, Markdown için replaceText, native belge için
+'Foluma.Milestone' modülündeki aynı MilestoneBlock, Markdown için replaceText, native belge için
 replaceProperty kullanır. Native görünüm properties snapshot'ını okur; tek alan değişirse diğer alanlar yazılmaz.
 
 ```qml
 import Foluma.Editor
-import Foluma.Examples.Blocks
+import Foluma.Milestone
 
 DocumentView {
     session: host.document

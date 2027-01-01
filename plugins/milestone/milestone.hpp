@@ -3,7 +3,7 @@
 #include <foluma/block_document.hpp>
 #include <foluma/markdown.hpp>
 
-namespace foluma::example
+namespace foluma::milestone
 {
 inline FencedBlockSpec milestoneBlock()
 {
@@ -37,4 +37,4 @@ inline BlockValidators milestoneValidators()
                         title.find_first_of("\r\n") == std::string::npos;
              }}};
 }
-} // namespace foluma::example
+} // namespace foluma::milestone

@@ -24,6 +24,7 @@ using BlockValidators = std::map<std::string, std::function<bool(const nlohmann:
 class JsonBlockCodec final : public Codec
 {
 public:
+    static constexpr std::size_t MaxSourceBytes = 2 * 1024 * 1024;
     explicit JsonBlockCodec(BlockValidators validators = {});
     State parse(std::string source) const override;
     State apply(const State &, const std::vector<Edit> &) const override;

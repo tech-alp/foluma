@@ -1,5 +1,5 @@
 set(desktop_qml_files ExternalLinkDialog.qml)
-set(desktop_import_path)
+set(desktop_import_path TARGET foluma_milestone)
 if(FOLUMA_BUILD_LINK_PREVIEW)
     list(APPEND desktop_import_path TARGET foluma_link_preview)
 endif()
@@ -98,7 +98,12 @@ target_link_libraries(
         foluma_question_quickplugin
         foluma_local_store
         Qt6::QuickControls2
-    PRIVATE foluma_agent_bridge foluma_catalog Foluma::DocumentFiles)
+    PRIVATE
+        foluma_agent_bridge
+        foluma_catalog
+        Foluma::DocumentFiles
+        foluma_milestone
+        foluma_milestoneplugin)
 
 if(FOLUMA_BUILD_LINK_PREVIEW)
     target_link_libraries(foluma_desktop_ui PRIVATE foluma_link_preview foluma_link_previewplugin)
@@ -136,6 +141,7 @@ if(FOLUMA_BUILD_DESKTOP)
         foluma_kanban_quick
         foluma_flow_quick
         foluma_question_quick
+        foluma_milestone
         TS_FILES
         "${PROJECT_SOURCE_DIR}/translations/qml_tr.ts"
         PLURALS_TS_FILE

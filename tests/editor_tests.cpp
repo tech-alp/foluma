@@ -101,7 +101,7 @@ private slots:
     void keyboardCanReachAnExtensionBetweenTextBlocks()
     {
         Registry registry;
-        registry.add(example::milestoneBlock());
+        registry.add(milestone::milestoneBlock());
         const std::string source =
             "Read **this**.\n\n~~~foluma-milestone\npending\nCheck the result\n~~~\n\nNext paragraph.\n";
         DocumentSession document(
@@ -213,7 +213,7 @@ private slots:
     void externalBlockRendersAndEditsOneSharedMarkdownSession()
     {
         Registry registry;
-        registry.add(example::milestoneBlock());
+        registry.add(milestone::milestoneBlock());
         const std::string source = "# Yayın\n\n~~~foluma-milestone\npending\nÖdeme akışını doğrula\n~~~\n\nKalır.\n";
         DocumentSession document(
             std::make_shared<Session>(std::make_shared<MarkdownCodec>(std::move(registry)), source));
@@ -290,7 +290,7 @@ private slots:
     }
     void nativeProjectUsesSameQmlCardAndFileStore()
     {
-        const auto codec = std::make_shared<JsonBlockCodec>(example::milestoneValidators());
+        const auto codec = std::make_shared<JsonBlockCodec>(milestone::milestoneValidators());
         const QByteArray source = R"({
  "id":"demo", "version":1, "format":"foluma.blocks",
  "blocks":[{"id":"payment-check","type":"foluma-milestone","properties":{"title":"Verify payment","done":false,

@@ -8,8 +8,9 @@ qt_add_qml_module(
     DEPENDENCIES
     TARGET
     foluma_editor_quick
+    TARGET
+    foluma_milestone
     QML_FILES
-    MilestoneBlock.qml
     MilestoneDocument.qml)
 target_include_directories(foluma_example_blocks INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(foluma_example_blocks PUBLIC foluma_editor_quick foluma_editor_quickplugin)
+target_link_libraries(foluma_example_blocks PUBLIC foluma_editor_quick foluma_editor_quickplugin foluma_milestone foluma_milestoneplugin)

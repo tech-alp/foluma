@@ -27,6 +27,7 @@
 #include <foluma/question.hpp>
 #include <foluma/templates.hpp>
 #include <markdown_renderer.hpp>
+#include <milestone.hpp>
 #ifdef FOLUMA_WITH_LINK_PREVIEW
 #include <url_attributes.hpp>
 #endif
@@ -38,10 +39,39 @@ namespace foluma::desktop
 {
 namespace
 {
-std::shared_ptr<const Codec> documentCodec()
+bool nativePath(const QString &path)
 {
+    return QFileInfo(path).fileName().endsWith(".foluma.json", Qt::CaseInsensitive);
+}
+bool jsonPath(const QString &path)
+{
+    return QFileInfo(path).suffix().compare("json", Qt::CaseInsensitive) == 0;
+}
+qint64 nativeLimit(bool native)
+{
+    return native ? static_cast<qint64>(JsonBlockCodec::MaxSourceBytes) : -1;
+}
+std::shared_ptr<const Codec> documentCodec(bool native = false)
+{
+    if (native) {
+        static const auto codec = [] {
+            auto validators = milestone::milestoneValidators();
+#ifdef FOLUMA_WITH_LINK_PREVIEW
+            validators.emplace("foluma-link-preview", [](const nlohmann::json &properties) {
+                if (!properties.contains("url") || !properties.at("url").is_string()) {
+                    return false;
+                }
+                return links::allowedUrl(
+                    QUrl(QString::fromStdString(properties.at("url").get<std::string>()), QUrl::StrictMode));
+            });
+#endif
+            return std::make_shared<JsonBlockCodec>(std::move(validators));
+        }();
+        return codec;
+    }
     static const auto registry = [] {
         auto plugins = defaultCatalog();
+        plugins.add(milestone::milestoneBlock());
 #ifdef FOLUMA_WITH_STORYBOARD
         plugins.add(storyboard::blockSpec());
 #endif
@@ -83,6 +113,29 @@ bool publishVisualOutput(const QTemporaryDir &stage, const QString &destination)
     }
     output.setAutoRemove(false);
     return true;
+}
+
+struct OpenedDocument
+{
+    std::shared_ptr<Session> session;
+    QByteArray token;
+};
+OpenedDocument readDocument(const QString &path)
+{
+    const bool native = nativePath(path);
+    if (jsonPath(path) && !native) {
+        throw std::runtime_error(
+            QCoreApplication::translate("foluma::desktop::ViewerController",
+                                        "Only .foluma.json native block documents can be opened as JSON.")
+                .toStdString());
+    }
+    auto loaded = LocalStore::load(path, nativeLimit(native));
+    auto session = std::make_shared<Session>(documentCodec(native), loaded.source.toStdString());
+    // Keep the existing read-only Markdown diagnostic, but never open a malformed native document.
+    if (native && !session->editable()) {
+        throw std::runtime_error(session->diagnostic());
+    }
+    return {std::move(session), std::move(loaded.token)};
 }
 } // namespace
 bool ViewerController::linkPreviewAvailable() const
@@ -193,6 +246,9 @@ bool ViewerController::workspaceHasConversation() const
 }
 void ViewerController::addAgentSession()
 {
+    if (model()->document()->blockNative()) {
+        return;
+    }
     auto next = std::make_unique<ReviewController>();
     next->reset(current().model.get(), current().id);
     connectReview(next.get());
@@ -253,18 +309,41 @@ QVariantList ViewerController::documentTemplates() const
     for (const auto &entry : foluma::templates()) {
         result.push_back(QVariantMap{{"id", QString::fromUtf8(entry.id)}, {"title", QString::fromUtf8(entry.title)}});
     }
+    result.push_back(QVariantMap{{"id", "native-milestones"}, {"title", tr("Native milestone document")}});
     return result;
 }
 bool ViewerController::newFromTemplate(const QString &id)
 {
-    const auto *entry = findTemplate(id.toStdString());
-    if (!entry) {
+    const bool native = id == "native-milestones";
+    const auto *entry = native ? nullptr : findTemplate(id.toStdString());
+    if (!native && !entry) {
         report(tr("Unknown document template."));
         return false;
     }
     try {
-        auto session = std::make_shared<Session>(
-            documentCodec(), startTemplate(*entry, QUuid::createUuid().toString(QUuid::Id128).toStdString()));
+        const auto documentId = QUuid::createUuid().toString(QUuid::Id128);
+        std::string source;
+        if (native) {
+            const QJsonArray blocks{
+                QJsonObject{{"id", "brief"},
+                            {"type", "foluma-milestone"},
+                            {"properties", QJsonObject{{"title", tr("Define the launch brief")}, {"done", true}}}},
+                QJsonObject{{"id", "review"},
+                            {"type", "foluma-milestone"},
+                            {"properties", QJsonObject{{"title", tr("Review the first cut")}, {"done", false}}}},
+                QJsonObject{{"id", "publish"},
+                            {"type", "foluma-milestone"},
+                            {"properties", QJsonObject{{"title", tr("Approve the final release")}, {"done", false}}}}};
+            source =
+                QJsonDocument(
+                    QJsonObject{{"format", "foluma.blocks"}, {"version", 1}, {"id", documentId}, {"blocks", blocks}})
+                    .toJson(QJsonDocument::Indented)
+                    .toStdString();
+        }
+        else {
+            source = startTemplate(*entry, documentId.toStdString());
+        }
+        auto session = std::make_shared<Session>(documentCodec(native), std::move(source));
         if (!session->editable()) {
             report(QString::fromStdString(session->diagnostic()));
             return false;
@@ -300,6 +379,10 @@ QString ViewerController::newPlanMarkdown() const
 }
 QString ViewerController::imageMarkdown(const QUrl &selected)
 {
+    if (model()->document()->blockNative()) {
+        report(tr("This action is only available for Markdown documents."));
+        return {};
+    }
     const auto root = QFileInfo(current().path).canonicalPath();
     const auto image = selected.isLocalFile() ? safeImagePath(root, selected.toLocalFile()) : QString{};
     if (image.isEmpty()) {
@@ -326,6 +409,10 @@ QSize ViewerController::imageSize(const QUrl &url) const
 }
 QString ViewerController::importImage(const QUrl &dropped)
 {
+    if (model()->document()->blockNative()) {
+        report(tr("This action is only available for Markdown documents."));
+        return {};
+    }
     const auto root = QFileInfo(current().path).canonicalPath();
     if (current().path.isEmpty() || root.isEmpty()) {
         report(tr("Save the document first to insert images."));
@@ -418,6 +505,10 @@ QUrl ViewerController::documentFolder() const
 }
 QString ViewerController::attachmentMarkdown(const QUrl &selected)
 {
+    if (model()->document()->blockNative()) {
+        report(tr("This action is only available for Markdown documents."));
+        return {};
+    }
     const auto markdown = files::attachmentMarkdown(path(), selected);
     if (markdown.isEmpty()) {
         report(tr("Choose a file in the saved Markdown document’s folder (or a subfolder), up to 64 MiB."));
@@ -449,6 +540,9 @@ bool ViewerController::revealAttachment(const QString &markdown)
 }
 QVariantList ViewerController::exportFormats() const
 {
+    if (model()->document()->blockNative()) {
+        return {};
+    }
     QVariantList formats;
     for (const auto &descriptor : files::exportFormats()) {
         formats.append(QVariantMap{{"id", descriptor.id},
@@ -463,6 +557,10 @@ QVariantList ViewerController::exportFormats() const
 bool ViewerController::exportDocument(const QString &format, const QUrl &destination, const QString &pageSize,
                                       int marginMillimeters)
 {
+    if (model()->document()->blockNative()) {
+        report(tr("Native block documents support Save As, not Markdown export."));
+        return false;
+    }
     if (!destination.isLocalFile() || !destination.authority().isEmpty() || destination.hasQuery() ||
         destination.hasFragment()) {
         report(tr("Choose a new local export file."));
@@ -517,6 +615,10 @@ bool ViewerController::openVisualSnapshot(const QString &markdown, const QString
 bool ViewerController::startVisualExport(const QString &format, const QUrl &destination, const QString &pageSize,
                                          int marginMillimeters, const QVariantMap &appearance)
 {
+    if (model()->document()->blockNative()) {
+        report(tr("Native block documents support Save As, not Markdown export."));
+        return false;
+    }
     if (visualExportBusy()) {
         report(tr("An export is already running."));
         return false;
@@ -665,6 +767,9 @@ QString ViewerController::OpenPlan::commentKey() const
 }
 QVariantList ViewerController::localComments() const
 {
+    if (model()->document()->blockNative()) {
+        return {};
+    }
     const auto &plan = current();
     const auto session = plan.model->session();
     return plan.comments.rows(session->state(), plan.commentKey(), session->revision());
@@ -691,6 +796,10 @@ bool ViewerController::saveCommentsAfterMarkdown(OpenPlan &plan)
 }
 bool ViewerController::addLocalComment(const QVariantMap &selection, const QString &message)
 {
+    if (model()->document()->blockNative()) {
+        report(tr("Text comments are only available for Markdown documents."));
+        return false;
+    }
     auto &plan = current();
     const auto session = plan.model->session();
     if (!validLocalMessage(message) || plan.comments.threads.size() >= 64 ||
@@ -802,6 +911,14 @@ QVariantList ViewerController::openPlans() const
     for (const auto &plan : plans_) {
         const QFileInfo info(plan->path);
         QString heading;
+        if (plan->model->document()->blockNative()) {
+            if (nativePath(plan->path)) {
+                heading = info.fileName().chopped(QStringLiteral(".foluma.json").size());
+            }
+            if (heading.isEmpty()) {
+                heading = tr("Native block document");
+            }
+        }
         const auto *blocks = plan->model->blocks();
         for (int row = 0; row < blocks->rowCount(); ++row) {
             const auto index = blocks->index(row);
@@ -876,13 +993,14 @@ bool ViewerController::openPath(const QString &path)
     }
     try {
         const auto absolute = QFileInfo(path).absoluteFilePath();
-        auto loaded = LocalStore::load(absolute);
-        auto plan = makePlan(std::make_unique<quick::PlanListModel>(
-            std::make_shared<Session>(documentCodec(), loaded.source.toStdString())));
+        auto loaded = readDocument(absolute);
+        auto plan = makePlan(std::make_unique<quick::PlanListModel>(std::move(loaded.session)));
         plan->path = absolute;
         plan->token = std::move(loaded.token);
-        plan->comments = CommentBook::load(plan->commentKey(), plan->token);
-        plan->comments.refresh(plan->model->session()->state(), plan->commentKey());
+        if (!plan->model->document()->blockNative()) {
+            plan->comments = CommentBook::load(plan->commentKey(), plan->token);
+            plan->comments.refresh(plan->model->session()->state(), plan->commentKey());
+        }
         if (plans_.size() == 1 && current().path.isEmpty() && !pendingChanges() && !hasConversation()) {
             auto old = std::move(plans_.front());
             plans_.front() = std::move(plan);
@@ -918,9 +1036,8 @@ bool ViewerController::reload(bool discard)
         return false;
     }
     try {
-        auto loaded = LocalStore::load(current().path);
-        auto next = std::make_unique<quick::PlanListModel>(
-            std::make_shared<Session>(documentCodec(), loaded.source.toStdString()));
+        auto loaded = readDocument(current().path);
+        auto next = std::make_unique<quick::PlanListModel>(std::move(loaded.session));
         auto oldModel = std::move(current().model);
         auto oldReviews = std::move(current().additionalReviews);
         current().additionalReviews.clear();
@@ -928,8 +1045,10 @@ bool ViewerController::reload(bool discard)
         current().model = std::move(next);
         current().token = std::move(loaded.token);
         current().commentsPending = false;
-        current().comments = CommentBook::load(current().commentKey(), current().token);
-        current().comments.refresh(current().model->session()->state(), current().commentKey());
+        if (!current().model->document()->blockNative()) {
+            current().comments = CommentBook::load(current().commentKey(), current().token);
+            current().comments.refresh(current().model->session()->state(), current().commentKey());
+        }
         bindModel(current());
         notifyPlanChanged();
         return true;
@@ -967,13 +1086,19 @@ bool ViewerController::savePlan(OpenPlan &plan)
     }
     try {
         auto snapshot = plan.model->session()->snapshot();
-        plan.token = LocalStore::save(plan.path, QByteArray::fromStdString(snapshot.source), plan.token);
+        const bool native = plan.model->document()->blockNative();
+        plan.token =
+            LocalStore::save(plan.path, QByteArray::fromStdString(snapshot.source), plan.token, nativeLimit(native));
         plan.model->session()->markSaved(snapshot);
         plan.primaryReview.documentSaved(snapshot.revision);
         for (const auto &review : plan.additionalReviews) {
             review->documentSaved(snapshot.revision);
         }
         clearError();
+        if (native) {
+            emit stateChanged();
+            return true;
+        }
         return saveCommentsAfterMarkdown(plan);
     }
     catch (const std::exception &error) {
@@ -987,7 +1112,14 @@ bool ViewerController::saveAs(const QUrl &url)
         report(tr("The new location must be a local file."));
         return false;
     }
-    const auto path = normalizedPath(url.toLocalFile());
+    const auto selected = url.toLocalFile();
+    const bool native = model()->document()->blockNative();
+    if ((native && !nativePath(selected)) || (!native && jsonPath(selected))) {
+        report(native ? tr("Save native block documents with the .foluma.json extension.")
+                      : tr("Markdown cannot be saved as a JSON block document."));
+        return false;
+    }
+    const auto path = normalizedPath(selected);
     for (const auto &plan : plans_) {
         if (plan.get() != &current() && !plan->path.isEmpty() && path == normalizedPath(plan->path)) {
             report(tr("This file is already open in another plan."));
@@ -1002,7 +1134,7 @@ bool ViewerController::saveAs(const QUrl &url)
     }
     try {
         auto snapshot = current().model->session()->snapshot();
-        auto token = LocalStore::save(path, QByteArray::fromStdString(snapshot.source), {});
+        auto token = LocalStore::save(path, QByteArray::fromStdString(snapshot.source), {}, nativeLimit(native));
         current().path = path;
         current().token = std::move(token);
         auto &plan = current();
@@ -1016,8 +1148,11 @@ bool ViewerController::saveAs(const QUrl &url)
             review->documentSaved(snapshot.revision);
         }
         clearError();
-        const auto saved = saveCommentsAfterMarkdown(plan);
+        const auto saved = native || saveCommentsAfterMarkdown(plan);
         emit modelChanged();
+        if (native) {
+            emit stateChanged();
+        }
         emit openPlansChanged();
         emit localCommentsChanged();
         return saved;

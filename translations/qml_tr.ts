@@ -560,6 +560,18 @@
         <source>%1 exported</source>
         <translation>%1 dışa aktarıldı</translation>
     </message>
+    <message>
+        <source>Native block document</source>
+        <translation>Native blok belgesi</translation>
+    </message>
+    <message>
+        <source>V1 · %1 blocks</source>
+        <translation>V1 · %1 blok</translation>
+    </message>
+    <message>
+        <source>Edit supported block properties directly. Unsupported blocks retain their original JSON.</source>
+        <translation>Desteklenen blok özelliklerini doğrudan düzenle. Desteklenmeyen bloklar özgün JSON verisini korur.</translation>
+    </message>
 </context>
 <context>
     <name>DesktopHeader</name>
@@ -653,6 +665,22 @@
     <message>
         <source>Save as a new file</source>
         <translation>Yeni dosya olarak kaydet</translation>
+    </message>
+    <message>
+        <source>Untitled native document</source>
+        <translation>Adsız native belge</translation>
+    </message>
+    <message>
+        <source>Open document</source>
+        <translation>Belge aç</translation>
+    </message>
+    <message>
+        <source>Foluma documents (*.md *.markdown *.foluma.json)</source>
+        <translation>Foluma belgeleri (*.md *.markdown *.foluma.json)</translation>
+    </message>
+    <message>
+        <source>Native blocks (*.foluma.json)</source>
+        <translation>Native bloklar (*.foluma.json)</translation>
     </message>
 </context>
 <context>
@@ -885,6 +913,10 @@
     <message>
         <source>Static source · visual block not supported</source>
         <translation>Statik kaynak · görsel blok desteklenmiyor</translation>
+    </message>
+    <message>
+        <source>Unsupported native block · %1 (%2)</source>
+        <translation>Desteklenmeyen native blok · %1 (%2)</translation>
     </message>
 </context>
 <context>
@@ -1914,6 +1946,50 @@ Echo the original planId, sessionId and requestId, and either a message string o
         <source>Visual rendering did not finish.</source>
         <translation>Görsel çıktı tamamlanamadı.</translation>
     </message>
+    <message>
+        <source>Native block document</source>
+        <translation>Native blok belgesi</translation>
+    </message>
+    <message>
+        <source>Native milestone document</source>
+        <translation>Native kilometre taşı belgesi</translation>
+    </message>
+    <message>
+        <source>Define the launch brief</source>
+        <translation>Tanıtım taslağını belirle</translation>
+    </message>
+    <message>
+        <source>Review the first cut</source>
+        <translation>İlk kurguyu incele</translation>
+    </message>
+    <message>
+        <source>Approve the final release</source>
+        <translation>Son sürümü onayla</translation>
+    </message>
+    <message>
+        <source>Only .foluma.json native block documents can be opened as JSON.</source>
+        <translation>JSON olarak yalnızca .foluma.json native blok belgeleri açılabilir.</translation>
+    </message>
+    <message>
+        <source>This action is only available for Markdown documents.</source>
+        <translation>Bu eylem yalnızca Markdown belgelerinde kullanılabilir.</translation>
+    </message>
+    <message>
+        <source>Native block documents support Save As, not Markdown export.</source>
+        <translation>Native blok belgeleri Farklı Kaydet’i destekler, Markdown dışa aktarmayı desteklemez.</translation>
+    </message>
+    <message>
+        <source>Text comments are only available for Markdown documents.</source>
+        <translation>Metin yorumları yalnızca Markdown belgelerinde kullanılabilir.</translation>
+    </message>
+    <message>
+        <source>Save native block documents with the .foluma.json extension.</source>
+        <translation>Native blok belgelerini .foluma.json uzantısıyla kaydet.</translation>
+    </message>
+    <message>
+        <source>Markdown cannot be saved as a JSON block document.</source>
+        <translation>Markdown, JSON blok belgesi olarak kaydedilemez.</translation>
+    </message>
 </context>
 <context>
     <name>foluma::quick::KanbanMove</name>
@@ -2132,6 +2208,49 @@ Echo the original planId, sessionId and requestId, and either a message string o
     <message>
         <source>Static Markdown export. Interactive blocks are shown as source; images are represented by their alt text. Linked files are not embedded.</source>
         <translation>Statik Markdown çıktısı. Etkileşimli bloklar kaynak olarak, görseller alternatif metin olarak gösterilir. Bağlantılı dosyalar gömülmez.</translation>
+    </message>
+</context>
+<context>
+    <name>MilestoneBlock</name>
+    <message>
+        <source>Milestone</source>
+        <translation>Kilometre taşı</translation>
+    </message>
+    <message>
+        <source>COMPLETED</source>
+        <translation>TAMAMLANDI</translation>
+    </message>
+    <message>
+        <source>PENDING</source>
+        <translation>BEKLEMEDE</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>Reopen</source>
+        <translation>Yeniden aç</translation>
+    </message>
+    <message>
+        <source>Mark done</source>
+        <translation>Tamamla</translation>
+    </message>
+    <message>
+        <source>Rename milestone</source>
+        <translation>Kilometre taşını yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>Title must be valid and the block must not have changed. Reopen to try again.</source>
+        <translation>Başlık geçerli olmalı ve blok değişmemiş olmalı. Tekrar denemek için yeniden aç.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>Uygula</translation>
     </message>
 </context>
 </TS>

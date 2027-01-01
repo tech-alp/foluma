@@ -12,7 +12,7 @@ namespace foluma
 namespace
 {
 using Json = nlohmann::json;
-constexpr std::size_t maxBytes = 2 * 1024 * 1024;
+constexpr std::size_t maxBytes = JsonBlockCodec::MaxSourceBytes;
 constexpr std::size_t maxBlocks = 4096;
 // Reject magnitudes where an overflowing signed/unsigned 64-bit integer may have fallen back to double.
 constexpr double maxFloatMagnitude = 9223372036854775808.0;

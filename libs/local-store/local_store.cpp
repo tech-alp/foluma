@@ -19,23 +19,33 @@ QByteArray hash(const QByteArray &bytes)
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
 }
 } // namespace
-Loaded LocalStore::load(const QString &path)
+Loaded LocalStore::load(const QString &path, qint64 maximumBytes)
 {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         fail(file.errorString());
     }
-    const auto bytes = file.readAll();
+    if (maximumBytes >= 0 && file.size() > maximumBytes) {
+        fail("File exceeds the supported size");
+    }
+    const auto bytes = maximumBytes >= 0 ? file.read(maximumBytes + 1) : file.readAll();
+    if (maximumBytes >= 0 && (bytes.size() > maximumBytes || !file.atEnd())) {
+        fail("File exceeds the supported size");
+    }
     if (file.error() != QFileDevice::NoError) {
         fail(file.errorString());
     }
     return {bytes, hash(bytes)};
 }
-QByteArray LocalStore::save(const QString &path, const QByteArray &bytes, const QByteArray &expectedToken)
+QByteArray LocalStore::save(const QString &path, const QByteArray &bytes, const QByteArray &expectedToken,
+                            qint64 maximumBytes)
 {
+    if (maximumBytes >= 0 && bytes.size() > maximumBytes) {
+        fail("File exceeds the supported size");
+    }
     // Hash comparison closes timestamp-only blind spots, not the final check/write race.
     if (QFileInfo::exists(path)) {
-        auto current = load(path);
+        auto current = load(path, maximumBytes);
         if (expectedToken.isEmpty() || current.token != expectedToken) {
             fail("File changed outside Foluma; reload or save to a new path");
         }

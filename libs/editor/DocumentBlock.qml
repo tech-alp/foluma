@@ -31,7 +31,7 @@ BlockSweep {
     readonly property bool gutterFocused: !!gutterLoader.item && gutterLoader.item.activeFocus
     // The pointer is on the unsaved line below this block, so the gutter belongs to that line.
     readonly property bool onDraft: !!draft.item && pointer.point.position.y >= rowHeight
-    readonly property bool showGutter: !view.visualExport && view.blocks.editable && ((hovered && !view.keyboardUsed) || gutterFocused || view.dragBlockId === blockId)
+    readonly property bool showGutter: !view.visualExport && view.markdownEditing && ((hovered && !view.keyboardUsed) || gutterFocused || view.dragBlockId === blockId)
     readonly property real firstLineCenter: body.y + (body.item ? body.item.firstLineCenter : 12)
     // Set in below the heading of its section.
     readonly property int inset: taskId && blockType !== "task" ? view.sectionInset : 0
@@ -253,6 +253,8 @@ BlockSweep {
         onLoaded: {
             if (sourceComponent === block.view.blockViews["view-source"]) {
                 item.sourceMarkdown = Qt.binding(() => block.markdown);
+                item.sourceType = Qt.binding(() => block.extensionType);
+                item.sourceId = Qt.binding(() => block.blockId);
             }
             // A view that reads its own text has `property DocumentBlock block: null`.
             if (item.block === null)

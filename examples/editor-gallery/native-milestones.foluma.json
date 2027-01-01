@@ -1,0 +1,31 @@
+{
+  "format": "foluma.blocks",
+  "version": 1,
+  "id": "release-prep-demo",
+  "blocks": [
+    {
+      "id": "brief",
+      "type": "foluma-milestone",
+      "properties": {
+        "title": "Define the launch brief",
+        "done": true
+      }
+    },
+    {
+      "id": "review",
+      "type": "foluma-milestone",
+      "properties": {
+        "title": "Review the first cut",
+        "done": false
+      }
+    },
+    {
+      "id": "publish",
+      "type": "foluma-milestone",
+      "properties": {
+        "title": "Approve the final release",
+        "done": false
+      }
+    }
+  ]
+}

@@ -19,8 +19,10 @@ SK.ApplicationWindow {
     // Content starts below the custom window controls; the title band covers this gap plus one 44 px row.
     readonly property int chromeTop: visualExport ? 0 : showCustomWindowControls ? 40 : 8
     readonly property int navWidth: width < 1300 ? 224 : 248
-    readonly property string fileName: controller.path.split("/").pop() || qsTr("No file open")
+    readonly property string fileName: controller.path.split("/").pop() || (nativeDocument ? qsTr("Untitled native document") : qsTr("No file open"))
     readonly property bool hasConversation: controller.hasConversation
+    readonly property bool nativeDocument: controller.model.document.blockNative
+    readonly property bool conversationVisible: showConversation && !nativeDocument
     property bool showNavigation: true
     property bool showConversation: true
     property bool darkTheme: true
@@ -212,7 +214,8 @@ SK.ApplicationWindow {
         if (controller.activePlan >= 0)
             add(qsTr("Document"), qsTr("Switch plan"), "file-text", "Ctrl+P", () => quickPlanSwitcher.open());
         add(qsTr("View"), showNavigation ? qsTr("Hide sidebar") : qsTr("Show sidebar"), "sidebar-simple", "", () => showNavigation = !showNavigation);
-        add(qsTr("View"), showConversation ? qsTr("Hide conversation") : qsTr("Show conversation"), "chat-circle", "", () => showConversation = !showConversation);
+        if (!nativeDocument)
+            add(qsTr("View"), showConversation ? qsTr("Hide conversation") : qsTr("Show conversation"), "chat-circle", "", () => showConversation = !showConversation);
         add(qsTr("View"), qsTr("Settings"), "gear-six", "", () => settingsPopup.open());
         commandPalette.commands = list;
         commandPalette.open();
@@ -423,7 +426,7 @@ SK.ApplicationWindow {
                         onTemplateRequested: window.openTemplatePalette()
                         onSaveAsRequested: saveDialog.open()
                         onReloadRequested: window.requestAction("reload", "")
-                        conversationOpen: window.showConversation
+                        conversationOpen: window.conversationVisible
                         onToggleConversation: window.showConversation = !window.showConversation
                         onNotice: message => toasts.say(message)
                         onNoteQueued: {
@@ -436,7 +439,7 @@ SK.ApplicationWindow {
                         }
                     }
                     Item {
-                        visible: window.showConversation
+                        visible: window.conversationVisible
                         Layout.fillHeight: true
                         implicitWidth: 1
                         Rectangle {
@@ -452,7 +455,7 @@ SK.ApplicationWindow {
                         activeBlock: document.activeBlock
                         revealedAnchor: document.revealedAnchor
                         theme: window.theme
-                        visible: window.showConversation
+                        visible: window.conversationVisible
                         Layout.preferredWidth: window.width < 1300 ? 312 : 352
                         Layout.fillHeight: true
                         controller: window.controller
@@ -535,8 +538,8 @@ SK.ApplicationWindow {
     FileDialog {
         id: openDialog
         objectName: "openDialog"
-        title: qsTr("Open Markdown")
-        nameFilters: [qsTr("Markdown files (*.md *.markdown)"), qsTr("All files (*)")]
+        title: qsTr("Open document")
+        nameFilters: [qsTr("Foluma documents (*.md *.markdown *.foluma.json)"), qsTr("Markdown files (*.md *.markdown)"), qsTr("Native blocks (*.foluma.json)"), qsTr("All files (*)")]
         onAccepted: window.requestAction("open", selectedFile)
     }
     FileDialog {
@@ -545,7 +548,8 @@ SK.ApplicationWindow {
         objectName: "saveDialog"
         title: qsTr("Save as a new file")
         fileMode: FileDialog.SaveFile
-        defaultSuffix: "md"
+        defaultSuffix: window.nativeDocument ? "foluma.json" : "md"
+        nameFilters: window.nativeDocument ? [qsTr("Native blocks (*.foluma.json)")] : [qsTr("Markdown files (*.md *.markdown)"), qsTr("All files (*)")]
         onRejected: resumeClose = false
         onAccepted: {
             const closeAfterSave = resumeClose;

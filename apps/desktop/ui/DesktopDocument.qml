@@ -9,6 +9,7 @@ import Foluma.Flow as Flow
 import Foluma.Kanban as Kanban
 import Foluma.Plan as Plan
 import Foluma.Question as Question
+import Foluma.Milestone as Milestone
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 
@@ -23,6 +24,7 @@ Item {
     property bool visualExport: false
     property var visualSettings: ({})
     readonly property Editor.DocumentBlocks blocks: controller.model.blocks
+    readonly property bool nativeDocument: controller.model.document.blockNative
     // KDE keeps the code colour categories; each colour is set to the Material3 tone of a theme role
     // (40 light, 80 dark) through Qavsi's HCT palette, so it has the contrast of a role colour.
     // Comments and errors use the matching roles.
@@ -51,7 +53,7 @@ Item {
     property var revealedAnchor: null
     // Give single-storyboard documents a full, persistent editor instead of a scrolling Markdown card.
     function storyboardIdFor(session: Editor.DocumentSession): string {
-        if (visualExport || !controller.storyboardAvailable || !session)
+        if (visualExport || !controller.storyboardAvailable || !session || session.blockNative)
             return "";
         session.revision;
         const model = session.blocks;
@@ -202,6 +204,8 @@ Item {
     // Blocks that typing cannot make, for insertTarget.
     readonly property var blockEntries: {
         const entries = [];
+        if (nativeDocument)
+            return entries;
         // Images are stored relative to the Markdown file, so an unsaved document has nowhere to put them.
         if (controller.path)
             entries.push({
@@ -250,6 +254,8 @@ Item {
         return entries;
     }
     function addBlock(entry: var): void {
+        if (nativeDocument)
+            return;
         if (entry.image)
             imageChooser.open();
         else if (entry.attachment) {
@@ -384,7 +390,7 @@ Item {
                 run
             });
         const model = controller.model;
-        if (blocks.editable) {
+        if (page.markdownEditing) {
             const target = page.activeBlockId;
             const caret = Window.activeFocusItem?.cursorPosition ?? -1;
             const current = target && !page.hasRange ? textTypeName(target) : "";
@@ -416,7 +422,7 @@ Item {
             }
         }
         const group = qsTr("Document");
-        if (!model.diagnostic)
+        if (!nativeDocument && !model.diagnostic)
             add(group, qsTr("Export…"), "export", "", () => doc.chooseExport());
         // The keys that StandardKey gives the shortcuts of the window.
         const windows = Qt.platform.os === "windows";
@@ -449,7 +455,7 @@ Item {
         }
     ]
     function chooseExport(): void {
-        if (!commitActiveEdit())
+        if (nativeDocument || !commitActiveEdit())
             return;
         exportDialog.appearance = {
             width: Math.round(doc.width),
@@ -466,6 +472,8 @@ Item {
         exportDialog.begin();
     }
     function openInsertMenu(target: string, button: Item, fromDraft: bool): void {
+        if (nativeDocument)
+            return;
         if (!fromDraft && !page.commitActiveEdit())
             return;
         insertTarget = target;
@@ -540,6 +548,7 @@ Item {
             DesktopMenuItem {
                 theme: doc.theme
                 objectName: "showLocalCommentsAction"
+                visible: !doc.nativeDocument
                 symbol: "chat-circle-text"
                 text: qsTr("Local comments")
                 onTriggered: localComments.showFor("", false)
@@ -583,6 +592,7 @@ Item {
             DesktopMenuItem {
                 theme: doc.theme
                 objectName: "exportAction"
+                visible: !doc.nativeDocument
                 symbol: "export"
                 text: qsTr("Export…")
                 enabled: !doc.controller.model.diagnostic
@@ -608,10 +618,56 @@ Item {
             id: chatToggle
             objectName: "toggleConversation"
             // The open conversation has its own button to close it.
-            visible: !doc.conversationOpen
+            visible: !doc.nativeDocument && !doc.conversationOpen
             symbol: "sidebar-simple-mirrored"
             hint: qsTr("Show conversation")
             onClicked: doc.toggleConversation()
+        }
+    }
+    Column {
+        id: nativeHeader
+        objectName: "nativeDocumentMode"
+        anchors.top: titleRow.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: doc.pad
+        anchors.rightMargin: doc.pad
+        topPadding: 14
+        bottomPadding: 16
+        spacing: 8
+        visible: doc.nativeDocument
+        height: visible ? implicitHeight : 0
+
+        RowLayout {
+            width: nativeHeader.width
+            spacing: 12
+            Text {
+                text: qsTr("Native block document")
+                textFormat: Text.PlainText
+                color: doc.theme.surfaceForeground
+                font: doc.headingFace(18, 620)
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+            }
+            Text {
+                text: qsTr("V1 · %1 blocks").arg(doc.blocks.rowCount())
+                textFormat: Text.PlainText
+                color: doc.theme.primary
+                font: doc.theme.uiStrongFont
+            }
+        }
+        Text {
+            width: parent.width
+            text: qsTr("Edit supported block properties directly. Unsupported blocks retain their original JSON.")
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: doc.theme.surfaceVariantForeground
+            font: doc.theme.uiFont
+        }
+        Rectangle {
+            width: parent.width
+            height: 1
+            color: doc.theme.outlineVariant
         }
     }
     Item {
@@ -1089,16 +1145,16 @@ Item {
         onBlockCommandsRequested: (target, anchor) => doc.openInsertMenu(target, anchor, !!page.draftAfterId)
         typeName: doc.prefixName
         anchors.fill: parent
-        anchors.topMargin: titleRow.height + storyboardHeader.height
+        anchors.topMargin: titleRow.height + storyboardHeader.height + nativeHeader.height
         visible: !doc.storyboardWorkspaceActive
-        topMargin: 29
+        topMargin: doc.nativeDocument ? 12 : 29
         bottomMargin: doc.visualExport ? 12 : 0
         sourceModel: doc.controller.model
         onSelectTask: taskId => doc.navigate(taskId)
         onLinkRequested: target => doc.controller.requestLink(target)
-        contentInset: doc.pad - 64 + 30
+        contentInset: doc.nativeDocument ? doc.pad : doc.pad - 64 + 30
         trailingInset: doc.pad
-        gutterWidth: 64
+        gutterWidth: doc.nativeDocument ? 0 : 64
         viewTheme: workspaceViewTheme
         bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
         onEditingEnded: doc.editing = false
@@ -1107,10 +1163,9 @@ Item {
         titleFont: doc.headingFace(doc.width >= 570 ? 18 : 13, 620)
         headingFont: doc.headingFace(3, 600)
         subheadingFont: doc.headingFace(1, 600)
-        embeddedViews: linkPreviewRegistration.registration ? ({
-                "foluma-link-preview": linkPreviewRegistration.registration.view
-            }) : ({})
+        additionalViews: linkPreviewRegistration.registration ? [linkPreviewRegistration.registration] : []
         views: [
+            Milestone.MilestoneBlock {},
             Editor.ViewBlock {
                 documentType: ""
                 type: "attachment"
@@ -1211,7 +1266,7 @@ Item {
         markerFont: doc.theme.uiStrongFont
         codeFont.family: "Menlo"
         codeFont.pixelSize: doc.bodySize - 2
-        hasImageToPaste: () => doc.controller.hasClipboardImage()
+        hasImageToPaste: () => !doc.nativeDocument && doc.controller.hasClipboardImage()
         pasteImage: (after, beforeText, afterText) => {
             const markdown = doc.controller.importClipboardImage();
             if (!markdown)
@@ -1221,7 +1276,7 @@ Item {
                 return doc.blocks.setContent(after, beforeText + "\n\n" + markdown + "\n\n" + afterText, doc.controller.model.revision);
             return !!page.insertAfter(after, markdown);
         }
-        acceptsImage: url => !!doc.controller.path && doc.controller.isImageFile(url)
+        acceptsImage: url => !doc.nativeDocument && !!doc.controller.path && doc.controller.isImageFile(url)
         onImagesDropped: (urls, index) => {
             // Above the first block: insert after it, then move up into its place.
             let after = index > 0 ? doc.blocks.idAt(index - 1) : doc.blocks.idAt(0);
@@ -1405,7 +1460,7 @@ Item {
                 }
             }
         }
-        footer: doc.visualExport ? null : documentFooterComponent
+        footer: doc.visualExport || doc.nativeDocument ? null : documentFooterComponent
         Component {
             id: documentFooterComponent
             Column {
@@ -1523,7 +1578,7 @@ Item {
         objectName: "selectionBar"
         readonly property var anchor: page.selection
         readonly property real textTop: page.y + (anchor.y || 0) - page.contentY
-        readonly property bool formats: doc.blocks.editable
+        readonly property bool formats: page.markdownEditing
         // A link and a block type belong to one block; the other formats also work across blocks.
         readonly property bool oneBlock: formats && !anchor.endBlockId
         readonly property string typeName: oneBlock && anchor.blockId ? (doc.blocks.count, doc.controller.model.revision, doc.textTypeName(anchor.blockId)) : ""
@@ -1823,7 +1878,7 @@ Item {
         anchors.horizontalCenterOffset: answers.visible ? 24 - answers.width / 2 : 0
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
-        visible: !doc.visualExport && doc.blocks.editable && !doc.storyboardWorkspaceActive
+        visible: !doc.visualExport && page.markdownEditing && !doc.storyboardWorkspaceActive
         theme: doc.theme
         reducedMotion: doc.reducedMotion
         editing: doc.editing
@@ -1867,7 +1922,7 @@ Item {
         delegate: Shortcut {
             required property int index
             sequence: "Ctrl+" + index
-            enabled: doc.blocks.editable && page.activeFocus && !page.hasRange
+            enabled: page.markdownEditing && page.activeFocus && !page.hasRange
             onActivated: doc.turnCaretBlockInto(doc.textTypes[index])
         }
     }

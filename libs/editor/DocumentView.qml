@@ -335,6 +335,9 @@ ListView {
     palette.highlightedText: selectedTextColor
     // The host opts into typed block views. Only the registrations for this document apply.
     property list<ViewBlock> views
+    // Optional modules loaded at runtime register the same typed view contract.
+    property list<ViewBlock> additionalViews
+    readonly property bool markdownEditing: !!session && !session.blockNative && blocks.editable
     // Existing hosts may still supply a map of block type -> Component.
     property var embeddedViews: ({})
     // Task blocks belong to a plugin, which moves a whole task section.
@@ -344,9 +347,9 @@ ListView {
     readonly property var blockViews: {
         const components = Object.assign({
             "view-source": sourceView
-        }, embeddedViews);
-        for (const entry of views) {
-            if (entry && (!entry.documentType || entry.documentType === session.documentType))
+        }, session?.blockNative ? ({}) : embeddedViews);
+        for (const entry of [...views, ...additionalViews]) {
+            if (entry && (!session?.blockNative || entry.supportsNativeBlocks) && (!entry.documentType || entry.documentType === session?.documentType))
                 components[entry.type] = entry.view;
         }
         return components;
@@ -379,9 +382,12 @@ ListView {
         id: sourceView
         Text {
             property string sourceMarkdown: ""
+            property string sourceType: ""
+            property string sourceId: ""
+            objectName: view.session?.blockNative ? "unsupportedNativeBlock_" + sourceId : ""
             readonly property real firstLineCenter: 12
             readonly property Item editor: null
-            text: view.visualExport ? qsTr("Static source · visual block not supported") + "\n" + sourceMarkdown : sourceMarkdown
+            text: view.session?.blockNative ? qsTr("Unsupported native block · %1 (%2)").arg(sourceType).arg(sourceId) + "\n" + sourceMarkdown : view.visualExport ? qsTr("Static source · visual block not supported") + "\n" + sourceMarkdown : sourceMarkdown
             textFormat: Text.PlainText
             font: view.codeFont
             color: view.foreground
@@ -657,7 +663,7 @@ ListView {
     function removeRange(text: string): bool {
         const first = itemAtIndex(rangeStart);
         const last = itemAtIndex(rangeEnd);
-        if (!blocks.editable || !first || !last)
+        if (!markdownEditing || !first || !last)
             return false;
         const row = rangeStart;
         const from = blocks.blockAt(row);
@@ -955,6 +961,8 @@ ListView {
         reveal = anchor;
     }
     function insertAfter(id: string, markdown: string): string {
+        if (!markdownEditing)
+            return "";
         const created = blocks.insertAfter(id, markdown, session.revision);
         if (created) {
             activeBlockId = created;
@@ -964,7 +972,7 @@ ListView {
         return created;
     }
     function beginDrag(id: string, scenePoint: point): void {
-        if (!blocks.editable)
+        if (!markdownEditing)
             return;
         // A fast drag on the grip can start selecting text before the grip takes it over.
         clearRange();
@@ -1082,7 +1090,7 @@ ListView {
         onActivated: view.copyRange()
     }
     Keys.onShortcutOverride: event => {
-        if (blockNavigationDirection(event) || (hasBlockFocus && event.matches(StandardKey.Copy)) || (blocks.editable && event.matches(StandardKey.Paste) && hasImageToPaste()))
+        if (blockNavigationDirection(event) || (hasBlockFocus && event.matches(StandardKey.Copy)) || (markdownEditing && event.matches(StandardKey.Paste) && hasImageToPaste()))
             event.accepted = true;
     }
     Keys.onPressed: event => {
@@ -1092,7 +1100,7 @@ ListView {
             event.accepted = true;
             return;
         }
-        if (blocks.editable && event.matches(StandardKey.Paste) && hasImageToPaste()) {
+        if (markdownEditing && event.matches(StandardKey.Paste) && hasImageToPaste()) {
             pasteImage(activeBlockId);
             event.accepted = true;
             return;
@@ -1130,6 +1138,13 @@ ListView {
         }
         if (!hasRange)
             return;
+        if (!markdownEditing) {
+            if (event.key === Qt.Key_Escape) {
+                clearRange();
+                event.accepted = true;
+            }
+            return;
+        }
         const horizontal = event.key === Qt.Key_Left || event.key === Qt.Key_Right;
         const vertical = event.key === Qt.Key_Up || event.key === Qt.Key_Down;
         if (keyboardSelection && (horizontal || vertical)) {
@@ -1209,7 +1224,7 @@ ListView {
         objectName: "imageDropArea"
         parent: view
         anchors.fill: parent
-        enabled: view.blocks.editable
+        enabled: view.markdownEditing
         function images(urls: list<url>): list<url> {
             return urls.filter(url => view.acceptsImage(url));
         }
