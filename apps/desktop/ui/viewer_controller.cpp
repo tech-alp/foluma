@@ -558,6 +558,7 @@ bool ViewerController::startVisualExport(const QString &format, const QUrl &dest
     QFile input(request);
     if (!input.open(QIODevice::WriteOnly | QIODevice::NewOnly) || input.write(bytes) != bytes.size() ||
         !input.flush()) {
+        input.close();
         visualStage_.reset();
         report(tr("Could not write the private export snapshot."));
         return false;
