@@ -115,6 +115,8 @@ Odak görünümünde durum seçilir, inceleme işareti değiştirilir ve not yaz
 
 Açıklama önizlemesi salt okunur Markdown'dır; kaynak sekmesi Markdown işaretlerini ve `foluma`/`json` kod bloklarındaki JSON anahtar/değerlerini renklendirir. Diğer kod dilleri çalıştırılmaz ve dil özelinde renklendirilmez. Renklendirme doğrulayıcı değildir; kaynak ve metadata sözleşmesi değişmez. Liste ve alıntı içindeki kod sınırları aynı cmark ayrıştırıcısından gelir.
 
+Belge odaktayken macOS’ta ⌘⌥↑/↓, diğer sistemlerde Ctrl+Alt+↑/↓ blok seçimine geçer. ↑/↓ metin, görsel ve eklenti blokları arasında dolaşır; Enter seçili bloktaki metni veya ilk erişilebilen denetimi açar. Kopyala seçili bloğun kaynağını alır. Markdown belgelerinde Option/Alt+↑/↓ bloğu taşır, Escape blok seçimini bırakır. Aynı taşıma komutları komut paletinde de vardır ve belge geçmişinde tek bir geri alma adımıdır.
+
 Görev listesinde ok tuşları seçim yapar; `▶` ve kalın yazı seçimi, ayrı çerçeve klavye odağını gösterir. Durumlar renk yanında `○ Açık`, `◐ Yapılıyor`, `✓ Tamamlandı` metniyle gösterilir. Tab ile uzun açıklamadan nota geçiş ve kaynakta klavye gezinmesi imleci görünür alana taşır.
 
 Bağlantı tıklaması host'a istek iletir. Örnek host yalnız geçerli HTTP(S) adreslerini bir onay penceresinde gösterir; tarayıcı ancak **Tarayıcıda aç** seçilince açılır. Görsel, HTML, dosya URL'si veya betik üzerinden kaynak yüklenmez. [Sunum örneği](tests/fixtures/presentation-plan.md) zengin açıklamaları içerir.

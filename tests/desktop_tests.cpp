@@ -3953,6 +3953,62 @@ private slots:
         QCOMPARE(ui.host.path(), ui.file.fileName());
     }
 
+    void keyboardAndPaletteMoveTheSameBlock()
+    {
+        const QByteArray source = "# Keyboard editing\n\nFirst line\n\nSecond **section**\n\nThird line\n";
+        DesktopUi ui;
+        QVERIFY(ui.open(source, {1240, 800}));
+        auto *model = ui.host.model();
+        auto *page = ui.item("documentScroll");
+        auto *first = ui.editor("First line");
+        QVERIFY(page && first);
+        const auto id = model->blocks()->idAt(2);
+        QTest::mouseClick(ui.window, Qt::LeftButton, Qt::NoModifier, ui.at(first, 0));
+        ui.typeText("New ");
+        QTest::keyClick(ui.window, Qt::Key_Down, Qt::ControlModifier | Qt::AltModifier);
+        QTRY_VERIFY(page->property("hasBlockFocus").toBool());
+        QCOMPARE(page->property("activeBlockId").toString(), id);
+        QTRY_VERIFY(model->source().contains("New First line"));
+        const auto inOrder = model->source();
+        const auto revision = model->revision();
+
+        QTest::keyClick(ui.window, Qt::Key_Up, Qt::AltModifier);
+        QTRY_COMPARE(model->blocks()->idAt(1), id);
+        QCOMPARE(model->revision(), revision + 1);
+        QCOMPARE(page->property("activeBlockId").toString(), id);
+        // Native CI can expose a window without making it the foreground application.
+        if (ui.window->isActive()) {
+            QTest::keySequence(ui.window, QKeySequence(QKeySequence::Undo));
+        }
+        else {
+            QVERIFY(model->undo());
+        }
+        QTRY_COMPARE(model->source(), inOrder);
+        QCOMPARE(model->blocks()->idAt(2), id);
+
+        if (ui.window->isActive()) {
+            QTest::keyClick(ui.window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+        }
+        else {
+            QVERIFY(QMetaObject::invokeMethod(ui.window, "openCommandPalette"));
+        }
+        QTRY_VERIFY(ui.shown("commandPaletteSearch"));
+        ui.typeText("move block down");
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_COMPARE(model->blocks()->idAt(3), id);
+        QTRY_VERIFY(!ui.shown("commandPaletteSearch"));
+        QTRY_VERIFY(page->property("hasBlockFocus").toBool());
+
+        const auto capture = qEnvironmentVariable("FOLUMA_EDITOR_CAPTURE");
+        if (!capture.isEmpty()) {
+            QVERIFY(ui.window->grabWindow().save(QDir(capture).filePath("Foluma-Editor-Keyboard-Focus.png")));
+        }
+        QTest::keyClick(ui.window, Qt::Key_Return);
+        QTRY_VERIFY(!page->property("hasBlockFocus").toBool());
+        QTRY_VERIFY(ui.window->activeFocusItem()->objectName().startsWith("blockEditor_"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join("\n")));
+    }
+
     void commandPaletteChangesTheBlockWithTheCaret()
     {
         DesktopUi ui;

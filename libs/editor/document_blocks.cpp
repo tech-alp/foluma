@@ -6,6 +6,8 @@
 #include <QRegularExpression>
 #include <algorithm>
 #include <foluma/block_document.hpp>
+#include <string_view>
+#include <unordered_set>
 
 namespace foluma::quick
 {
@@ -148,6 +150,7 @@ std::vector<DocumentBlocks::Row> DocumentBlocks::current() const
         return result;
     }
     if (const auto *document = dynamic_cast<const BlockDocument *>(state.model.get())) {
+        result.reserve(document->blocks.size());
         for (const auto &node : document->blocks) {
             const auto json = QByteArray::fromStdString(node.properties.dump());
             Row row;
@@ -163,6 +166,7 @@ std::vector<DocumentBlocks::Row> DocumentBlocks::current() const
         }
         return result;
     }
+    result.reserve(state.blocks.size());
     for (const auto &block : state.blocks) {
         result.push_back({
             .block = block,
@@ -177,14 +181,21 @@ std::vector<DocumentBlocks::Row> DocumentBlocks::current() const
 void DocumentBlocks::sync()
 {
     auto next = current();
-    const auto has = [](const std::vector<Row> &rows, const std::string &id) {
-        return std::ranges::find(rows, id, [](const Row &r) { return r.block.id; }) != rows.end();
-    };
-    for (auto i = static_cast<int>(rows_.size()) - 1; i >= 0; --i) {
-        if (!has(next, rows_[static_cast<std::size_t>(i)].block.id)) {
-            beginRemoveRows({}, i, i);
-            rows_.erase(rows_.begin() + i);
-            endRemoveRows();
+    const auto id = [](const Row &row) -> const std::string & { return row.block.id; };
+    // Typing and undo usually retain the same identities in order. When structure changes,
+    // index the new IDs once rather than scanning the document per old row.
+    if (!rows_.empty() && !std::ranges::equal(rows_, next, {}, id, id)) {
+        std::unordered_set<std::string_view> incoming;
+        incoming.reserve(next.size());
+        for (const auto &row : next) {
+            incoming.insert(id(row));
+        }
+        for (auto i = static_cast<int>(rows_.size()) - 1; i >= 0; --i) {
+            if (!incoming.contains(id(rows_[static_cast<std::size_t>(i)]))) {
+                beginRemoveRows({}, i, i);
+                rows_.erase(rows_.begin() + i);
+                endRemoveRows();
+            }
         }
     }
     for (std::size_t i = 0; i < next.size(); ++i) {
@@ -233,14 +244,18 @@ QString DocumentBlocks::idAt(int row) const
 }
 QVariantMap DocumentBlocks::block(const QString &id) const
 {
-    const auto row = indexOf(id);
-    if (row < 0) {
+    return blockAt(indexOf(id));
+}
+QVariantMap DocumentBlocks::blockAt(int row) const
+{
+    const auto item = index(row);
+    if (!item.isValid()) {
         return {};
     }
     QVariantMap result;
     const auto names = roleNames();
     for (auto it = names.begin(); it != names.end(); ++it) {
-        result.insert(QString::fromUtf8(it.value()), data(index(row), it.key()));
+        result.insert(QString::fromUtf8(it.value()), data(item, it.key()));
     }
     return result;
 }

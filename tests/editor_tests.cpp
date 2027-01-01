@@ -1,4 +1,8 @@
+#include <QAbstractItemModelTester>
+#include <QClipboard>
 #include <QFile>
+#include <QGuiApplication>
+#include <QInputMethodEvent>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -62,6 +66,149 @@ private slots:
         QVERIFY(document.undo());
         QCOMPARE(document.source().toStdString(), source);
         QVERIFY(document.redo());
+    }
+    void rowAccessAndModelSignalsKeepStableIdentities()
+    {
+        DocumentSession document(
+            std::make_shared<Session>(std::make_shared<MarkdownCodec>(Registry{}), "One\n\nTwo\n\nThree\n"));
+        auto *blocks = document.blocks();
+        QAbstractItemModelTester contract(blocks, QAbstractItemModelTester::FailureReportingMode::QtTest);
+        const auto middle = blocks->idAt(1);
+        QCOMPARE(blocks->blockAt(1), blocks->block(middle));
+        QVERIFY(blocks->blockAt(-1).isEmpty());
+        QVERIFY(blocks->blockAt(blocks->rowCount()).isEmpty());
+        const QPersistentModelIndex persistent(blocks->index(1));
+        QSignalSpy changed(blocks, &QAbstractItemModel::dataChanged);
+        QSignalSpy moved(blocks, &QAbstractItemModel::rowsMoved);
+        QSignalSpy removed(blocks, &QAbstractItemModel::rowsRemoved);
+        QSignalSpy inserted(blocks, &QAbstractItemModel::rowsInserted);
+        QVERIFY(blocks->setContent(middle, "Edited", document.revision()));
+        QCOMPARE(changed.size(), 1);
+        QVERIFY(moved.isEmpty() && removed.isEmpty() && inserted.isEmpty());
+        QVERIFY(persistent.isValid());
+        QCOMPARE(persistent.data(DocumentBlocks::Id).toString(), middle);
+        QVERIFY(blocks->move(middle, blocks->idAt(0), document.revision()));
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(persistent.row(), 0);
+        QCOMPARE(blocks->blockAt(0).value("content").toString(), "Edited");
+        QVERIFY(blocks->remove({middle}, document.revision()));
+        QCOMPARE(removed.size(), 1);
+        QVERIFY(!persistent.isValid());
+        QVERIFY(document.undo());
+        QCOMPARE(inserted.size(), 1);
+        QCOMPARE(blocks->idAt(0), middle);
+    }
+    void keyboardCanReachAnExtensionBetweenTextBlocks()
+    {
+        Registry registry;
+        registry.add(example::milestoneBlock());
+        const std::string source =
+            "Read **this**.\n\n~~~foluma-milestone\npending\nCheck the result\n~~~\n\nNext paragraph.\n";
+        DocumentSession document(
+            std::make_shared<Session>(std::make_shared<MarkdownCodec>(std::move(registry)), source));
+        QQmlEngine engine;
+        QQmlComponent component(&engine, "Foluma.Examples.Blocks", "MilestoneDocument");
+        const std::unique_ptr<QObject> object(
+            component.createWithInitialProperties({{"session", QVariant::fromValue(&document)}}));
+        QVERIFY2(object, qPrintable(component.errorString()));
+        QQuickWindow window;
+        window.resize(600, 240);
+        auto *view = qobject_cast<QQuickItem *>(object.get());
+        QVERIFY(view);
+        view->setParentItem(window.contentItem());
+        view->setSize(window.size());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto first = document.blocks()->idAt(0);
+        const auto cardId = document.blocks()->idAt(1);
+        const auto last = document.blocks()->idAt(2);
+        QVERIFY(QMetaObject::invokeMethod(view, "focusTextAt", Q_ARG(QString, first), Q_ARG(int, 0)));
+        QTRY_COMPARE(view->property("activeBlockId").toString(), first);
+        // Left/Right still belong to the active text editor.
+        QTest::keyClick(&window, Qt::Key_Right);
+        QCOMPARE(view->property("activeBlockId").toString(), first);
+        QVERIFY(!view->property("hasBlockFocus").toBool());
+        QInputMethodEvent composing(QStringLiteral("é"), {});
+        QVERIFY(window.activeFocusItem());
+        QCoreApplication::sendEvent(window.activeFocusItem(), &composing);
+        QTRY_VERIFY(window.activeFocusItem()->property("inputMethodComposing").toBool());
+        QTest::keyClick(&window, Qt::Key_Down, Qt::ControlModifier | Qt::AltModifier);
+        QCOMPARE(view->property("activeBlockId").toString(), first);
+        QVERIFY(!view->property("hasBlockFocus").toBool());
+        QInputMethodEvent cancelComposition;
+        QCoreApplication::sendEvent(window.activeFocusItem(), &cancelComposition);
+        QTRY_VERIFY(!window.activeFocusItem()->property("inputMethodComposing").toBool());
+        // Cocoa can identify a dedicated physical arrow as a keypad key.
+        QTest::keyClick(&window, Qt::Key_Down, Qt::ControlModifier | Qt::AltModifier | Qt::KeypadModifier);
+        QTRY_COMPARE(view->property("activeBlockId").toString(), cardId);
+        QTRY_VERIFY(view->property("hasBlockFocus").toBool());
+        QTRY_VERIFY(findItem(view, "focusedBlock_" + cardId) && findItem(view, "focusedBlock_" + cardId)->isVisible());
+        // Keep the native integration test from changing the user's system clipboard.
+        if (QGuiApplication::platformName() == "offscreen") {
+            QTest::keySequence(&window, QKeySequence(QKeySequence::Copy));
+            QCOMPARE(QGuiApplication::clipboard()->text(), "~~~foluma-milestone\npending\nCheck the result\n~~~");
+        }
+        QTest::keyClick(&window, Qt::Key_Down);
+        QTRY_COMPARE(view->property("activeBlockId").toString(), last);
+        QTest::keyClick(&window, Qt::Key_Up);
+        QTRY_COMPARE(view->property("activeBlockId").toString(), cardId);
+        QTest::keyClick(&window, Qt::Key_Return);
+        QTRY_VERIFY(window.activeFocusItem() && window.activeFocusItem()->objectName() == "milestoneToggle");
+        QVERIFY(!view->property("hasBlockFocus").toBool());
+        QCOMPARE(document.revision(), 0);
+        // A second Enter activates the focused control, an ordinary document edit.
+        QTest::keyClick(&window, Qt::Key_Return);
+        QTRY_VERIFY(document.source().contains("\ndone\n"));
+        QCOMPARE(document.revision(), 1);
+        QVERIFY(document.undo());
+        QCOMPARE(document.source().toStdString(), source);
+        QTest::keyClick(&window, Qt::Key_Down, Qt::ControlModifier | Qt::AltModifier);
+        QTRY_COMPARE(view->property("activeBlockId").toString(), last);
+        QVERIFY(view->property("hasBlockFocus").toBool());
+
+        QQuickItem outside(window.contentItem());
+        outside.forceActiveFocus();
+        QTRY_VERIFY(!view->property("hasBlockFocus").toBool());
+        QTest::keyClick(&window, Qt::Key_Up, Qt::ControlModifier | Qt::AltModifier);
+        QCOMPARE(view->property("activeBlockId").toString(), last);
+    }
+    void selectingADistantBlockScrollsWithoutKeepingEveryDelegate()
+    {
+        std::string source;
+        for (int i = 0; i < 220; ++i) {
+            source += "Paragraph " + std::to_string(i) + ".\n\n";
+        }
+        DocumentSession document(std::make_shared<Session>(std::make_shared<MarkdownCodec>(Registry{}), source));
+        QQmlEngine engine;
+        QQmlComponent component(&engine, "Foluma.Editor", "DocumentView");
+        const std::unique_ptr<QObject> object(
+            component.createWithInitialProperties({{"session", QVariant::fromValue(&document)}}));
+        QVERIFY2(object, qPrintable(component.errorString()));
+        QQuickWindow window;
+        window.resize(600, 320);
+        auto *view = qobject_cast<QQuickItem *>(object.get());
+        QVERIFY(view);
+        view->setParentItem(window.contentItem());
+        view->setSize(window.size());
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto id = document.blocks()->idAt(215);
+        QVERIFY(!findItem(view, "block_" + id));
+        bool selected = false;
+        QVERIFY(QMetaObject::invokeMethod(view, "selectBlock", Q_RETURN_ARG(bool, selected), Q_ARG(QString, id)));
+        QVERIFY(selected);
+        QTRY_VERIFY(findItem(view, "focusedBlock_" + id));
+        QTRY_VERIFY(!findItem(view, "block_" + document.blocks()->idAt(0)));
+        QCOMPARE(view->property("activeBlockId").toString(), id);
+        QVERIFY(view->property("contentY").toReal() > 0);
+        QCOMPARE(document.revision(), 0);
+        const auto following = document.blocks()->idAt(216);
+        QVERIFY(document.blocks()->remove({id}, document.revision()));
+        QTRY_COMPARE(view->property("activeBlockId").toString(), following);
+        QVERIFY(view->property("hasBlockFocus").toBool());
+        QTest::keyClick(&window, Qt::Key_Escape);
+        QTRY_VERIFY(!view->property("hasBlockFocus").toBool());
+        QCOMPARE(document.revision(), 1);
     }
     void externalBlockRendersAndEditsOneSharedMarkdownSession()
     {

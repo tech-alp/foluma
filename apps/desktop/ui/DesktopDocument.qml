@@ -400,6 +400,19 @@ Item {
             for (const entry of blockEntries)
                 add(qsTr("Add"), entry.label, entry.symbol, "", () => addBlock(entry));
         }
+        if (page.visible && page.count) {
+            const group = qsTr("Block");
+            const target = page.activeBlockId;
+            add(group, qsTr("Select previous block"), "arrow-up", page.previousBlockShortcut, () => page.selectAdjacentBlock(-1));
+            add(group, qsTr("Select next block"), "arrow-down", page.nextBlockShortcut, () => page.selectAdjacentBlock(1));
+            if (target && !page.hasRange) {
+                add(group, qsTr("Copy block source"), "copy", "", () => page.copyBlock(target));
+                if (page.blockMoveTarget(target, -1) >= 0)
+                    add(group, qsTr("Move block up"), "arrow-up", "", () => page.moveBlockBy(target, -1));
+                if (page.blockMoveTarget(target, 1) >= 0)
+                    add(group, qsTr("Move block down"), "arrow-down", "", () => page.moveBlockBy(target, 1));
+            }
+        }
         const group = qsTr("Document");
         if (!model.diagnostic)
             add(group, qsTr("Export PDF…"), "export", "", () => doc.choosePdf());

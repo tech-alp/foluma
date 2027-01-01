@@ -77,17 +77,46 @@ BlockSweep {
         if (draft.item)
             draft.item.editor.forceActiveFocus(Qt.OtherFocusReason);
     }
-    function focusTextOffset(offset: int): void {
+    function focusTextOffset(offset: int): bool {
         const editor = body.item?.editor;
         if (!editor)
-            return;
-        if (body.item.table) {
-            body.item.openCell(offset < 0);
-            return;
-        }
+            return false;
+        if (body.item.table)
+            return body.item.openCell(offset < 0);
         editor.forceActiveFocus(Qt.OtherFocusReason);
         editor.deselect();
         editor.cursorPosition = offset < 0 ? editor.length : Math.min(offset, editor.length);
+        return true;
+    }
+
+    function focusBlockContents(): void {
+        const contents = body.item as Item;
+        if (!contents || focusTextOffset(0))
+            return;
+        // Enter reaches the first tabbable control in an extension, never another block.
+        const next = contents.nextItemInFocusChain(true);
+        for (let item = next; item; item = item.parent) {
+            if (item === contents) {
+                next.forceActiveFocus(Qt.TabFocusReason);
+                return;
+            }
+        }
+        // macOS may omit buttons from the normal Tab chain. An explicit Enter still lets
+        // the user enter this block, without changing system or application Tab behavior.
+        firstKeyboardControl(contents)?.forceActiveFocus(Qt.TabFocusReason);
+    }
+
+    function firstKeyboardControl(item: Item): Item {
+        if (!item.visible || !item.enabled)
+            return null;
+        if (item.activeFocusOnTab || (item.focusPolicy & Qt.TabFocus))
+            return item;
+        for (const child of item.children) {
+            const control = firstKeyboardControl(child);
+            if (control)
+                return control;
+        }
+        return null;
     }
 
     function renderedOffset(raw: int): int {
@@ -174,7 +203,7 @@ BlockSweep {
     }
     width: view.blockWidth
     // Items of a checklist are blocks of their own, but stand as close as the items of any list.
-    readonly property bool tight: blockType === "check" && (draft.active ? view.draftPrefix.startsWith("- [") : (view.revision, view.blocks.block(view.blocks.idAt(index + 1)).blockType === "check"))
+    readonly property bool tight: blockType === "check" && (draft.active ? view.draftPrefix.startsWith("- [") : (view.revision, view.blocks.blockAt(index + 1).blockType === "check"))
     readonly property real rowHeight: tight ? Math.max(body.height - 1, commentMarker.height) : Math.max(body.height, 28) + 8
     height: rowHeight + (draft.active ? view.spacing + draft.height : 0)
     opacity: view.dragBlockId && index >= view.dragRow && index < view.dragRow + view.dragCount ? 0.4 : 1
@@ -182,6 +211,18 @@ BlockSweep {
     // Covers the gutter too, so the pointer can travel from the text to the icons.
     HoverHandler {
         id: pointer
+    }
+    Rectangle {
+        objectName: "focusedBlock_" + block.blockId
+        visible: block.view.hasBlockFocus && block.view.activeBlockId === block.blockId
+        x: body.x - 6
+        width: block.width - x
+        height: block.rowHeight
+        radius: block.view.viewTheme.radiusSmall
+        color: "transparent"
+        border.color: block.view.accent
+        border.width: 1
+        Accessible.ignored: true
     }
     Rectangle {
         objectName: "blockRange_" + block.blockId
@@ -202,8 +243,9 @@ BlockSweep {
         // Text selected in a view of a plugin ends the selection of the document, as in any other block.
         onActiveFocusChanged: {
             if (activeFocus && block.customBody && block.customBody !== block.view.blockViews["view-source"]) {
-                view.clearRange();
-                view.clearSelection();
+                block.view.clearRange();
+                block.view.clearSelection();
+                block.view.activeBlockId = block.blockId;
             }
         }
         sourceComponent: block.customBody ?? (block.blockType === "image" ? imageBody : textBody)

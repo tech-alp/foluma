@@ -70,6 +70,11 @@ ListView {
     signal localCommentsRequested(string blockId)
 
     property string activeBlockId
+    // Structural selection uses the caret's identity and an explicit focus target outside the delegates.
+    readonly property bool hasBlockFocus: blockKeyboardTarget.activeFocus && !!activeBlockId && !hasRange && !selectedImageId
+    readonly property string previousBlockShortcut: "Ctrl+Alt+Up"
+    readonly property string nextBlockShortcut: "Ctrl+Alt+Down"
+    onSessionChanged: blockKeyboardTarget.focus = false
     // Set by a key press and cleared by the next pointer move: a resting pointer shows no block tools while typing.
     property bool keyboardUsed: false
     HoverHandler {
@@ -119,6 +124,15 @@ ListView {
         forceLayout();
         if (from < 0 || !activeFocus || hasRange || selectedImageId)
             return;
+        if (hasBlockFocus) {
+            if (blocks.indexOf(activeBlockId) >= 0)
+                return;
+            if (!selectBlock(blocks.idAt(Math.min(from, count - 1)))) {
+                activeBlockId = "";
+                blockKeyboardTarget.focus = false;
+            }
+            return;
+        }
         // Written in again already, in a block or in a draft.
         if (draftAfterId || itemAtIndex(blocks.indexOf(activeBlockId))?.editing)
             return;
@@ -139,6 +153,7 @@ ListView {
         const item = itemAtIndex(blocks.indexOf(activeBlockId));
         if (item?.editing)
             item.releaseEditorFocus();
+        blockKeyboardTarget.focus = false;
         forceActiveFocus();
     }
     // Keeps the caret of the focused editor in the part of the page that nothing covers.
@@ -256,7 +271,7 @@ ListView {
         if (isOnlyText(row))
             return;
         // Markdown cannot start with an empty paragraph, so of two empty lines at the top the second one goes.
-        const next = row === 0 ? blocks.block(blocks.idAt(1)) : null;
+        const next = row === 0 ? blocks.blockAt(1) : null;
         const gone = next?.blockType === "paragraph" && !next.content ? next.blockId : id;
         if (blocks.remove([gone], session.revision))
             focusTextAt(blocks.idAt(Math.max(0, row - 1)), row > 0 ? -1 : 0);
@@ -269,7 +284,7 @@ ListView {
         if (current.blockType !== "paragraph")
             return false;
         if (whole) {
-            const next = blocks.block(blocks.idAt(1));
+            const next = blocks.blockAt(1);
             // Empty lines alone are not a document: the text goes, its block stays.
             if (isOnlyText(row) || (row === 0 && next.blockType === "paragraph" && !next.content))
                 return false;
@@ -387,7 +402,7 @@ ListView {
     function sectionAnchor(taskId: string): var {
         const rows = Array.from({
             length: blocks.rowCount()
-        }, (_, row) => blocks.block(blocks.idAt(row))).filter(data => data.taskId === taskId);
+        }, (_, row) => blocks.blockAt(row)).filter(data => data.taskId === taskId);
         if (!rows.length)
             return {};
         const quote = rows.map((data, at) => at ? data.markdown.trim() : data.content).join("\n\n");
@@ -513,7 +528,7 @@ ListView {
         for (let row = rangeStart; hasRange && row <= rangeEnd; ++row) {
             const item = itemAtIndex(row);
             const part = spanPart(row);
-            parts.push(item ? item.markdownSlice(part.from, part.to) : blocks.block(blocks.idAt(row)).markdown);
+            parts.push(item ? item.markdownSlice(part.from, part.to) : blocks.blockAt(row).markdown);
         }
         return parts;
     }
@@ -552,7 +567,7 @@ ListView {
     function spanTexts(format: string): var {
         const texts = [];
         for (let row = rangeStart; hasRange && row <= rangeEnd; ++row) {
-            const data = blocks.block(blocks.idAt(row));
+            const data = blocks.blockAt(row);
             const kind = textKind(data.blockType);
             if (!kind || blockViewFor(data.blockType, data.extensionType))
                 continue;
@@ -625,8 +640,8 @@ ListView {
         if (!blocks.editable || !first || !last)
             return false;
         const row = rangeStart;
-        const from = blocks.block(blocks.idAt(row));
-        const to = blocks.block(blocks.idAt(rangeEnd));
+        const from = blocks.blockAt(row);
+        const to = blocks.blockAt(rangeEnd);
         // A task heading of which nothing is selected stays as it is.
         const untouched = to.blockType === "task" && rangeTo === 0;
         const rows = [];
@@ -685,6 +700,50 @@ ListView {
         if (row >= 0)
             showRow(row);
     }
+    function selectBlock(id: string): bool {
+        if (blocks.indexOf(id) < 0 || composingText || !commitActiveEdit())
+            return false;
+        const row = blocks.indexOf(id);
+        if (row < 0)
+            return false;
+        clearRange();
+        clearSelection();
+        selectedImageId = "";
+        activeBlockId = id;
+        blockKeyboardTarget.forceActiveFocus(Qt.OtherFocusReason);
+        keyboardUsed = true;
+        showRow(row);
+        forceLayout();
+        Accessible.announce(qsTr("Block %1 of %2").arg(row + 1).arg(count), Accessible.Polite);
+        return true;
+    }
+    function selectAdjacentBlock(direction: int): bool {
+        const row = blocks.indexOf(activeBlockId);
+        const next = row < 0 ? 0 : Math.max(0, Math.min(count - 1, row + direction));
+        return (!hasBlockFocus || next !== row) && selectBlock(blocks.idAt(next));
+    }
+    function copyBlock(id: string): void {
+        const source = blocks.block(id).markdown;
+        if (source)
+            copyText(source);
+    }
+    function blockMoveTarget(id: string, direction: int): int {
+        const row = blocks.indexOf(id);
+        if (row < 0 || (direction !== -1 && direction !== 1) || !blocks.editable || session.blockNative)
+            return -1;
+        const task = blocks.blockAt(row).blockType === "task";
+        for (let target = row + direction; target >= 0 && target < count; target += direction) {
+            if (!task || blocks.blockAt(target).blockType === "task")
+                return target;
+        }
+        return -1;
+    }
+    function moveBlockBy(id: string, direction: int): bool {
+        if (!commitActiveEdit() || !moveBlockBeside(id, blockMoveTarget(id, direction)))
+            return false;
+        selectBlock(id);
+        return true;
+    }
     // Each editable block owns one TextEdit. At its edge, transfer the caret
     // to the next text block without focusing non-text views such as embedded views.
     function moveCaretToAdjacentBlock(id: string, direction: int, x: real, horizontal: bool): bool {
@@ -695,7 +754,7 @@ ListView {
     // Next row after `from` that has text to put the caret in, or -1.
     function textRow(from: int, direction: int): int {
         for (let row = from + direction; row >= 0 && row < count; row += direction) {
-            const data = blocks.block(blocks.idAt(row));
+            const data = blocks.blockAt(row);
             if (data.blockType !== "image" && !blockViewFor(data.blockType, data.extensionType))
                 return row;
         }
@@ -721,7 +780,7 @@ ListView {
     property var keyboardSelection: null
     function keyboardSelectionNeighbor(from: int, direction: int): var {
         for (let row = from + direction; row >= 0 && row < count; row += direction) {
-            const data = blocks.block(blocks.idAt(row));
+            const data = blocks.blockAt(row);
             if (data.blockType === "image" || data.blockType === "table" || blockViewFor(data.blockType, data.extensionType))
                 continue;
             showRow(row);
@@ -769,7 +828,7 @@ ListView {
             }
         ];
         for (const end of ends) {
-            const data = blocks.block(blocks.idAt(end.row));
+            const data = blocks.blockAt(end.row);
             const item = itemAtIndex(end.row);
             if (!item || data.blockType === "image" || data.blockType === "table" || blockViewFor(data.blockType, data.extensionType))
                 return;
@@ -835,7 +894,7 @@ ListView {
     }
     function showTask(taskId: string): void {
         for (let row = 0; row < count; ++row) {
-            const data = blocks.block(blocks.idAt(row));
+            const data = blocks.blockAt(row);
             if (data.blockType === "task" && data.taskId === taskId) {
                 activeBlockId = data.blockId;
                 positionViewAtIndex(row, ListView.Beginning);
@@ -896,7 +955,7 @@ ListView {
         const at = shown.mapFromItem(null, scenePoint.x, scenePoint.y);
         dragGrab = Qt.point(at.x, at.y);
         let end = row + 1;
-        while (data.blockType === "task" && end < count && blocks.block(blocks.idAt(end)).taskId === data.taskId)
+        while (data.blockType === "task" && end < count && blocks.blockAt(end).taskId === data.taskId)
             ++end;
         dragRow = row;
         dragCount = end - row;
@@ -932,18 +991,21 @@ ListView {
         const from = blocks.indexOf(id);
         if (from < 0 || to < 0 || to === from || to === from + 1 || dragRevision !== session.revision)
             return;
-        const moved = blocks.block(id);
-        let ok = false;
-        if (moved.blockType === "task") {
-            const near = blocks.block(blocks.idAt(to > from ? to - 1 : to));
-            ok = moveTask(moved.taskId, near.taskId || "", to > from);
-        } else {
-            ok = blocks.move(id, blocks.idAt(to > from ? to - 1 : to), session.revision);
-        }
+        moveBlockBeside(id, to > from ? to - 1 : to);
+    }
+    // Both drag and keyboard reordering go through the same document/plan command.
+    function moveBlockBeside(id: string, row: int): bool {
+        const from = blocks.indexOf(id);
+        const near = blocks.blockAt(row);
+        if (from < 0 || row === from || !near.blockId || !blocks.editable || session.blockNative)
+            return false;
+        const moved = blocks.blockAt(from);
+        const ok = moved.blockType === "task" ? moveTask(moved.taskId, near.taskId || "", row > from) : blocks.move(id, near.blockId, session.revision);
         if (ok) {
             activeBlockId = id;
             Qt.callLater(() => view.showBlock(id));
         }
+        return ok;
     }
 
     clip: true
@@ -980,19 +1042,56 @@ ListView {
         onPressed: mouse => mouse.accepted = mouse.modifiers === Qt.NoModifier
         onClicked: view.clearRange()
     }
-    // Copy arrives as a shortcut, not as a key press, so it needs a Shortcut while blocks are selected.
+    Item {
+        id: blockKeyboardTarget
+        parent: view
+    }
+    // Do not claim text controls' ordinary arrows or clipboard shortcuts.
+    readonly property bool composingText: ((Window.activeFocusItem as TextEdit)?.inputMethodComposing ?? false) || ((Window.activeFocusItem as TextInput)?.inputMethodComposing ?? false)
+    function blockNavigationDirection(event: var): int {
+        const modifiers = event.modifiers & ~Qt.KeypadModifier;
+        if (!visible || !activeFocus || count === 0 || commandMenuActive || composingText || modifiers !== (Qt.ControlModifier | Qt.AltModifier))
+            return 0;
+        return event.key === Qt.Key_Up ? -1 : event.key === Qt.Key_Down ? 1 : 0;
+    }
+    // Text spanning more than one block uses the existing window shortcut.
     Shortcut {
         sequences: [StandardKey.Copy]
         enabled: view.hasRange && view.activeFocus
         onActivated: view.copyRange()
     }
     Keys.onShortcutOverride: event => {
-        if (blocks.editable && event.matches(StandardKey.Paste) && hasImageToPaste())
+        if (blockNavigationDirection(event) || (hasBlockFocus && event.matches(StandardKey.Copy)) || (blocks.editable && event.matches(StandardKey.Paste) && hasImageToPaste()))
             event.accepted = true;
     }
     Keys.onPressed: event => {
+        const blockDirection = blockNavigationDirection(event);
+        if (blockDirection) {
+            selectAdjacentBlock(blockDirection);
+            event.accepted = true;
+            return;
+        }
         if (blocks.editable && event.matches(StandardKey.Paste) && hasImageToPaste()) {
             pasteImage(activeBlockId);
+            event.accepted = true;
+            return;
+        }
+        const modifiers = event.modifiers & ~Qt.KeypadModifier;
+        if (hasBlockFocus) {
+            const vertical = event.key === Qt.Key_Up || event.key === Qt.Key_Down;
+            const direction = event.key === Qt.Key_Up ? -1 : 1;
+            if (event.matches(StandardKey.Copy))
+                copyBlock(activeBlockId);
+            else if (vertical && modifiers === Qt.NoModifier)
+                selectAdjacentBlock(direction);
+            else if (vertical && modifiers === Qt.AltModifier)
+                moveBlockBy(activeBlockId, direction);
+            else if (modifiers === Qt.NoModifier && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter))
+                (itemAtIndex(blocks.indexOf(activeBlockId)) as DocumentBlock)?.focusBlockContents();
+            else if (modifiers === Qt.NoModifier && event.key === Qt.Key_Escape)
+                blockKeyboardTarget.focus = false;
+            else
+                return;
             event.accepted = true;
             return;
         }
@@ -1010,7 +1109,6 @@ ListView {
         }
         if (!hasRange)
             return;
-        const modifiers = event.modifiers & ~Qt.KeypadModifier;
         const horizontal = event.key === Qt.Key_Left || event.key === Qt.Key_Right;
         const vertical = event.key === Qt.Key_Up || event.key === Qt.Key_Down;
         if (keyboardSelection && (horizontal || vertical)) {

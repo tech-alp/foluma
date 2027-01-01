@@ -528,6 +528,30 @@
         <source>PDF exported</source>
         <translation>PDF dışa aktarıldı</translation>
     </message>
+    <message>
+        <source>Block</source>
+        <translation>Blok</translation>
+    </message>
+    <message>
+        <source>Select previous block</source>
+        <translation>Önceki bloğu seç</translation>
+    </message>
+    <message>
+        <source>Select next block</source>
+        <translation>Sonraki bloğu seç</translation>
+    </message>
+    <message>
+        <source>Copy block source</source>
+        <translation>Blok kaynağını kopyala</translation>
+    </message>
+    <message>
+        <source>Move block up</source>
+        <translation>Bloğu yukarı taşı</translation>
+    </message>
+    <message>
+        <source>Move block down</source>
+        <translation>Bloğu aşağı taşı</translation>
+    </message>
 </context>
 <context>
     <name>DesktopHeader</name>
@@ -845,6 +869,10 @@
     <message>
         <source>Write, or press / for types</source>
         <translation>Yaz ya da türler için / tuşuna bas</translation>
+    </message>
+    <message>
+        <source>Block %1 of %2</source>
+        <translation>Blok %1 / %2</translation>
     </message>
 </context>
 <context>

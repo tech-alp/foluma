@@ -247,6 +247,10 @@ Sol panel araması her zaman `surfaceContainerHigh` yüzeyi üzerinde görünür
 
 Kanban sütunu `surfaceContainer`, kartı `surfaceCanvas` ve ince `outlineSubtle` çerçeve alır. Başlık; durum simgesi, ad ve küçük sayaçtan oluşur. Dar görünümde aynı başlık korunur, sütunlar alt alta gelir. Kart başlığı tamamlandığında solmaz; durum simgesi ve grup adı anlamı taşır. Tamamlanmış kartlarda `statusSuccessContainer`/`statusSuccessContent`, çalışılan kartlarda `statusActiveContainer`/`statusActiveContent` kullanılır. Masaüstü ilerleme rengini Material 3 üçüncül rollerinden alır; hata rengiyle karışmaz. İlerleme hesapları belge içeriğini biçimlendirmez veya değiştirmez.
 
+### Klavye ile blok seçimi
+
+Blok seçimi, metin imlecinden ayrıdır. Etkin blok, yalnız belge klavyeyi tutarken `actionPrimary` renginde ince bir odak çizgisi alır. Metin seçimi rengini değiştirmez ve başka bir denetime odaklanınca çizgi kaybolur.
+
 ### Yerel yorumlar
 
 Yerel yorum, ajan notundan ayrı bir işlemdir. Metinde seçim araçlarından, Kanban’da karttaki yorum simgesinden, akışta ise adım notu kartından açılır. Metin bloğunun, Kanban kartının ve akış adımının yanında açık yorum sayısı `ViewCommentButton` ile görünür; düğme yalnız o hedefin yorumlarını açar. Yorum penceresi `RaisedCard` yüzeyini ve `MenuRow` satırlarını kullanır; hedefi kayıp yorumlar genel listede kalır ve gezinme düğmeleri kapanır. Yerel yorumdaki içerik ajana gitmez.
