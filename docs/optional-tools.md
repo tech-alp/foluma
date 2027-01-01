@@ -31,7 +31,9 @@ hash'ini içerir.
 Sonnet ve QuaZip mevcut davranışı koruyarak paylaşımlı derlenir.
 Sonnet'in macOS sağlayıcısı `NSSpellChecker`'dır. Foluma'nın yerel vcpkg
 derlemesi kendi paketindeki `plugins/kf6/sonnet` eklentisini bulur; elle
-`QT_PLUGIN_PATH` tanımlamak gerekmez. Bir ikili dağıtım yapılacaksa paylaşımlı
+`QT_PLUGIN_PATH` tanımlamak gerekmez. Yerel CLI kurulumu da aynı yapılandırılmış
+vcpkg paket dizinini kullanır; bu build dizinini koruyun. Bir ikili dağıtım
+yapılacaksa paylaşımlı
 kütüphaneler, sözlük sağlayıcısı, Qt eklenti dizini ve lisansları ayrıca
 paketlenmelidir. Linux/Windows sağlayıcı ve paket derlemeleri henüz doğrulanmadı.
 

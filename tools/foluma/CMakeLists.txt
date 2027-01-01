@@ -46,5 +46,26 @@ if(APPLE AND NOT CMAKE_INSTALL_RPATH)
     cmake_path(GET foluma_qt_cmake_dir PARENT_PATH foluma_qt_lib_dir)
     set_target_properties(foluma_cli PROPERTIES INSTALL_RPATH "${foluma_qt_lib_dir}")
 endif()
+if(
+    UNIX
+    AND
+    NOT
+    CMAKE_INSTALL_RPATH
+    AND
+    CFORGO_CONFIGURED_PACKAGE_MANAGER
+    STREQUAL
+    "vcpkg"
+    AND
+    (TARGET foluma_spelling OR TARGET foluma_project_archive))
+    # CMake intentionally excludes build-tree libraries from
+    # INSTALL_RPATH_USE_LINK_PATH. A local install reuses this configured
+    # vcpkg prefix; a distribution can provide its own CMAKE_INSTALL_RPATH.
+    set(vcpkg_runtime_root "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+    set(vcpkg_runtime_lib "${vcpkg_runtime_root}/lib")
+    if(IS_DIRECTORY "${vcpkg_runtime_root}/debug/lib")
+        set(vcpkg_runtime_lib "$<IF:$<CONFIG:Debug>,${vcpkg_runtime_root}/debug/lib,${vcpkg_runtime_lib}>")
+    endif()
+    set_property(TARGET foluma_cli APPEND PROPERTY INSTALL_RPATH "${vcpkg_runtime_lib}")
+endif()
 install(TARGETS foluma_cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT FolumaAgent)
 install(DIRECTORY "${foluma_skills_source}/" DESTINATION "${foluma_skills_install}" COMPONENT FolumaAgent)
