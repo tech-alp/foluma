@@ -285,11 +285,13 @@ private slots:
         QVERIFY(QMetaObject::invokeMethod(parent, "open"));
         QTRY_VERIFY(parent->property("visible").toBool());
         QVERIFY(parent->setProperty("selectedFolder", QUrl::fromLocalFile(dir.path())));
-        QTRY_COMPARE_WITH_TIMEOUT(parent->property("selectedFolder").toUrl(), QUrl::fromLocalFile(dir.path()), 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(QDir(parent->property("selectedFolder").toUrl().toLocalFile()).canonicalPath(),
+                                  QDir(dir.path()).canonicalPath(), 2000);
         QVERIFY(QMetaObject::invokeMethod(parent, "accept"));
         QVERIFY(folderName->setProperty("text", "extracted"));
         QTRY_COMPARE(popup->property("zipFile").toUrl(), QUrl::fromLocalFile(zip));
-        QTRY_COMPARE(popup->property("parentFolder").toUrl(), QUrl::fromLocalFile(dir.path()));
+        QTRY_COMPARE(QDir(popup->property("parentFolder").toUrl().toLocalFile()).canonicalPath(),
+                     QDir(dir.path()).canonicalPath());
         QTRY_COMPARE(folderName->property("text").toString(), QStringLiteral("extracted"));
         QTRY_VERIFY(named(window->contentItem(), "packageSubmit") &&
                     named(window->contentItem(), "packageSubmit")->isEnabled());
