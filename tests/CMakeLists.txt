@@ -43,7 +43,12 @@ if(FOLUMA_BUILD_STORYBOARD)
         qavsi_icons_add_phosphor_fonts(foluma_storyboard_desktop_tests ALL BOLD)
         add_test(
             NAME foluma_storyboard_desktop
-            COMMAND foluma_storyboard_desktop_tests editsPortsAndPersistsInTheActualHost timelineDragAndDropPersistsAndRenders)
+            COMMAND
+                foluma_storyboard_desktop_tests
+                editsPortsAndPersistsInTheActualHost
+                timelineDragAndDropPersistsAndRenders
+                workspaceModesKeepOneEditorAndHistory
+                mixedDocumentsKeepEmbeddedStoryboards)
         set_tests_properties(
             foluma_storyboard_desktop
             PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")

@@ -30,7 +30,7 @@ Qan.PortItem {
 
     Rectangle {
         anchors.centerIn: parent
-        width: port.armed || port.activeFocus || port.available ? 12 : 9
+        width: port.armed || port.activeFocus || port.available ? 13 : 10
         height: width
         radius: width / 2
         color: port.connected || port.armed ? port.theme.actionPrimary : port.theme.surfaceCanvas

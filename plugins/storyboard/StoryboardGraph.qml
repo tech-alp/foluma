@@ -53,6 +53,7 @@ Qan.AbstractGraphView {
         centerOnPosition(Qt.point((left + right) / 2, (top + bottom) / 2));
     }
     onWidthChanged: Qt.callLater(fitNodes)
+    onHeightChanged: Qt.callLater(fitNodes)
 
     function usePort(port: StoryboardPort): void {
         if (!editable || !port)
@@ -175,7 +176,7 @@ Qan.AbstractGraphView {
                 context.fillStyle = dotColor;
                 for (let y = 8; y < height; y += 16) {
                     for (let x = 8; x < width; x += 16)
-                        context.fillRect(x, y, 1.5, 1.5);
+                        context.fillRect(x, y, 1.2, 1.2);
                 }
             }
         }

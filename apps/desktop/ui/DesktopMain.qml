@@ -358,6 +358,10 @@ SK.ApplicationWindow {
                 Layout.fillHeight: true
                 controller: window.controller
                 activeTask: document.activeTask
+                storyboardScenes: document.storyboardScenes
+                storyboardAssets: document.storyboardAssets
+                storyboardSelection: document.storyboardSelection
+                onStoryboardSceneRequested: id => document.selectStoryboardScene(id)
                 settingsOpen: settingsPopup.visible
                 onNavigate: taskId => document.navigate(taskId)
                 onPlanRequested: index => window.switchPlan(index)

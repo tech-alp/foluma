@@ -9,6 +9,10 @@ Rectangle {
     required property ViewerController controller
     required property string activeTask
     required property DesktopTheme theme
+    property var storyboardScenes: []
+    property var storyboardAssets: []
+    property string storyboardSelection: ""
+    signal storyboardSceneRequested(string id)
     signal navigate(string taskId)
     signal planRequested(int index)
     signal openRequested
@@ -313,6 +317,64 @@ Rectangle {
                 }
             }
             onClicked: branch.open()
+        }
+        Column {
+            width: branch.width
+            visible: branch.active && nav.storyboardScenes.length > 0
+            spacing: 2
+            Text {
+                x: 14
+                text: qsTr("Scenes")
+                color: nav.theme.surfaceVariantForeground
+                font: nav.theme.uiFont
+                topPadding: 10
+                bottomPadding: 4
+                Accessible.role: Accessible.Heading
+            }
+            Repeater {
+                model: branch.active ? nav.storyboardScenes : []
+                delegate: OutlineItem {
+                    required property var modelData
+                    x: 26
+                    width: branch.width - x - 2
+                    text: modelData.title
+                    symbol: "film-strip"
+                    symbolColor: highlighted ? nav.theme.accentTintForeground : nav.theme.surfaceVariantForeground
+                    objectName: "storyNavScene-" + modelData.id
+                    highlighted: nav.storyboardSelection === modelData.id
+                    background: Rectangle {
+                        radius: nav.theme.radiusSmall
+                        color: parent.highlighted ? nav.theme.accentTint : parent.hovered ? nav.theme.hover : "transparent"
+                        border.width: parent.visualFocus ? 1 : 0
+                        border.color: nav.theme.primary
+                    }
+                    visible: nav.matches(text)
+                    onClicked: nav.storyboardSceneRequested(modelData.id)
+                }
+            }
+            Text {
+                x: 14
+                text: qsTr("Scene files")
+                color: nav.theme.surfaceVariantForeground
+                font: nav.theme.uiFont
+                topPadding: 14
+                bottomPadding: 4
+                Accessible.role: Accessible.Heading
+            }
+            Repeater {
+                model: branch.active ? nav.storyboardAssets : []
+                delegate: OutlineItem {
+                    required property var modelData
+                    x: 26
+                    width: branch.width - x - 2
+                    text: modelData.title
+                    symbol: "code"
+                    iconSize: 16
+                    visible: nav.matches(text)
+                    Accessible.description: modelData.title
+                    onClicked: nav.storyboardSceneRequested(modelData.id)
+                }
+            }
         }
         RowLayout {
             id: progressRow

@@ -11,15 +11,32 @@ BlockExtensionView {
 
     property string documentPath: ""
     readonly property bool editable: session?.editable ?? false
-    readonly property bool wide: width >= 800
+    property bool workspaceMode: false
+    property bool externalControls: false
+    readonly property bool wide: width >= 840
+    readonly property bool docked: workspaceMode && wide
     property bool timelineVisible: false
+    readonly property alias selectedNodeId: graph.selectedId
+    function selectNode(id: string): void {
+        graph.selectedId = id;
+    }
+    function requestRender(): void {
+        if (model.busy)
+            model.cancelRender();
+        else
+            body.confirmRender("");
+    }
+    function requestExport(): void {
+        exportPath.open();
+    }
     property string editError: ""
     property string replacingSource: ""
     readonly property StoryboardModel storyboard: model
     readonly property alias sourceDialog: selectSource
     readonly property alias renderConfirmation: trustRender
-    objectName: "qraftStoryboard"
-    height: workspace.implicitHeight
+    objectName: body.blockId ? "qraftStoryboard" : ""
+    implicitHeight: workspace.implicitHeight
+    height: implicitHeight
     firstLineCenter: 30
 
     StoryboardModel {
@@ -39,223 +56,281 @@ BlockExtensionView {
         }
     }
 
-    ColumnLayout {
-        id: workspace
+    Flickable {
+        id: workspaceScroll
         anchors.fill: parent
-        spacing: 8
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-
-            ViewButton {
-                theme: body.theme
-                text: qsTr("Graph")
-                role: !body.timelineVisible ? ViewButton.Normal : ViewButton.Quiet
-                onClicked: body.timelineVisible = false
-            }
-            ViewButton {
-                theme: body.theme
-                text: qsTr("Timeline")
-                role: body.timelineVisible ? ViewButton.Normal : ViewButton.Quiet
-                objectName: "storyTimelineTab"
-                onClicked: body.timelineVisible = true
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-            ViewButton {
-                theme: body.theme
-                role: ViewButton.Primary
-                text: model.busy ? qsTr("Cancel render") : qsTr("Render preview")
-                objectName: "storyRenderPreview"
-                enabled: model.canRender || model.busy
-                onClicked: model.busy ? model.cancelRender() : body.confirmRender("")
-            }
-            ViewButton {
-                theme: body.theme
-                text: qsTr("Export MP4")
-                objectName: "storyExport"
-                enabled: model.canRender && !model.busy
-                onClicked: exportPath.open()
-            }
+        contentWidth: width
+        contentHeight: workspace.height
+        flickableDirection: Flickable.VerticalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: body.workspaceMode && !body.wide
+        clip: interactive
+        QQC.ScrollBar.vertical: QQC.ScrollBar {
+            policy: body.workspaceMode && !body.wide ? QQC.ScrollBar.AsNeeded : QQC.ScrollBar.AlwaysOff
         }
 
-        GridLayout {
-            Layout.fillWidth: true
-            columns: body.wide ? 2 : 1
-            columnSpacing: 12
-            rowSpacing: 12
+        ColumnLayout {
+            id: workspace
+            width: workspaceScroll.width
+            height: body.docked ? workspaceScroll.height : implicitHeight
+            spacing: body.workspaceMode ? 6 : 8
 
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 6
+                visible: !body.externalControls
 
-                StoryboardPreview {
-                    Layout.fillWidth: true
-                    storyboard: model
+                ViewButton {
                     theme: body.theme
-                    onRenderRequested: body.confirmRender("")
+                    text: qsTr("Graph")
+                    objectName: body.externalControls ? "" : "storyGraphTab"
+                    role: !body.timelineVisible ? ViewButton.Normal : ViewButton.Quiet
+                    onClicked: body.timelineVisible = false
                 }
-                Rectangle {
+                ViewButton {
+                    theme: body.theme
+                    text: qsTr("Timeline")
+                    role: body.timelineVisible ? ViewButton.Normal : ViewButton.Quiet
+                    objectName: body.externalControls ? "" : "storyTimelineTab"
+                    onClicked: body.timelineVisible = true
+                }
+                Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: body.timelineVisible ? Math.max(326, timeline.implicitHeight + 24) : 342
-                    radius: body.theme.radius
-                    color: body.theme.surfaceCanvas
-                    border.color: body.theme.outlineSubtle
-                    clip: true
+                }
+                ViewButton {
+                    theme: body.theme
+                    role: ViewButton.Primary
+                    text: model.busy ? qsTr("Cancel render") : qsTr("Render preview")
+                    objectName: body.externalControls ? "" : "storyRenderPreview"
+                    enabled: model.canRender || model.busy
+                    onClicked: model.busy ? model.cancelRender() : body.confirmRender("")
+                }
+                ViewButton {
+                    theme: body.theme
+                    text: qsTr("Export MP4")
+                    objectName: body.externalControls ? "" : "storyExport"
+                    enabled: model.canRender && !model.busy
+                    onClicked: exportPath.open()
+                }
+            }
 
-                    StoryboardGraph {
-                        id: graph
-                        anchors.fill: parent
-                        anchors.margins: 1
-                        anchors.bottomMargin: graphTools.height + 7
+            GridLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: body.docked
+                Layout.topMargin: body.workspaceMode ? 10 : 0
+                Layout.leftMargin: body.workspaceMode ? 12 : 0
+                Layout.rightMargin: body.workspaceMode && !body.wide ? 12 : 0
+                columns: body.wide ? 2 : 1
+                columnSpacing: 12
+                rowSpacing: 12
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: body.docked
+                    spacing: body.workspaceMode ? 10 : 8
+
+                    StoryboardPreview {
+                        id: previewPanel
+                        Layout.fillWidth: true
+                        Layout.topMargin: body.workspaceMode ? 4 : 0
                         storyboard: model
                         theme: body.theme
-                        editable: body.editable
-                        visible: !body.timelineVisible
+                        viewportHeight: body.docked ? Math.max(180, Math.min(370, Math.round(body.height * 0.39))) : 0
+                        onRenderRequested: body.confirmRender("")
                     }
-                    RowLayout {
-                        id: graphTools
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 6
-                        spacing: 4
-                        visible: !body.timelineVisible
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: body.docked
+                        Layout.minimumHeight: body.docked ? 200 : 0
+                        Layout.preferredHeight: body.timelineVisible ? Math.max(326, timeline.implicitHeight + 24) : body.workspaceMode ? 420 : 342
+                        radius: body.theme.radius
+                        color: body.theme.surfaceCanvas
+                        border.color: body.theme.outlineSubtle
+                        objectName: "storyGraphPanel"
+                        clip: true
 
-                        ViewButton {
-                            id: add
+                        StoryboardGraph {
+                            id: graph
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            anchors.bottomMargin: graphBar.height + 12
+                            storyboard: model
                             theme: body.theme
-                            text: qsTr("+ Add node")
-                            objectName: "storyAddNode"
-                            enabled: body.editable
-                            onClicked: addMenu.open()
-                            SK.Menu {
-                                id: addMenu
-                                y: -height
-                                background: ViewCard {
+                            editable: body.editable
+                            visible: !body.timelineVisible
+                        }
+                        Rectangle {
+                            id: graphBar
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 8
+                            height: 40
+                            radius: body.theme.radiusSmall
+                            color: body.theme.surfaceCanvas
+                            border.color: body.theme.outlineSubtle
+                            visible: !body.timelineVisible
+
+                            RowLayout {
+                                id: graphTools
+                                anchors.fill: parent
+                                anchors.margins: 5
+                                spacing: 7
+
+                                StoryboardAccentButton {
+                                    id: add
                                     theme: body.theme
-                                }
-                                width: 288
-                                NodeMenuItem {
-                                    text: qsTr("Scene")
-                                    subtitle: qsTr("Choose an existing QML file")
-                                    glyph: "film-strip"
-                                    objectName: "storyAddScene"
-                                    onTriggered: {
-                                        body.replacingSource = "";
-                                        selectSource.open();
+                                    text: qsTr("Add node")
+                                    symbol: "plus"
+                                    controlHeight: 30
+                                    objectName: "storyAddNode"
+                                    enabled: body.editable
+                                    onClicked: addMenu.open()
+                                    SK.Menu {
+                                        id: addMenu
+                                        y: -height
+                                        background: ViewCard {
+                                            theme: body.theme
+                                        }
+                                        width: 288
+                                        NodeMenuItem {
+                                            text: qsTr("Scene")
+                                            subtitle: qsTr("Choose an existing QML file")
+                                            glyph: "film-strip"
+                                            objectName: "storyAddScene"
+                                            onTriggered: {
+                                                body.replacingSource = "";
+                                                selectSource.open();
+                                            }
+                                        }
+                                        NodeMenuItem {
+                                            text: qsTr("Transition")
+                                            subtitle: qsTr("Blend two scenes")
+                                            glyph: "arrows-left-right"
+                                            objectName: "storyAddTransition"
+                                            onTriggered: model.addNode("transition")
+                                        }
+                                        NodeMenuItem {
+                                            text: qsTr("Sequence")
+                                            subtitle: qsTr("Play two clips in order")
+                                            glyph: "stack"
+                                            objectName: "storyAddSequence"
+                                            onTriggered: model.addNode("sequence")
+                                        }
                                     }
                                 }
-                                NodeMenuItem {
-                                    text: qsTr("Transition")
-                                    subtitle: qsTr("Blend two scenes")
-                                    glyph: "arrows-left-right"
-                                    objectName: "storyAddTransition"
-                                    onTriggered: model.addNode("transition")
+
+                                ViewIconButton {
+                                    theme: body.theme
+                                    symbol: "arrows-out-simple"
+                                    hint: qsTr("Fit graph")
+                                    onClicked: graph.fitNodes()
                                 }
-                                NodeMenuItem {
-                                    text: qsTr("Sequence")
-                                    subtitle: qsTr("Play two clips in order")
-                                    glyph: "stack"
-                                    objectName: "storyAddSequence"
-                                    onTriggered: model.addNode("sequence")
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: graph.sourcePort ? qsTr("Choose an input · Esc cancels") : qsTr("Drag output to input")
+                                    font.family: body.theme.fontFamily
+                                    font.pixelSize: 12
+                                    color: body.theme.contentSecondary
+                                    elide: Text.ElideRight
+                                }
+                                ViewButton {
+                                    theme: body.theme
+                                    role: ViewButton.Quiet
+                                    text: "−"
+                                    Accessible.name: qsTr("Zoom out")
+                                    onClicked: graph.zoom = Math.max(graph.zoomMin + 0.01, graph.zoom - 0.1)
+                                }
+                                Text {
+                                    text: qsTr("%1%").arg(Math.round(graph.zoom * 100))
+                                    font.family: body.theme.fontFamily
+                                    font.pixelSize: 11
+                                    color: body.theme.contentSecondary
+                                }
+                                ViewButton {
+                                    theme: body.theme
+                                    role: ViewButton.Quiet
+                                    text: "+"
+                                    Accessible.name: qsTr("Zoom in")
+                                    onClicked: graph.zoom = Math.min(graph.zoomMax - 0.01, graph.zoom + 0.1)
                                 }
                             }
                         }
 
-                        Text {
-                            Layout.fillWidth: true
-                            text: graph.sourcePort ? qsTr("Choose an input · Esc cancels") : qsTr("Connect dots or choose inputs in Inspector")
-                            font.family: body.theme.fontFamily
-                            font.pixelSize: 11
-                            color: body.theme.contentSecondary
-                            elide: Text.ElideRight
-                        }
-                        ViewIconButton {
+                        StoryboardTimeline {
+                            id: timeline
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            visible: body.timelineVisible
+                            storyboard: model
                             theme: body.theme
-                            symbol: "arrows-out-simple"
-                            hint: qsTr("Fit graph")
-                            onClicked: graph.fitNodes()
-                        }
-                        ViewButton {
-                            theme: body.theme
-                            role: ViewButton.Quiet
-                            text: "−"
-                            Accessible.name: qsTr("Zoom out")
-                            onClicked: graph.zoom = Math.max(graph.zoomMin + 0.01, graph.zoom - 0.1)
-                        }
-                        Text {
-                            text: qsTr("%1%").arg(Math.round(graph.zoom * 100))
-                            font.family: body.theme.fontFamily
-                            font.pixelSize: 11
-                            color: body.theme.contentSecondary
-                        }
-                        ViewButton {
-                            theme: body.theme
-                            role: ViewButton.Quiet
-                            text: "+"
-                            Accessible.name: qsTr("Zoom in")
-                            onClicked: graph.zoom = Math.min(graph.zoomMax - 0.01, graph.zoom + 0.1)
+                            editable: body.editable
+                            onSelect: id => graph.selectedId = id
                         }
                     }
+                }
 
-                    StoryboardTimeline {
-                        id: timeline
+                Rectangle {
+                    Layout.fillHeight: body.wide
+                    Layout.fillWidth: !body.wide
+                    Layout.preferredWidth: body.wide ? (body.workspaceMode ? Math.max(270, Math.min(326, body.width * 0.265)) : 270) : 0
+                    Layout.minimumHeight: body.docked ? 0 : inspector.implicitHeight + 24
+                    radius: body.workspaceMode ? body.theme.radiusSmall : body.theme.radius
+                    color: body.theme.surfaceCanvas
+                    border.color: body.theme.outlineSubtle
+                    objectName: "storyInspectorDock"
+                    clip: true
+
+                    Flickable {
+                        id: inspectorScroll
                         anchors.fill: parent
-                        anchors.margins: 12
-                        visible: body.timelineVisible
-                        storyboard: model
-                        theme: body.theme
-                        editable: body.editable
-                        onSelect: id => graph.selectedId = id
+                        anchors.margins: 15
+                        contentWidth: width
+                        contentHeight: Math.max(height, inspector.implicitHeight)
+                        flickableDirection: Flickable.VerticalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+                        QQC.ScrollBar.vertical: QQC.ScrollBar {
+                            policy: QQC.ScrollBar.AsNeeded
+                        }
+
+                        StoryboardInspector {
+                            id: inspector
+                            width: inspectorScroll.width
+                            height: Math.max(inspectorScroll.height, implicitHeight)
+                            storyboard: model
+                            selected: model.nodes.find(node => node.id === graph.selectedId)
+                            theme: body.theme
+                            editable: body.editable
+                            onReplaceSource: id => {
+                                body.replacingSource = id;
+                                selectSource.open();
+                            }
+                            onRender: body.confirmRender("")
+                            onExportVideo: exportPath.open()
+                            onShowTimeline: body.timelineVisible = true
+                            onPreviewFrame: frame => previewPanel.seekFrame(frame)
+                        }
                     }
                 }
             }
 
-            Rectangle {
-                Layout.fillHeight: body.wide
-                Layout.fillWidth: !body.wide
-                Layout.preferredWidth: body.wide ? 270 : 0
-                Layout.minimumHeight: inspector.implicitHeight + 24
-                radius: body.theme.radius
-                color: body.theme.surfaceCanvas
-                border.color: body.theme.outlineSubtle
-
-                StoryboardInspector {
-                    id: inspector
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    storyboard: model
-                    selected: model.nodes.find(node => node.id === graph.selectedId)
-                    theme: body.theme
-                    editable: body.editable
-                    onReplaceSource: id => {
-                        body.replacingSource = id;
-                        selectSource.open();
-                    }
-                    onRender: body.confirmRender("")
-                    onExportVideo: exportPath.open()
-                    onShowTimeline: body.timelineVisible = true
-                }
+            Text {
+                Layout.fillWidth: true
+                Layout.leftMargin: body.workspaceMode ? 14 : 0
+                Layout.bottomMargin: body.workspaceMode ? 7 : 0
+                visible: !!text
+                text: body.editError || model.notice || model.problem || (model.canRender ? qsTr("Ready to render · %1 frames at %2 fps").arg(model.frames).arg(model.fps) : "")
+                textFormat: Text.PlainText
+                color: body.editError || model.problem ? body.theme.statusWarning : body.theme.contentSecondary
+                font.family: body.theme.fontFamily
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                maximumLineCount: 4
+                elide: Text.ElideRight
             }
-        }
-
-        Text {
-            Layout.fillWidth: true
-            visible: !!text
-            text: body.editError || model.notice || model.problem || (model.canRender ? qsTr("Ready to render · %1 frames at %2 fps").arg(model.frames).arg(model.fps) : "")
-            textFormat: Text.PlainText
-            color: body.editError || model.problem ? body.theme.statusWarning : body.theme.contentSecondary
-            font.family: body.theme.fontFamily
-            font.pixelSize: 12
-            wrapMode: Text.Wrap
-            maximumLineCount: 4
-            elide: Text.ElideRight
         }
     }
-
     // Trust is scoped to the local source paths shown when the user approves.
     readonly property string sourceSignature: JSON.stringify([documentPath, model.nodes.filter(node => node.kind === "source").map(node => node.settings.scene).sort()])
     property string trustedSources: ""
@@ -330,9 +405,8 @@ BlockExtensionView {
                         objectName: "storyCancelTrust"
                         onClicked: trustRender.close()
                     }
-                    ViewButton {
+                    StoryboardAccentButton {
                         theme: body.theme
-                        role: ViewButton.Primary
                         text: qsTr("Render video")
                         objectName: "storyConfirmRender"
                         onClicked: {

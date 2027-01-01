@@ -45,11 +45,22 @@ struct Desktop
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
 
-    bool open()
+    bool open(bool mixed = false)
     {
         const auto source = QFileInfo(fixture).absoluteDir();
         for (const auto &file : source.entryList({"*.md", "*.qml", "*.jpg"}, QDir::Files)) {
             if (!QFile::copy(source.filePath(file), folder.filePath(file))) {
+                return false;
+            }
+        }
+        if (mixed) {
+            QFile document(folder.filePath(QFileInfo(fixture).fileName()));
+            if (!document.open(QIODevice::ReadWrite)) {
+                return false;
+            }
+            const auto original = document.readAll();
+            if (!document.resize(0) || !document.seek(0) ||
+                document.write("A normal Markdown paragraph.\n\n" + original) < 0) {
                 return false;
             }
         }
@@ -71,6 +82,8 @@ struct Desktop
         window->resize(1536, 1024);
         window->setProperty("darkTheme", false);
         window->setProperty("showConversation", false);
+        window->setProperty("showNavigation", true);
+        window->setProperty("language", "en");
         window->requestActivate();
         return QTest::qWaitForWindowExposed(window);
     }
@@ -292,6 +305,95 @@ private slots:
             QTest::qWait(350);
             QVERIFY(ui.capture("Foluma-Storyboard-Timeline.png"));
         }
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join('\n')));
+    }
+
+    void workspaceModesKeepOneEditorAndHistory()
+    {
+        Desktop ui;
+        QVERIFY2(ui.open(), qPrintable(ui.warnings.join('\n')));
+        QTRY_VERIFY(ui.model());
+        const auto *model = ui.model();
+        const auto *editor = ui.item("qraftStoryboard");
+        QTRY_VERIFY(ui.item("storyboardWorkspace")->isVisible());
+        QVERIFY(!ui.item("documentScroll")->isVisible());
+        QVERIFY(!ui.item("editorToolbar")->isVisible());
+        QTRY_COMPARE(ui.item("storyGraph")->property("visibleEdges").toInt(), 5);
+        QTRY_VERIFY(ui.item("storyPreviewViewport")->width() >= 800);
+        QTRY_VERIFY(ui.item("storyGraphPanel")->height() >= 410);
+        QVERIFY(ui.item("storyInspectorDock")->width() >= 300);
+
+        QVERIFY(ui.click("storyNavScene-logo"));
+        QTRY_COMPARE(ui.item("storyGraph")->property("selectedId").toString(), "logo");
+        const auto before = ui.controller.model()->document()->source();
+        const auto revision = ui.controller.model()->document()->revision();
+        QVERIFY(ui.click("storyTimelineTab"));
+        QTRY_VERIFY(ui.item("storyTimeline")->isVisible());
+        QVERIFY(ui.click("storyDocumentTab"));
+        QTRY_VERIFY(ui.item("documentScroll")->isVisible());
+        QTRY_VERIFY(!ui.item("storyboardWorkspace")->isVisible());
+        QTRY_VERIFY(ui.item("qraftStoryboard") && ui.item("qraftStoryboard")->isVisible());
+        QCOMPARE(ui.model(), model);
+        QCOMPARE(ui.item("qraftStoryboard"), editor);
+        QCOMPARE(ui.item("storyGraph")->property("selectedId").toString(), "logo");
+        QCOMPARE(ui.controller.model()->document()->revision(), revision);
+        QCOMPARE(ui.controller.model()->document()->source(), before);
+        QVERIFY(ui.click("storyGraphTab"));
+        QTRY_VERIFY(ui.item("storyboardWorkspace")->isVisible());
+        QCOMPARE(ui.model(), model);
+        QCOMPARE(ui.item("qraftStoryboard"), editor);
+        QCOMPARE(ui.item("storyGraph")->property("selectedId").toString(), "logo");
+        QVERIFY(ui.model()->setFrames("logo", 61));
+        QTRY_COMPARE(ui.model()->frames(), 241);
+        QVERIFY(ui.controller.model()->document()->undo());
+        QTRY_COMPARE(ui.model()->frames(), 240);
+        QCOMPARE(ui.controller.model()->document()->source(), before);
+
+        if (ui.model()->canRender() && QGuiApplication::platformName() != QStringLiteral("offscreen")) {
+            ui.model()->renderPreview();
+            QTRY_VERIFY_WITH_TIMEOUT(!ui.model()->busy(), 90000);
+            QVERIFY2(ui.model()->previewCurrent(), qPrintable(ui.model()->notice()));
+            const auto preview = ui.model()->preview();
+            QVERIFY(ui.click("storyDocumentTab"));
+            QTRY_VERIFY(ui.item("documentScroll")->isVisible());
+            QCOMPARE(ui.model()->preview(), preview);
+            QVERIFY(ui.click("storyGraphTab"));
+            QTRY_VERIFY(ui.item("storyboardWorkspace")->isVisible());
+            QCOMPARE(ui.model()->preview(), preview);
+            QCOMPARE(ui.model(), model);
+            QVERIFY(ui.click("storyNode-transition"));
+            QVERIFY(ui.click("storyPlay"));
+            QTRY_VERIFY(ui.item("storyPreview")->property("frame").toInt() >= 5);
+            QVERIFY(ui.capture("Foluma-Workspace-Playing-Light.png"));
+            ui.window->setProperty("darkTheme", true);
+            QTest::qWait(250);
+            QVERIFY(ui.capture("Foluma-Workspace-Playing-Dark.png"));
+            ui.window->setProperty("darkTheme", false);
+        }
+
+        ui.window->resize(1024, 780);
+        QTRY_VERIFY(ui.item("storyboardWorkspace")->isVisible());
+        QTRY_VERIFY(ui.item("storyGraphPanel")->width() > 400);
+        QTest::qWait(150);
+        QVERIFY(ui.capture("Foluma-Workspace-Narrow.png"));
+        QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join('\n')));
+    }
+
+    void mixedDocumentsKeepEmbeddedStoryboards()
+    {
+        Desktop ui;
+        QVERIFY(ui.open(true));
+        QTRY_VERIFY(ui.model());
+        QVERIFY(ui.item("documentScroll")->isVisible());
+        QVERIFY(!ui.item("storyboardWorkspace")->isVisible());
+        QVERIFY(!ui.item("storyboardWorkspaceHeader")->isVisible());
+        QTRY_COMPARE(ui.model()->frames(), 240);
+        const auto original = ui.controller.model()->document()->source();
+        QVERIFY(ui.model()->setFrames("logo", 61));
+        QTRY_COMPARE(ui.model()->frames(), 241);
+        QVERIFY(ui.controller.model()->document()->undo());
+        QTRY_COMPARE(ui.model()->frames(), 240);
+        QCOMPARE(ui.controller.model()->document()->source(), original);
         QVERIFY2(ui.warnings.isEmpty(), qPrintable(ui.warnings.join('\n')));
     }
 

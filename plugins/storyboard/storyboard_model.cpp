@@ -70,8 +70,18 @@ void StoryboardModel::setText(const QString &text)
 void StoryboardModel::setDocumentPath(const QString &path)
 {
     if (documentPath_ != path) {
+        // The host workspace can outlive the currently open document. A preview
+        // and any pending render belong only to the document that requested them.
+        cancelRender();
+        const auto oldPreview = preview_.toLocalFile();
+        preview_.clear();
+        previewSpec_ = {};
+        notice_.clear();
         documentPath_ = path;
         refresh();
+        if (!oldPreview.isEmpty()) {
+            QFile::remove(oldPreview);
+        }
     }
 }
 QUrl StoryboardModel::projectFolder() const

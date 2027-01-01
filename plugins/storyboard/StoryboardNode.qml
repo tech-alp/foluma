@@ -20,8 +20,8 @@ Qan.NodeItem {
     readonly property bool hasDuration: sourceNode || record.kind === "transition"
 
     objectName: "storyNode-" + (record.id ?? "")
-    width: outputNode ? 100 : 163
-    height: sourceNode ? 126 : outputNode ? 44 : record.kind === "transition" ? 105 : 92
+    width: outputNode ? 104 : 177
+    height: sourceNode ? 140 : outputNode ? 44 : record.kind === "transition" ? 114 : 102
     draggable: false
     droppable: false
     resizable: false
@@ -40,65 +40,79 @@ Qan.NodeItem {
         border.color: node.chosen || node.activeFocus ? node.theme.actionPrimary : node.theme.outlineSubtle
     }
     Rectangle {
-        anchors.fill: heading
-        anchors.margins: -5
-        color: node.theme.currentContainer
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 2
+        height: node.outputNode ? parent.height - 4 : 31
         radius: node.theme.radiusSmall
-        visible: node.chosen
+        color: node.chosen ? node.theme.currentContainer : node.theme.surfaceContainer
+        visible: !node.sourceNode || node.chosen
     }
     RowLayout {
         id: heading
         x: 11
-        y: node.outputNode ? (node.height - height) / 2 : 9
+        y: node.outputNode ? (node.height - height) / 2 : 8
         width: node.width - 22
         spacing: 6
 
         ViewIcon {
             theme: node.theme
-            size: 14
+            size: 16
             symbol: node.sourceNode ? "film-strip" : node.outputNode ? "monitor" : node.record.kind === "sequence" ? "stack" : "arrows-left-right"
             color: node.chosen ? node.theme.currentContent : node.theme.contentSecondary
         }
         Text {
             Layout.fillWidth: true
-            text: node.record.title ?? ""
+            text: node.sourceNode ? qsTr("Source") : node.record.title ?? ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.family: node.theme.fontFamily
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
+            font.pixelSize: node.sourceNode ? 12 : 13
+            font.weight: node.sourceNode ? Font.Normal : Font.DemiBold
             color: node.chosen ? node.theme.currentContent : node.theme.contentPrimary
         }
     }
-    Item {
+    Text {
+        visible: node.sourceNode
+        x: 11
+        y: 30
+        width: node.width - 22
+        text: node.record.title ?? ""
+        textFormat: Text.PlainText
+        font.family: node.theme.fontFamily
+        font.pixelSize: 13
+        font.weight: Font.DemiBold
+        color: node.theme.contentPrimary
+        elide: Text.ElideRight
+    }
+    Rectangle {
         visible: node.sourceNode
         x: 10
-        y: 32
+        y: 49
         width: node.width - 20
-        height: 67
+        height: 70
+        color: node.theme.surfaceContainer
+        radius: node.theme.radiusExtraSmall
+        clip: true
 
-        Rectangle {
-            anchors.fill: parent
-            color: node.theme.surfaceContainer
-            radius: node.theme.radiusSmall
-        }
         Image {
             id: poster
             anchors.fill: parent
             visible: status === Image.Ready
             source: node.record.poster ?? ""
-            fillMode: Image.PreserveAspectFit
-            sourceSize.width: 300
-            sourceSize.height: 170
+            fillMode: Image.PreserveAspectCrop
+            sourceSize.width: 360
+            sourceSize.height: 202
             asynchronous: true
         }
-        ViewIcon {
+        Text {
             anchors.centerIn: parent
-            theme: node.theme
-            symbol: "film-strip"
-            size: 24
-            color: node.theme.contentSecondary
             visible: !poster.visible
+            text: qsTr("QML")
+            font.family: node.theme.codeFamily
+            font.pixelSize: 12
+            color: node.theme.contentSecondary
         }
     }
     Column {
@@ -106,7 +120,7 @@ Qan.NodeItem {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 8
         spacing: 7
-        visible: !node.outputNode
+        visible: !node.outputNode && !node.sourceNode
 
         Repeater {
             model: node.record.inputs ?? []
@@ -116,7 +130,7 @@ Qan.NodeItem {
                 textFormat: Text.PlainText
                 color: node.theme.contentSecondary
                 font.family: node.theme.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: 12
             }
         }
     }
@@ -127,15 +141,20 @@ Qan.NodeItem {
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: 8
         text: qsTr("Video")
-        color: node.theme.contentSecondary
+        color: node.theme.contentPrimary
         font.family: node.theme.fontFamily
-        font.pixelSize: 11
+        font.pixelSize: 12
     }
     Text {
         visible: node.hasDuration
-        x: 11
-        y: node.height - height - 8
-        text: node.sourceNode ? qsTr("Scene · %1 fr").arg(node.record.settings?.frames ?? 0) : qsTr("Overlap · %1 fr").arg(node.record.settings?.frames ?? 0)
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 5
+        anchors.leftMargin: 11
+        anchors.rightMargin: 11
+        horizontalAlignment: node.sourceNode ? Text.AlignLeft : Text.AlignHCenter
+        text: qsTr("%1 frames").arg(node.record.settings?.frames ?? 0)
         color: node.theme.contentSecondary
         font.family: node.theme.fontFamily
         font.pixelSize: 11

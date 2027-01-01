@@ -17,6 +17,7 @@ qt_add_qml_module(
     storyboard_model.hpp
     storyboard_model.cpp
     QML_FILES
+    StoryboardAccentButton.qml
     StoryboardGraph.qml
     StoryboardInspector.qml
     StoryboardNode.qml

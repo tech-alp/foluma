@@ -47,6 +47,60 @@ Item {
             blockId: page.activeBlockId
         })
     property var revealedAnchor: null
+    // Give single-storyboard documents a full, persistent editor instead of a scrolling Markdown card.
+    function storyboardIdFor(session: Editor.DocumentSession): string {
+        if (!controller.storyboardAvailable || !session)
+            return "";
+        session.revision;
+        const model = session.blocks;
+        let found = "";
+        // Read the authoritative model, not ListView.count, which can lag during reload.
+        for (let row = 0; row < model.rowCount(); ++row) {
+            const record = model.block(model.idAt(row));
+            if (record.extensionType === "foluma-storyboard") {
+                if (found)
+                    return "";
+                found = model.idAt(row);
+            } else if (!(row === 0 && record.blockType === "heading")) {
+                return "";
+            }
+        }
+        return found;
+    }
+    readonly property string storyboardBlockId: storyboardIdFor(page.session)
+    property bool storyboardDocumentMode: false
+    // Keep the host-owned UI alive across reloads and pane toggles, as its controls
+    // and Qanava delegates may have pending polish callbacks.
+    property bool hasHostedStoryboard: false
+    onStoryboardBlockIdChanged: if (storyboardBlockId)
+        hasHostedStoryboard = true
+    property Item storyboardSlot: null
+    readonly property bool storyboardWorkspaceActive: !!storyboardBlockId && !storyboardDocumentMode
+    readonly property var storyboardEditor: hostedStoryboard.item
+    readonly property var storyboardScenes: storyboardEditor?.storyboard?.sceneCatalog ?? []
+    readonly property var storyboardAssets: (storyboardEditor?.storyboard?.nodes ?? []).filter(node => node.kind === "source").map(node => ({
+                id: node.id,
+                title: node.settings.scene
+            }))
+    readonly property string storyboardSelection: storyboardEditor?.selectedNodeId ?? ""
+
+    function selectStoryboardScene(id: string): void {
+        if (!storyboardBlockId || !storyboardEditor)
+            return;
+        storyboardDocumentMode = false;
+        storyboardEditor.timelineVisible = false;
+        storyboardEditor.selectNode(id);
+    }
+    function chooseStoryboardMode(mode: string): void {
+        if (!storyboardEditor || !page.commitActiveEdit())
+            return;
+        editing = false;
+        storyboardDocumentMode = mode === "document";
+        if (mode !== "document")
+            storyboardEditor.timelineVisible = mode === "timeline";
+        else
+            Qt.callLater(page.positionViewAtBeginning);
+    }
     // Block that the + menu inserts after; empty appends at the end.
     property string insertTarget
     readonly property int pad: Math.max(width >= 620 ? 43 : 25, textWidth ? (width - textWidth) / 2 : 0)
@@ -85,6 +139,8 @@ Item {
     signal notice(string message)
 
     function navigate(taskId: string): void {
+        if (storyboardWorkspaceActive && !taskId)
+            return;
         page.clearSelection();
         revealedAnchor = null;
         if (taskId)
@@ -380,6 +436,8 @@ Item {
             doc.revealedAnchor = null;
         }
         function onModelChanged(): void {
+            doc.storyboardDocumentMode = false;
+            doc.storyboardSlot = null;
             annotation.close();
             localComments.close();
             doc.revealedAnchor = null;
@@ -498,6 +556,167 @@ Item {
             onClicked: doc.toggleConversation()
         }
     }
+    Item {
+        id: storyboardHeader
+        objectName: "storyboardWorkspaceHeader"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: titleRow.bottom
+        visible: !!doc.storyboardBlockId
+        height: visible ? 60 : 0
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 17
+            anchors.rightMargin: 17
+            anchors.bottomMargin: 11
+            spacing: 7
+
+            WorkspaceTab {
+                text: doc.width >= 560 ? qsTr("Document") : ""
+                Accessible.name: qsTr("Document")
+                symbol: "file-text"
+                objectName: "storyDocumentTab"
+                chosen: doc.storyboardDocumentMode
+                onClicked: doc.chooseStoryboardMode("document")
+            }
+            WorkspaceTab {
+                text: doc.width >= 560 ? qsTr("Graph") : ""
+                Accessible.name: qsTr("Graph")
+                symbol: "tree-structure"
+                objectName: "storyGraphTab"
+                chosen: doc.storyboardWorkspaceActive && !doc.storyboardEditor?.timelineVisible
+                onClicked: doc.chooseStoryboardMode("graph")
+            }
+            WorkspaceTab {
+                text: doc.width >= 560 ? qsTr("Timeline") : ""
+                Accessible.name: qsTr("Timeline")
+                symbol: "list-bullets"
+                objectName: "storyTimelineTab"
+                chosen: doc.storyboardWorkspaceActive && !!doc.storyboardEditor?.timelineVisible
+                onClicked: doc.chooseStoryboardMode("timeline")
+            }
+            Item {
+                Layout.fillWidth: true
+            }
+            WorkspaceTab {
+                text: doc.storyboardEditor?.storyboard.busy ? qsTr("Cancel render") : doc.width >= 560 ? qsTr("Render preview") : qsTr("Render")
+                Accessible.name: doc.storyboardEditor?.storyboard.busy ? qsTr("Cancel render") : qsTr("Render preview")
+                symbol: doc.storyboardEditor?.storyboard.busy ? "x" : "play"
+                emphasized: true
+                objectName: "storyRenderPreview"
+                enabled: !!doc.storyboardEditor && (doc.storyboardEditor.storyboard.canRender || doc.storyboardEditor.storyboard.busy)
+                onClicked: doc.storyboardEditor.requestRender()
+            }
+            WorkspaceTab {
+                text: doc.width >= 870 ? qsTr("Export MP4") : ""
+                Accessible.name: qsTr("Export MP4")
+                symbol: "export"
+                objectName: "storyExport"
+                enabled: !!doc.storyboardEditor?.storyboard.canRender && !doc.storyboardEditor.storyboard.busy
+                onClicked: doc.storyboardEditor.requestExport()
+            }
+        }
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 1
+            color: doc.theme.outlineVariant
+        }
+    }
+
+    component WorkspaceTab: SK.Button {
+        id: tab
+        required property string symbol
+        property bool chosen: false
+        property bool emphasized: false
+        implicitHeight: 40
+        implicitWidth: tabRow.implicitWidth + 24
+        leftPadding: 12
+        rightPadding: 12
+        topPadding: 0
+        bottomPadding: 0
+        hoverEnabled: true
+        Accessible.selected: chosen
+        SK.StyleVariation.variations: ["square", "buttonSmall", "ghostNeutral"]
+        background: Rectangle {
+            radius: doc.theme.radiusSmall
+            color: tab.emphasized ? doc.theme.primaryContainer : tab.chosen ? doc.theme.accentTint : tab.hovered ? doc.theme.hover : "transparent"
+            border.width: tab.visualFocus ? 1 : 0
+            border.color: doc.theme.primary
+        }
+        contentItem: RowLayout {
+            id: tabRow
+            spacing: 8
+            DesktopGlyph {
+                size: 18
+                symbol: tab.symbol
+                color: tab.emphasized ? doc.theme.primaryContainerForeground : tab.chosen ? doc.theme.accentTintForeground : doc.theme.bodyForeground
+            }
+            Text {
+                text: tab.text
+                visible: !!text
+                font: tab.emphasized || tab.chosen ? doc.theme.uiStrongFont : doc.theme.uiFont
+                color: tab.emphasized ? doc.theme.primaryContainerForeground : doc.theme.surfaceForeground
+            }
+        }
+    }
+
+    // The Loader's QObject ownership stays with the host; only its visual parent changes.
+    // No model is recreated when toggling Document / Graph / Timeline.
+    Item {
+        id: storyboardDock
+        objectName: "storyboardWorkspace"
+        anchors.fill: parent
+        anchors.topMargin: titleRow.height + storyboardHeader.height
+        visible: doc.storyboardWorkspaceActive
+        z: 2
+    }
+    Loader {
+        id: hostedStoryboard
+        parent: doc.storyboardWorkspaceActive ? storyboardDock : doc.storyboardSlot ?? storyboardDock
+        anchors.fill: parent
+        active: doc.controller.storyboardAvailable && (doc.hasHostedStoryboard || !!doc.storyboardBlockId)
+        source: active ? "DesktopStoryboardView.qml" : ""
+        Binding {
+            target: hostedStoryboard.item
+            property: "hostSession"
+            value: doc.storyboardBlockId ? page.session : null
+            when: hostedStoryboard.item !== null
+        }
+        Binding {
+            target: hostedStoryboard.item
+            property: "hostTheme"
+            value: workspaceViewTheme
+            when: hostedStoryboard.item !== null
+        }
+        Binding {
+            target: hostedStoryboard.item
+            property: "hostBlockId"
+            value: doc.storyboardBlockId
+            when: hostedStoryboard.item !== null
+        }
+        Binding {
+            target: hostedStoryboard.item
+            property: "documentPath"
+            value: doc.controller.path
+            when: hostedStoryboard.item !== null
+        }
+        Binding {
+            target: hostedStoryboard.item
+            property: "workspaceMode"
+            value: doc.storyboardWorkspaceActive
+            when: hostedStoryboard.item !== null
+        }
+        Binding {
+            target: hostedStoryboard.item
+            property: "externalControls"
+            value: true
+            when: hostedStoryboard.item !== null
+        }
+    }
+
     // Tools never take focus, so the block editor keeps its cursor and selection.
     component EditorTool: DesktopTool {
         theme: doc.theme
@@ -742,13 +961,71 @@ Item {
             }
         }
     }
+    Editor.ViewTheme {
+        id: workspaceViewTheme
+        dark: doc.theme.dark
+        fontFamily: doc.storyboardBlockId ? doc.theme.fontFamily : page.bodyFont.family
+        codeFamily: page.codeFont.family
+        radius: doc.theme.radiusMedium
+        radiusSmall: doc.theme.radiusSmall
+        radiusExtraSmall: doc.theme.radiusExtraSmall
+        surfaceCanvas: doc.theme.surfaceContainerLow
+        surfaceContainer: doc.theme.surfaceContainerHigh
+        surfaceRaised: doc.theme.surfaceContainerHighest
+        outlineSubtle: doc.theme.outlineVariant
+        contentPrimary: doc.theme.surfaceForeground
+        contentBody: doc.theme.bodyForeground
+        contentSecondary: doc.theme.surfaceVariantForeground
+        connector: doc.theme.outline
+        actionPrimary: doc.theme.primary
+        actionForeground: doc.theme.primaryForeground
+        actionContainer: doc.theme.secondaryContainer
+        actionContent: doc.theme.secondaryContainerForeground
+        currentContainer: doc.theme.accentTint
+        currentContent: doc.theme.accentTintForeground
+        selectionContainer: doc.theme.primaryContainer
+        selectionContent: doc.theme.primaryContainerForeground
+        statusSuccess: doc.theme.primary
+        statusSuccessContainer: doc.theme.accentTint
+        statusSuccessContent: doc.theme.accentTintForeground
+        statusActiveContainer: doc.theme.tertiaryContainer
+        statusActiveContent: doc.theme.tertiaryContainerForeground
+        statusWarning: doc.theme.error
+        // The error text sits on it, so it stays a surface.
+        statusWarningContainer: doc.theme.surfaceContainerHighest
+        syntaxPalette: doc.syntaxPalette
+        // The one place where a button of a view meets the names of the style.
+        buttonPrimary: ["square", "buttonSmall", "filled"]
+        buttonNormal: ["square", "buttonSmall", "filledTonal"]
+        // Not "square" yet: the add button of the board keeps the look it had.
+        buttonQuiet: ["buttonSmall", "ghost"]
+        // Icons, menus and tooltips of the views are those of the app.
+        card: Component {
+            RaisedCard {
+                theme: doc.theme
+            }
+        }
+        tip: Component {
+            DesktopTip {
+                theme: doc.theme
+            }
+        }
+        icon: Component {
+            DesktopGlyph {
+                symbol: parent?.symbol ?? ""
+                size: parent?.size ?? 18
+                color: parent?.color ?? "transparent"
+            }
+        }
+    }
     Plan.PlanDocumentView {
         id: page
         objectName: "documentScroll"
         onBlockCommandsRequested: (target, anchor) => doc.openInsertMenu(target, anchor, !!page.draftAfterId)
         typeName: doc.prefixName
         anchors.fill: parent
-        anchors.topMargin: titleRow.height
+        anchors.topMargin: titleRow.height + storyboardHeader.height
+        visible: !doc.storyboardWorkspaceActive
         topMargin: 29
         sourceModel: doc.controller.model
         onSelectTask: taskId => doc.navigate(taskId)
@@ -756,62 +1033,7 @@ Item {
         contentInset: doc.pad - 64 + 30
         trailingInset: doc.pad
         gutterWidth: 64
-        viewTheme: Editor.ViewTheme {
-            dark: doc.theme.dark
-            fontFamily: page.bodyFont.family
-            codeFamily: page.codeFont.family
-            radius: doc.theme.radiusMedium
-            radiusSmall: doc.theme.radiusSmall
-            radiusExtraSmall: doc.theme.radiusExtraSmall
-            surfaceCanvas: doc.theme.surfaceContainerLow
-            surfaceContainer: doc.theme.surfaceContainerHigh
-            surfaceRaised: doc.theme.surfaceContainerHighest
-            outlineSubtle: doc.theme.outlineVariant
-            contentPrimary: doc.theme.surfaceForeground
-            contentBody: doc.theme.bodyForeground
-            contentSecondary: doc.theme.surfaceVariantForeground
-            connector: doc.theme.outline
-            actionPrimary: doc.theme.primary
-            actionForeground: doc.theme.primaryForeground
-            actionContainer: doc.theme.secondaryContainer
-            actionContent: doc.theme.secondaryContainerForeground
-            currentContainer: doc.theme.accentTint
-            currentContent: doc.theme.accentTintForeground
-            selectionContainer: doc.theme.primaryContainer
-            selectionContent: doc.theme.primaryContainerForeground
-            statusSuccess: doc.theme.primary
-            statusSuccessContainer: doc.theme.accentTint
-            statusSuccessContent: doc.theme.accentTintForeground
-            statusActiveContainer: doc.theme.tertiaryContainer
-            statusActiveContent: doc.theme.tertiaryContainerForeground
-            statusWarning: doc.theme.error
-            // The error text sits on it, so it stays a surface.
-            statusWarningContainer: doc.theme.surfaceContainerHighest
-            syntaxPalette: doc.syntaxPalette
-            // The one place where a button of a view meets the names of the style.
-            buttonPrimary: ["square", "buttonSmall", "filled"]
-            buttonNormal: ["square", "buttonSmall", "filledTonal"]
-            // Not "square" yet: the add button of the board keeps the look it had.
-            buttonQuiet: ["buttonSmall", "ghost"]
-            // Icons, menus and tooltips of the views are those of the app.
-            card: Component {
-                RaisedCard {
-                    theme: doc.theme
-                }
-            }
-            tip: Component {
-                DesktopTip {
-                    theme: doc.theme
-                }
-            }
-            icon: Component {
-                DesktopGlyph {
-                    symbol: parent?.symbol ?? ""
-                    size: parent?.size ?? 18
-                    color: parent?.color ?? "transparent"
-                }
-            }
-        }
+        viewTheme: workspaceViewTheme
         bottomInset: toolbar.visible ? toolbar.height + toolbar.anchors.bottomMargin * 2 : 0
         onEditingEnded: doc.editing = false
         bodyFont: doc.theme.face(doc.bodySize, 450, doc.textFamily || doc.theme.fontFamily)
@@ -853,18 +1075,35 @@ Item {
                 type: "foluma-storyboard"
                 title: qsTr("Qraft storyboard")
                 view: Component {
-                    Loader {
+                    Item {
                         id: storyboard
-
                         property Editor.DocumentBlock block: null
-                        readonly property Editor.BlockExtensionView body: item as Editor.BlockExtensionView
+                        readonly property bool standalone: !!block && doc.storyboardIdFor(block.view.session) === block.blockId
+                        readonly property Editor.BlockExtensionView body: inlineView.item as Editor.BlockExtensionView
                         readonly property real firstLineCenter: body?.firstLineCenter ?? 16
                         readonly property Item editor: null
+                        height: standalone ? (doc.storyboardWorkspaceActive ? 48 : hostedStoryboard.item?.implicitHeight ?? 48) : body?.implicitHeight ?? 0
 
-                        active: doc.controller.storyboardAvailable && block !== null
-                        source: active ? "DesktopStoryboardView.qml" : ""
-                        height: body?.height ?? 0
+                        function registerSlot(): void {
+                            if (standalone)
+                                doc.storyboardSlot = storyboard;
+                            else if (doc.storyboardSlot === storyboard)
+                                doc.storyboardSlot = null;
+                        }
+                        onStandaloneChanged: Qt.callLater(registerSlot)
+                        Component.onCompleted: Qt.callLater(registerSlot)
+                        Component.onDestruction: if (doc.storyboardSlot === storyboard)
+                            doc.storyboardSlot = null
 
+                        Loader {
+                            id: inlineView
+                            anchors.fill: parent
+                            // Evaluate against the block's actual session here. The host's bindings
+                            // may not have caught up after model reload yet.
+                            asynchronous: true
+                            active: doc.controller.storyboardAvailable && storyboard.block !== null && doc.storyboardIdFor(storyboard.block.view.session) !== storyboard.block.blockId
+                            source: active ? "DesktopStoryboardView.qml" : ""
+                        }
                         Binding {
                             target: storyboard.body
                             property: "block"
@@ -1471,7 +1710,7 @@ Item {
         anchors.horizontalCenterOffset: answers.visible ? 24 - answers.width / 2 : 0
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 16
-        visible: doc.blocks.editable
+        visible: doc.blocks.editable && !doc.storyboardWorkspaceActive
         theme: doc.theme
         reducedMotion: doc.reducedMotion
         editing: doc.editing
