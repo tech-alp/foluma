@@ -1,0 +1,30 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+
+Loader {
+    id: sourceLoader
+
+    required property var clip
+    required property int relativeFrame
+    required property int sceneFps
+
+    property bool initialized: false
+    readonly property int sceneFrame: (clip?.first ?? 0) + relativeFrame
+
+    function loadSource(): void {
+        setSource(clip?.url ?? "", {
+            frame: sceneFrame,
+            fps: sceneFps
+        });
+    }
+
+    onClipChanged: if (initialized)
+        loadSource()
+    onSceneFrameChanged: if (item)
+        item.frame = sceneFrame
+    onLoaded: item.frame = sceneFrame
+    Component.onCompleted: {
+        initialized = true;
+        loadSource();
+    }
+}

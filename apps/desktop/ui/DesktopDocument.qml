@@ -848,6 +848,38 @@ Item {
                 onSuggestionDecided: (id, accepted) => accepted ? doc.controller.review.accept(id, "") : doc.controller.review.reject(id)
                 onLinkRequested: target => doc.controller.requestLink(target)
             },
+            Editor.ViewBlock {
+                documentType: ""
+                type: "foluma-storyboard"
+                title: qsTr("Qraft storyboard")
+                view: Component {
+                    Loader {
+                        id: storyboard
+
+                        property Editor.DocumentBlock block: null
+                        readonly property Editor.BlockExtensionView body: item as Editor.BlockExtensionView
+                        readonly property real firstLineCenter: body?.firstLineCenter ?? 16
+                        readonly property Item editor: null
+
+                        active: doc.controller.storyboardAvailable && block !== null
+                        source: active ? "DesktopStoryboardView.qml" : ""
+                        height: body?.height ?? 0
+
+                        Binding {
+                            target: storyboard.body
+                            property: "block"
+                            value: storyboard.block
+                            when: storyboard.body !== null
+                        }
+                        Binding {
+                            target: storyboard.body
+                            property: "documentPath"
+                            value: doc.controller.path
+                            when: storyboard.body !== null
+                        }
+                    }
+                }
+            },
             Question.QuestionBlock {
                 id: questionBlock
                 host: page

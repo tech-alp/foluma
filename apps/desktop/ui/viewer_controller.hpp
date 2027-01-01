@@ -25,6 +25,7 @@ class ViewerController final : public QObject
     Q_PROPERTY(bool workspaceHasPendingChanges READ workspaceHasPendingChanges NOTIFY stateChanged)
     Q_PROPERTY(bool workspaceHasDocumentEdits READ workspaceHasDocumentEdits NOTIFY stateChanged)
     Q_PROPERTY(bool workspaceHasConversation READ workspaceHasConversation NOTIFY stateChanged)
+    Q_PROPERTY(bool storyboardAvailable READ storyboardAvailable CONSTANT)
     Q_PROPERTY(QString path READ path NOTIFY modelChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(QUrl pendingLink READ pendingLink NOTIFY pendingLinkChanged)
@@ -65,6 +66,7 @@ public:
     bool hasConversation() const;
     Q_INVOKABLE void addAgentSession();
     Q_INVOKABLE void selectAgentSession(int index);
+    bool storyboardAvailable() const;
     QString path() const { return current().path; }
     QString error() const { return error_; }
     bool pendingChanges() const;

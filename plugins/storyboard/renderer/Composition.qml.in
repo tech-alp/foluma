@@ -1,0 +1,71 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Qraft
+import Qraft.Transitions
+
+Item {
+    id: film
+
+    required property int frame
+    required property int fps
+    property var props
+
+    readonly property var active: {
+        let first = 0;
+        for (const cut of props?.segments ?? []) {
+            if (frame < first + cut.frames)
+                return { cut, offset: frame - first };
+            first += cut.frames;
+        }
+        return null;
+    }
+    readonly property var cut: active?.cut ?? null
+    readonly property int offset: active?.offset ?? 0
+
+    Loader {
+        id: shot
+        anchors.fill: parent
+        active: film.cut !== null
+        sourceComponent: film.cut?.b ? transition : single
+    }
+    Component {
+        id: single
+        SceneSource {
+            clip: film.cut?.a ?? null
+            relativeFrame: film.offset
+            sceneFps: film.fps
+        }
+    }
+    Component {
+        id: transition
+        SceneTransition {
+            clock: FrameClock {
+                frame: film.offset
+                fps: film.fps
+            }
+            startFrame: 0
+            durationFrames: film.cut?.frames ?? 0
+            style: ({
+                fade: SceneTransition.Fade,
+                slide: SceneTransition.Slide,
+                wipe: SceneTransition.Wipe,
+                zoom: SceneTransition.Zoom
+            })[film.cut?.style] ?? SceneTransition.Fade
+            timing: ({
+                linear: SceneTransition.Linear,
+                smooth: SceneTransition.Smooth,
+                "out-cubic": SceneTransition.OutCubic
+            })[film.cut?.easing] ?? SceneTransition.Smooth
+            outgoing: SceneSource {
+                clip: film.cut?.a ?? null
+                relativeFrame: film.offset
+                sceneFps: film.fps
+            }
+            incoming: SceneSource {
+                clip: film.cut?.b ?? null
+                relativeFrame: film.offset
+                sceneFps: film.fps
+            }
+        }
+    }
+}

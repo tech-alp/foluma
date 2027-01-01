@@ -1,0 +1,44 @@
+qt_add_library(foluma_storyboard STATIC)
+qt_add_qml_module(
+    foluma_storyboard
+    URI
+    Foluma.Storyboard
+    OUTPUT_DIRECTORY
+    ${CMAKE_BINARY_DIR}/qml/Foluma/Storyboard
+    DEPENDENCIES
+    TARGET
+    foluma_editor_quick
+    TARGET
+    QuickQanava
+    SOURCES
+    port_graph.hpp
+    scene_plan.hpp
+    scene_plan.cpp
+    storyboard_model.hpp
+    storyboard_model.cpp
+    QML_FILES
+    StoryboardGraph.qml
+    StoryboardInspector.qml
+    StoryboardNode.qml
+    StoryboardPort.qml
+    StoryboardPreview.qml
+    StoryboardTimeline.qml
+    StoryboardView.qml
+    RESOURCES
+    renderer/Composition.qml.in
+    renderer/SceneSource.qml.in)
+target_include_directories(foluma_storyboard PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(
+    foluma_storyboard
+    PUBLIC
+        foluma_graph
+        foluma_markdown
+        foluma_editor_quick
+        Qt6::Qml
+        Qt6::Quick
+    PRIVATE
+        QuickQanava
+        QuickQanavaplugin
+        Qt6::Multimedia
+        Qt6::QuickControls2)
+foluma_enable_warnings(foluma_storyboard)

@@ -1,0 +1,3 @@
+import Foluma.Storyboard
+
+StoryboardView {}

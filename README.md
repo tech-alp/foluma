@@ -44,6 +44,12 @@ QWindowKit isteğe bağlıdır. Etkinleştirmek için yerel configure preset’i
 - `libs/agent-bridge`, `tools/foluma`: yerel ajan bağlantısı ve bağımsız CLI.
 - `tests/qt-host`: eski sade görüntüleyicinin entegrasyon testinde kullanılan ekranları; ikinci bir uygulama değil.
 
+## Qraft sahne grafiği (isteğe bağlı)
+
+`FOLUMA_BUILD_STORYBOARD=ON` ile Foluma, Markdown içindeki Qraft sahnelerini
+QuickQanava grafiği, süre/geçiş denetimleri ve gerçek Qraft önizlemesiyle açar.
+[Çalışan örnek ve kullanım](examples/qraft-storyboard/README.md).
+
 ## Biçimlendirme ve analiz
 
 Cforgo sürümleri `.cforgo.json` içinde sabitlenir. Biçim ve analiz ayarları

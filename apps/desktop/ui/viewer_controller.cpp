@@ -20,6 +20,9 @@
 #include <foluma/question.hpp>
 #include <foluma/templates.hpp>
 #include <markdown_renderer.hpp>
+#ifdef FOLUMA_WITH_STORYBOARD
+#include <scene_plan.hpp>
+#endif
 
 namespace foluma::desktop
 {
@@ -27,9 +30,26 @@ namespace
 {
 std::shared_ptr<const Codec> documentCodec()
 {
+#ifdef FOLUMA_WITH_STORYBOARD
+    static const auto registry = [] {
+        auto plugins = defaultCatalog();
+        plugins.add(storyboard::blockSpec());
+        return plugins;
+    }();
+    return std::make_shared<MarkdownCodec>(registry);
+#else
     return std::make_shared<MarkdownCodec>(defaultCatalog());
+#endif
 }
 } // namespace
+bool ViewerController::storyboardAvailable() const
+{
+#ifdef FOLUMA_WITH_STORYBOARD
+    return true;
+#else
+    return false;
+#endif
+}
 ViewerController::ViewerController(QObject *parent) : QObject(parent)
 {
     plans_.push_back(makePlan(std::make_unique<quick::PlanListModel>(

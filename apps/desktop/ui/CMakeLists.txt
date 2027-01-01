@@ -40,6 +40,10 @@ if(FOLUMA_BUILD_DESKTOP)
         AnnotationPopup.qml
         LocalCommentsPopup.qml
         DesktopToasts.qml)
+    if(FOLUMA_BUILD_STORYBOARD)
+        list(APPEND desktop_qml_files DesktopStoryboardView.qml)
+        list(APPEND desktop_import_path TARGET foluma_storyboard)
+    endif()
     list(APPEND desktop_import_path TARGET Toastify)
     list(APPEND desktop_import_path IMPORT_PATH "${QavsiMaterial3_QML_IMPORT_DIR}")
 endif()
@@ -90,6 +94,11 @@ target_link_libraries(
         foluma_local_store
         Qt6::QuickControls2
     PRIVATE foluma_agent_bridge foluma_catalog)
+
+if(FOLUMA_BUILD_STORYBOARD)
+    target_link_libraries(foluma_desktop_ui PRIVATE foluma_storyboard foluma_storyboardplugin)
+    target_compile_definitions(foluma_desktop_ui PRIVATE FOLUMA_WITH_STORYBOARD)
+endif()
 
 if(FOLUMA_BUILD_DESKTOP)
     target_link_libraries(
