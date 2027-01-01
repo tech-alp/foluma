@@ -1,5 +1,8 @@
 set(desktop_qml_files ExternalLinkDialog.qml)
 set(desktop_import_path)
+if(FOLUMA_BUILD_LINK_PREVIEW)
+    list(APPEND desktop_import_path TARGET foluma_link_preview)
+endif()
 if(FOLUMA_BUILD_DESKTOP)
     include("${PROJECT_SOURCE_DIR}/cmake/Qavsi.cmake")
     include("${PROJECT_SOURCE_DIR}/cmake/Toastify.cmake")
@@ -95,6 +98,11 @@ target_link_libraries(
         foluma_local_store
         Qt6::QuickControls2
     PRIVATE foluma_agent_bridge foluma_catalog Foluma::DocumentFiles)
+
+if(FOLUMA_BUILD_LINK_PREVIEW)
+    target_link_libraries(foluma_desktop_ui PRIVATE foluma_link_preview foluma_link_previewplugin)
+    target_compile_definitions(foluma_desktop_ui PRIVATE FOLUMA_WITH_LINK_PREVIEW)
+endif()
 
 if(FOLUMA_BUILD_STORYBOARD)
     target_link_libraries(foluma_desktop_ui PRIVATE foluma_storyboard foluma_storyboardplugin)

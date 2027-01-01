@@ -22,6 +22,9 @@
 #include <foluma/question.hpp>
 #include <foluma/templates.hpp>
 #include <markdown_renderer.hpp>
+#ifdef FOLUMA_WITH_LINK_PREVIEW
+#include <url_attributes.hpp>
+#endif
 #ifdef FOLUMA_WITH_STORYBOARD
 #include <scene_plan.hpp>
 #endif
@@ -32,18 +35,27 @@ namespace
 {
 std::shared_ptr<const Codec> documentCodec()
 {
-#ifdef FOLUMA_WITH_STORYBOARD
     static const auto registry = [] {
         auto plugins = defaultCatalog();
+#ifdef FOLUMA_WITH_STORYBOARD
         plugins.add(storyboard::blockSpec());
+#endif
+#ifdef FOLUMA_WITH_LINK_PREVIEW
+        plugins.add(links::blockSpec());
+#endif
         return plugins;
     }();
     return std::make_shared<MarkdownCodec>(registry);
-#else
-    return std::make_shared<MarkdownCodec>(defaultCatalog());
-#endif
 }
 } // namespace
+bool ViewerController::linkPreviewAvailable() const
+{
+#ifdef FOLUMA_WITH_LINK_PREVIEW
+    return true;
+#else
+    return false;
+#endif
+}
 bool ViewerController::storyboardAvailable() const
 {
 #ifdef FOLUMA_WITH_STORYBOARD

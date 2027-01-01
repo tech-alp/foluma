@@ -6,6 +6,7 @@ import QtCore
 import Qt.labs.StyleKit as SK
 import Qavsi.Material3.Style
 import Qavsi.Material3.Theme
+import Foluma.Editor as Editor
 
 SK.ApplicationWindow {
     id: window
@@ -495,6 +496,22 @@ SK.ApplicationWindow {
     }
     ExternalLinkDialog {
         controller: window.controller
+        previewTheme: Editor.ViewTheme {
+            fontFamily: window.theme.fontFamily
+            radius: window.theme.radiusMedium
+            radiusSmall: window.theme.radiusSmall
+            surfaceContainer: window.theme.surfaceContainerHigh
+            surfaceRaised: window.theme.surfaceContainerHighest
+            outlineSubtle: window.theme.outlineVariant
+            contentPrimary: window.theme.surfaceForeground
+            contentSecondary: window.theme.surfaceVariantForeground
+            actionPrimary: window.theme.primary
+            actionForeground: window.theme.primaryForeground
+            statusWarning: window.theme.error
+            buttonPrimary: ["square", "buttonSmall", "filled"]
+            buttonNormal: ["square", "buttonSmall", "filledTonal"]
+            buttonQuiet: ["buttonSmall", "ghost"]
+        }
         anchors.centerIn: parent
         width: Math.min(window.width - 32, 520)
     }

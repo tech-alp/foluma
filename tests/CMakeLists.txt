@@ -79,6 +79,21 @@ if(FOLUMA_BUILD_STORYBOARD)
     endif()
 endif()
 
+if(TARGET foluma_link_preview)
+    qt_add_executable(foluma_link_preview_tests link_preview_tests.cpp)
+    target_link_libraries(foluma_link_preview_tests PRIVATE Foluma::LinkPreview foluma_link_previewplugin Qt6::Test)
+    if(TARGET foluma_desktop)
+        target_link_libraries(foluma_link_preview_tests PRIVATE foluma_desktop_ui foluma_desktop_uiplugin foluma_plan_quickplugin)
+        target_compile_definitions(foluma_link_preview_tests PRIVATE FOLUMA_LINK_PREVIEW_DESKTOP_TEST)
+        qavsi_icons_add_material_fonts(foluma_link_preview_tests ALL)
+        qavsi_icons_add_phosphor_fonts(foluma_link_preview_tests ALL BOLD)
+    endif()
+    add_test(NAME foluma_link_preview COMMAND foluma_link_preview_tests)
+    set_tests_properties(
+        foluma_link_preview
+        PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QML_DISABLE_DISK_CACHE=1")
+endif()
+
 if(TARGET foluma_project_archive)
     qt_add_executable(foluma_project_archive_tests archive_tests.cpp)
     target_link_libraries(foluma_project_archive_tests PRIVATE Foluma::ProjectArchive QuaZip::QuaZip Qt6::Test)

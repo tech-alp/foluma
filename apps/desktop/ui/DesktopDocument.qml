@@ -1052,6 +1052,12 @@ Item {
             }
         }
     }
+    Loader {
+        id: linkPreviewRegistration
+        readonly property Editor.ViewBlock registration: item as Editor.ViewBlock
+        active: doc.controller.linkPreviewAvailable
+        source: active ? "qrc:/qt/qml/Foluma/LinkPreview/LinkPreviewBlock.qml" : ""
+    }
     Plan.PlanDocumentView {
         id: page
         objectName: "documentScroll"
@@ -1075,6 +1081,9 @@ Item {
         titleFont: doc.headingFace(doc.width >= 570 ? 18 : 13, 620)
         headingFont: doc.headingFace(3, 600)
         subheadingFont: doc.headingFace(1, 600)
+        embeddedViews: linkPreviewRegistration.registration ? ({
+                "foluma-link-preview": linkPreviewRegistration.registration.view
+            }) : ({})
         views: [
             Editor.ViewBlock {
                 documentType: ""
